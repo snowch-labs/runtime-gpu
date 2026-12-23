@@ -1,0 +1,225 @@
+{
+  "comment": "The pinned source archives of everything in the served files. The build refuses a file whose SHA-256 differs. \"made\": an archive with files taken out, made by runtime/tools/cut-down.py. Its address is on this project's own release, and the build makes it again when it is not there yet. \"verified\": git (every file against the commit), checksum (somebody who builds from it pins the same bytes) or no.",
+  "sources": [
+    {
+      "name": "gpgpu-sim",
+      "version": "commit c3eeb6d, files taken out",
+      "licence": "BSD-3-Clause; also MIT and Zlib-style notices in single files",
+      "file": "gpgpu-sim-c3eeb6d-files-removed.tar.gz",
+      "url": "https://github.com/snowch-labs/runtime-gpu/releases/download/runtime-gpu-v0.1.0-rc.1/gpgpu-sim-c3eeb6d-files-removed.tar.gz",
+      "size": 605782,
+      "sha256": "b0c77daac5dc34dd4540fd34150590233cdb61820ab8439aefc148f50de73c42",
+      "part": "GPU simulator",
+      "licences": [
+        "gpgpu-sim.txt"
+      ],
+      "verified": "git",
+      "confirmed": "Made by runtime/tools/cut-down.py from the project's git repository, https://github.com/gpgpu-sim/gpgpu-sim_distribution. Git checks every file against the commit c3eeb6d19016960ab66789efdd8a3200cc30222a.",
+      "made": [
+        "gpgpu-sim"
+      ],
+      "original": "https://github.com/gpgpu-sim/gpgpu-sim_distribution/tree/c3eeb6d19016960ab66789efdd8a3200cc30222a"
+    },
+    {
+      "name": "zlib",
+      "version": "1.3.1",
+      "licence": "Zlib",
+      "file": "zlib-1.3.1.tar.gz",
+      "url": "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz",
+      "size": 1512791,
+      "sha256": "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23",
+      "part": "Compression library in the simulator",
+      "licences": [
+        "zlib.txt"
+      ],
+      "verified": "no",
+      "confirmed": "The publisher's own site was not reachable from the build machine, so its checksum was not compared. This is the archive of the project's own GitHub release."
+    },
+    {
+      "name": "llvm",
+      "version": "23.1.0",
+      "licence": "Apache-2.0 WITH LLVM-exception; also BSD and other notices in single files",
+      "file": "llvm-project-23.1.0.src.tar.xz",
+      "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.0/llvm-project-23.1.0.src.tar.xz",
+      "size": 179140728,
+      "sha256": "ab1f0e3ec52448c33e8782eaf0422504b87c7b016b22514653ee0d8fcee479ff",
+      "part": "Compiler for GPU code, and most of the device maths library",
+      "licences": [
+        "llvm.txt"
+      ],
+      "verified": "no",
+      "confirmed": "The archive of the project's own GitHub release. Its attestation was not checked."
+    },
+    {
+      "name": "emscripten",
+      "version": "4.0.20",
+      "licence": "MIT OR NCSA; its libraries under their own licences",
+      "file": "emscripten-4.0.20.tar.gz",
+      "url": "https://github.com/emscripten-core/emscripten/archive/refs/tags/4.0.20.tar.gz",
+      "size": 34287676,
+      "sha256": "3626c0c970ffa003ced5bc2ae4a3a26b70e3b6fd7442b7a0201460d3950cf05b",
+      "part": "Support code in the compiler, and musl for the device maths library",
+      "licences": [
+        "emscripten.txt"
+      ],
+      "verified": "no",
+      "confirmed": "The project publishes no checksum or signature. Pinned to the file that GitHub served for this tag on 2026-12-23."
+    },
+    {
+      "name": "emscripten",
+      "version": "3.1.58",
+      "licence": "MIT OR NCSA; its libraries under their own licences",
+      "file": "emscripten-3.1.58.tar.gz",
+      "url": "https://github.com/emscripten-core/emscripten/archive/refs/tags/3.1.58.tar.gz",
+      "size": 29323098,
+      "sha256": "45a6536b25df8f3bf62e0f415e389671108b02a49b33bd91134b2da7e87bab65",
+      "part": "Support code in the simulator, Pyodide, NumPy and Numba. Pyodide's changes to it are in the Pyodide archive",
+      "licences": [
+        "emscripten.txt"
+      ],
+      "verified": "no",
+      "confirmed": "The project publishes no checksum or signature. Pinned to the file that GitHub served for this tag on 2026-12-23."
+    },
+    {
+      "name": "pyodide",
+      "version": "0.27.7",
+      "licence": "MPL-2.0",
+      "file": "pyodide-0.27.7-source.tar.gz",
+      "url": "https://github.com/pyodide/pyodide/archive/refs/tags/0.27.7.tar.gz",
+      "size": 8051955,
+      "sha256": "2e693dd10fd7558e158ea204b174eb2e207b2754aaa1844eece3cd790541d0a4",
+      "part": "Python in the browser. Holds its changes to CPython and Emscripten, and the libraries inside its JavaScript",
+      "licences": [
+        "MPL-2.0.txt"
+      ],
+      "verified": "no",
+      "confirmed": "The project publishes no checksum or signature. Pinned to the file that GitHub served for this tag on 2026-12-23."
+    },
+    {
+      "name": "cpython",
+      "version": "3.12.7",
+      "licence": "PSF-2.0; its bundled parts under their own licences",
+      "file": "cpython-3.12.7.tar.gz",
+      "url": "https://github.com/python/cpython/archive/refs/tags/v3.12.7.tar.gz",
+      "size": 27493400,
+      "sha256": "0c4db8f00ab490bfb5a4b0d0e763319d017226b5521f97e851412342ff04d459",
+      "part": "The Python interpreter and standard library",
+      "licences": [
+        "cpython.txt"
+      ],
+      "verified": "no",
+      "confirmed": "The tag v3.12.7 of the project's own repository. Pyodide's build takes Python-3.12.7.tgz from www.python.org (SHA-256 73ac8fe780227bf371add8373c3079f42a0dc62deff8d612cd15a618082ab623), which is made from the same tag. The two archives were not compared, because that site was not reachable."
+    },
+    {
+      "name": "libffi",
+      "version": "commit f08493d",
+      "licence": "MIT",
+      "file": "libffi-f08493d.tar.gz",
+      "url": "https://github.com/libffi/libffi/archive/f08493d249d2067c8b3207ba46693dd858f95db3.tar.gz",
+      "size": 595072,
+      "sha256": "0c4e5647b79e21b900eb872dd98a3e0a66be12b36ad89677f61fd901a2615778",
+      "part": "Calls between Python and compiled code, in Pyodide",
+      "licences": [
+        "libffi.txt"
+      ],
+      "verified": "no",
+      "confirmed": "The project publishes no checksum or signature. Pinned to the file that GitHub served for this commit on 2026-12-23. The commit is the one in Pyodide's cpython/Makefile."
+    },
+    {
+      "name": "hiwire",
+      "version": "commit 6a1e672",
+      "licence": "MPL-2.0",
+      "file": "hiwire-6a1e672.tar.gz",
+      "url": "https://github.com/hoodmane/hiwire/archive/6a1e67280a15d929ebeceee54a6358c9c8d5f697.tar.gz",
+      "size": 27264,
+      "sha256": "0d64144f149c0de3bd157551421833c6c16fdc0492c312a6325ffc25d185c93c",
+      "part": "JavaScript references in Pyodide",
+      "licences": [
+        "MPL-2.0.txt"
+      ],
+      "verified": "no",
+      "confirmed": "The project publishes no checksum or signature. Pinned to the file that GitHub served for this commit on 2026-12-23. The commit is the one in Pyodide's cpython/Makefile."
+    },
+    {
+      "name": "bzip2",
+      "version": "1.0.6",
+      "licence": "bzip2-1.0.6",
+      "file": "bzip2-1.0.6.zip",
+      "url": "https://github.com/emscripten-ports/bzip2/archive/1.0.6.zip",
+      "size": 806648,
+      "sha256": "9628e7bc598719335ce1d1219c1a4fc241652c0a7b4d993fa82a9b98a6c5dec6",
+      "part": "Compression library in Pyodide",
+      "licences": [
+        "bzip2.txt"
+      ],
+      "verified": "checksum",
+      "confirmed": "Matches the SHA-512 in tools/ports/bzip2.py of Emscripten 3.1.58, which Pyodide's build uses."
+    },
+    {
+      "name": "zlib",
+      "version": "1.2.13",
+      "licence": "Zlib",
+      "file": "zlib-1.2.13-tag.tar.gz",
+      "url": "https://github.com/madler/zlib/archive/refs/tags/v1.2.13.tar.gz",
+      "size": 1556687,
+      "sha256": "1525952a0a567581792613a9723333d7f8cc20b87a81f920fb8bc7e3f2251428",
+      "part": "Compression library in Pyodide",
+      "licences": [
+        "zlib.txt"
+      ],
+      "verified": "checksum",
+      "confirmed": "Matches the SHA-512 in tools/ports/zlib.py of Emscripten 3.1.58, which Pyodide's build uses."
+    },
+    {
+      "name": "numpy",
+      "version": "2.0.2",
+      "licence": "BSD-3-Clause; also MIT, Zlib and other notices for single parts",
+      "file": "numpy-2.0.2.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/a9/75/10dd1f8116a8b796cb2c737b674e02d02e80454bda953fa7e65d8c12b016/numpy-2.0.2.tar.gz",
+      "size": 18902015,
+      "sha256": "883c987dee1880e2a864ab0dc9892292582510604156762362d9326444636e78",
+      "part": "NumPy. Pyodide builds it without changes to the source",
+      "licences": [
+        "numpy.txt"
+      ],
+      "verified": "checksum",
+      "confirmed": "Matches the SHA-256 in Pyodide's packages/numpy/meta.yaml."
+    },
+    {
+      "name": "numba",
+      "version": "0.68.1, two files taken out",
+      "licence": "BSD-2-Clause; also notices for single parts",
+      "file": "numba-0.68.1-files-removed.tar.gz",
+      "url": "https://github.com/snowch-labs/runtime-gpu/releases/download/runtime-gpu-v0.1.0-rc.1/numba-0.68.1-files-removed.tar.gz",
+      "size": 2788084,
+      "sha256": "a80c8ee422ff7f9c9c9b11266ab166ea34a45c39d0609066331e40ff39334e72",
+      "part": "Numba",
+      "licences": [
+        "numba.txt"
+      ],
+      "verified": "checksum",
+      "confirmed": "Made by runtime/tools/cut-down.py from numba-0.68.1.tar.gz of the Python Package Index, SHA-256 9de461812470173a14eeb7e0bbd27c897dffe835402a33861166842fc5f6ea57.",
+      "made": [
+        "numba",
+        "https://files.pythonhosted.org/packages/0f/a4/a60b14d955b898ce00d815dfe14435ae3b30c1dd2587aa0a172e92310cf8/numba-0.68.1.tar.gz",
+        "9de461812470173a14eeb7e0bbd27c897dffe835402a33861166842fc5f6ea57"
+      ],
+      "original": "https://pypi.org/project/numba/0.68.1/"
+    },
+    {
+      "name": "llvmlite",
+      "version": "0.50.0",
+      "licence": "BSD-2-Clause",
+      "file": "llvmlite-0.50.0.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/11/c5/907cec40688a34eb489cded74d555e1ee4af8cf49d83e03dba2c2d4cfe27/llvmlite-0.50.0.tar.gz",
+      "size": 194522,
+      "sha256": "f2a2cd6ec9ffcc1b7147dea0d7a49efebf17a2b434e0c2844fe175999d571eb4",
+      "part": "The part of llvmlite that writes code for the compiler",
+      "licences": [
+        "llvmlite.txt"
+      ],
+      "verified": "no",
+      "confirmed": "Pinned to the file of the Python Package Index on 2026-12-23."
+    }
+  ]
+}
