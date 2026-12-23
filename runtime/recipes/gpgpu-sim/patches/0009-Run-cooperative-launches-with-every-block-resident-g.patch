@@ -1,0 +1,259 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 09/16] Run cooperative launches with every block resident
+ (grid synchronisation)
+
+Numba's cuda.cg.this_grid().sync() and Clang's cooperative groups call
+two device-runtime functions, cudaCGGetIntrinsicHandle and
+cudaCGSynchronize. The functional simulator ran the CTAs of a grid one
+after another, each to completion, so a grid-wide barrier could never
+be honoured, and call_impl() treated both names as ordinary calls to
+functions without a body: a cooperative kernel crashed, or its blocks
+read data that later blocks had not written yet.
+
+- A call to either name is classified like vprintf (ALU, no call frame
+  waiting for a ret). call_impl() handles them: cudaCGSynchronize tells
+  the thread's core it has arrived at a grid barrier (the core_t hook of
+  the previous patch); both store their result (a non-zero handle, and 0
+  for success) where the following ld.param of the return parameter
+  reads it, and return without entering the callee. Outside a
+  cooperative launch the synchronisation does not block.
+- functionalCoreSim records arrivals per hardware thread (only for a
+  cooperative kernel). A warp waits at the grid barrier when the path
+  on top of its SIMT stack has arrived entirely and no sibling path of
+  the same divergence has lanes still to arrive; if one has, it is
+  brought to the top (simt_stack::run_pending_path) so that lanes on
+  every branch reach the barrier. A waiting warp executes nothing and
+  does not hold back a bar.sync among the block's other warps.
+- functionalCoreSim gets a slot, passed to ptx_sim_init_thread as the
+  SM id where 0 was passed, which gives simultaneously resident blocks
+  their own shared and local memories, and start(slot),
+  run_to_grid_barrier() and open_grid_barrier().
+- gpgpu_cuda_ptx_sim_main_func() runs a kernel marked m_cooperative
+  with one functionalCoreSim per CTA (slots 0, 1, 2, ...), in rounds:
+  every block runs, in slot order, to its grid barrier or to the end,
+  then the barrier opens, while any block stopped at the barrier.
+  Non-cooperative kernels take the unchanged sequential path.
+
+The driver limits cooperative grids to 80 blocks, below the shader
+count, so the slots' memory keys do not collide.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0009) of
+earlier runtime.
+---
+ src/cuda-sim/cuda-sim.cc     | 84 +++++++++++++++++++++++++++++++++++-
+ src/cuda-sim/cuda-sim.h      | 22 ++++++++++
+ src/cuda-sim/instructions.cc | 18 ++++++++
+ src/cuda-sim/ptx_ir.cc       |  4 ++
+ 4 files changed, 127 insertions(+), 1 deletion(-)
+
+diff --git a/src/cuda-sim/cuda-sim.cc b/src/cuda-sim/cuda-sim.cc
+index 9c83ffe..5d29a94 100644
+--- a/src/cuda-sim/cuda-sim.cc
++++ b/src/cuda-sim/cuda-sim.cc
+@@ -2542,6 +2542,30 @@ void cuda_sim::gpgpu_cuda_ptx_sim_main_func(kernel_info_t &kernel,
+   cp_cta_resume = gpgpu_ctx->the_gpgpusim->g_the_gpu->checkpoint_CTA_t;
+   int cta_launched = 0;
+ 
++  if (kernel.m_cooperative) {
++    // Grid synchronisation needs every block resident: run all of them in
++    // turns, each up to the next grid barrier (or to completion), and open
++    // the barrier once all have reached it. This takes every CTA, so the
++    // sequential loop below runs zero times.
++    std::vector<functionalCoreSim *> blocks;
++    unsigned slot = 0;
++    while (!kernel.no_more_ctas_to_run()) {
++      functionalCoreSim *block = new functionalCoreSim(
++          &kernel, gpgpu_ctx->the_gpgpusim->g_the_gpu,
++          gpgpu_ctx->the_gpgpusim->g_the_gpu->getShaderCoreConfig()->warp_size);
++      block->start(slot++);
++      blocks.push_back(block);
++    }
++    bool at_barrier = true;
++    while (at_barrier) {
++      at_barrier = false;
++      for (functionalCoreSim *block : blocks)
++        if (block->run_to_grid_barrier()) at_barrier = true;
++      for (functionalCoreSim *block : blocks) block->open_grid_barrier();
++    }
++    for (functionalCoreSim *block : blocks) delete block;
++  }
++
+   // we excute the kernel one CTA (Block) at the time, as synchronization
+   // functions work block wise
+   while (!kernel.no_more_ctas_to_run()) {
+@@ -2631,7 +2655,7 @@ void functionalCoreSim::initializeCTA(unsigned ctaid_cp) {
+ 
+   // get threads for a cta
+   for (unsigned i = 0; i < m_kernel->threads_per_cta(); i++) {
+-    ptx_sim_init_thread(*m_kernel, &m_thread[i], 0, i,
++    ptx_sim_init_thread(*m_kernel, &m_thread[i], m_slot, i,
+                         m_kernel->threads_per_cta() - i,
+                         m_kernel->threads_per_cta(), this, 0, i / m_warp_size,
+                         (gpgpu_t *)m_gpu, true);
+@@ -2746,8 +2770,66 @@ void functionalCoreSim::execute(int inst_count, unsigned ctaid_cp) {
+   }
+ }
+ 
++void functionalCoreSim::grid_barrier_arrive(unsigned hw_tid) {
++  if (m_kernel->m_cooperative) m_threadAtGridBarrier[hw_tid] = true;
++}
++
++// A warp waits at the grid barrier when some of its lanes have arrived,
++// every lane of the path on top of its SIMT stack has, and no sibling path
++// of the same divergence still has lanes to bring there (if one has, it is
++// moved to the top and the warp goes on).
++bool functionalCoreSim::warp_waits_at_grid_barrier(unsigned warp_id) {
++  simt_mask_t arrived;
++  for (unsigned lane = 0; lane < m_warp_size; lane++)
++    if (m_threadAtGridBarrier[warp_id * m_warp_size + lane]) arrived.set(lane);
++  if (arrived.none()) return false;
++  if ((m_simt_stack[warp_id]->get_active_mask() & ~arrived).any())
++    return false;
++  return !m_simt_stack[warp_id]->run_pending_path(arrived);
++}
++
++void functionalCoreSim::start(unsigned slot) {
++  m_slot = slot;
++  m_gpu->gpgpu_ctx->func_sim->cp_count = m_gpu->checkpoint_insn_Y;
++  m_gpu->gpgpu_ctx->func_sim->cp_cta_resume = m_gpu->checkpoint_CTA_t;
++  initializeCTA(m_kernel->get_next_cta_id_single());
++}
++
++bool functionalCoreSim::run_to_grid_barrier() {
++  while (true) {
++    bool someOneLive = false;
++    bool allAtBarrier = true;
++    for (unsigned i = 0; i < m_warp_count; i++)
++      executeWarp(i, allAtBarrier, someOneLive);
++    if (!someOneLive) return false;
++    bool allAtGridBarrier = true;
++    for (unsigned i = 0; i < m_warp_count; i++)
++      if (m_liveThreadCount[i] > 0 && !m_warpAtGridBarrier[i])
++        allAtGridBarrier = false;
++    if (allAtGridBarrier) return true;
++    if (allAtBarrier) {
++      for (unsigned i = 0; i < m_warp_count; i++) m_warpAtBarrier[i] = false;
++    }
++  }
++}
++
++void functionalCoreSim::open_grid_barrier() {
++  for (unsigned i = 0; i < m_warp_count; i++) m_warpAtGridBarrier[i] = false;
++  for (unsigned i = 0; i < m_warp_count * m_warp_size; i++)
++    m_threadAtGridBarrier[i] = false;
++}
++
+ void functionalCoreSim::executeWarp(unsigned i, bool &allAtBarrier,
+                                     bool &someOneLive) {
++  // A warp waiting at the grid barrier executes nothing, and does not hold
++  // back the release of a bar.sync among the block's other warps.
++  if (m_warpAtGridBarrier[i] ||
++      (m_kernel->m_cooperative && m_liveThreadCount[i] > 0 &&
++       warp_waits_at_grid_barrier(i))) {
++    m_warpAtGridBarrier[i] = true;
++    if (m_liveThreadCount[i] > 0) someOneLive = true;
++    return;
++  }
+   if (!m_warpAtBarrier[i] && m_liveThreadCount[i] != 0) {
+     warp_inst_t inst = getExecuteWarp(i);
+     execute_warp_inst_t(inst, i);
+diff --git a/src/cuda-sim/cuda-sim.h b/src/cuda-sim/cuda-sim.h
+index 21e1ca0..a20742f 100644
+--- a/src/cuda-sim/cuda-sim.h
++++ b/src/cuda-sim/cuda-sim.h
+@@ -69,11 +69,16 @@ class functionalCoreSim : public core_t {
+       : core_t(g, kernel, warp_size, kernel->threads_per_cta()) {
+     m_warpAtBarrier = new bool[m_warp_count];
+     m_liveThreadCount = new unsigned[m_warp_count];
++    m_threadAtGridBarrier = new bool[m_warp_count * m_warp_size]();
++    m_warpAtGridBarrier = new bool[m_warp_count]();
++    m_slot = 0;
+   }
+   virtual ~functionalCoreSim() {
+     warp_exit(0);
+     delete[] m_liveThreadCount;
+     delete[] m_warpAtBarrier;
++    delete[] m_warpAtGridBarrier;
++    delete[] m_threadAtGridBarrier;
+   }
+   //! executes all warps till completion
+   void execute(int inst_count, unsigned ctaid_cp);
+@@ -82,8 +87,21 @@ class functionalCoreSim : public core_t {
+     return (m_warpAtBarrier[warp_id] || !(m_liveThreadCount[warp_id] > 0));
+   }
+ 
++  // Cooperative launches: every block of the grid is resident at once, one
++  // functionalCoreSim each, and runs in turns between grid barriers.
++  virtual void grid_barrier_arrive(unsigned hw_tid);
++  //! takes the kernel's next CTA; 'slot' keeps the shared and local
++  //! memories of simultaneously resident blocks apart
++  void start(unsigned slot);
++  //! runs until every live warp waits at the grid barrier (returns true)
++  //! or no thread is live (returns false)
++  bool run_to_grid_barrier();
++  //! releases the threads waiting at the grid barrier
++  void open_grid_barrier();
++
+  private:
+   void executeWarp(unsigned, bool &, bool &);
++  bool warp_waits_at_grid_barrier(unsigned warp_id);
+   // initializes threads in the CTA block which we are executing
+   void initializeCTA(unsigned ctaid_cp);
+   virtual void checkExecutionStatusAndUpdate(warp_inst_t &inst, unsigned t,
+@@ -99,6 +117,10 @@ class functionalCoreSim : public core_t {
+   // each warp live thread count and barrier indicator
+   unsigned *m_liveThreadCount;
+   bool *m_warpAtBarrier;
++  // grid barrier: per hardware thread and per warp
++  bool *m_threadAtGridBarrier;
++  bool *m_warpAtGridBarrier;
++  unsigned m_slot;  // passed to ptx_sim_init_thread as the SM id
+ };
+ 
+ #define RECONVERGE_RETURN_PC ((address_type)-2)
+diff --git a/src/cuda-sim/instructions.cc b/src/cuda-sim/instructions.cc
+index 40edb44..a595d35 100644
+--- a/src/cuda-sim/instructions.cc
++++ b/src/cuda-sim/instructions.cc
+@@ -2192,6 +2192,24 @@ void call_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+     gpgpusim_cuda_vprintf(pI, thread, target_func);
+     return;
+   }
++  // Grid synchronisation (cooperative groups). cudaCGSynchronize tells the
++  // core the thread has arrived at a grid barrier (functionalCoreSim holds
++  // it there for a cooperative launch). Both return at once: a non-zero
++  // handle, and 0 (success) for the synchronisation.
++  if (fname == "cudaCGGetIntrinsicHandle" || fname == "cudaCGSynchronize") {
++    const bool sync = fname == "cudaCGSynchronize";
++    if (sync) thread->get_core()->grid_barrier_arrive(thread->get_hw_tid());
++    if (pI->has_return()) {
++      // Where the following ld.param of the return parameter reads.
++      unsigned long long value = sync ? 0 : 1;
++      unsigned size = target_func->get_return_var()->get_size_in_bytes();
++      assert(size <= sizeof(value));
++      addr_t addr = pI->dst().get_symbol()->get_address() +
++                    thread->get_local_mem_stack_pointer();
++      thread->m_local_mem->write(addr, size, &value, thread, pI);
++    }
++    return;
++  }
+ #if (CUDART_VERSION >= 5000)
+   // Jin: handle device runtime apis for CDP
+   else if (fname == "cudaGetParameterBufferV2") {
+diff --git a/src/cuda-sim/ptx_ir.cc b/src/cuda-sim/ptx_ir.cc
+index bfdd4cc..189c228 100644
+--- a/src/cuda-sim/ptx_ir.cc
++++ b/src/cuda-sim/ptx_ir.cc
+@@ -1489,6 +1489,10 @@ ptx_instruction::ptx_instruction(
+     if (fname == "vprintf") {
+       m_is_printf = true;
+     }
++    // Grid synchronisation intrinsics (cooperative groups), handled in
++    // call_impl like vprintf: no call frame, no ret.
++    if (fname == "cudaCGGetIntrinsicHandle" || fname == "cudaCGSynchronize")
++      m_is_printf = true;
+     if (fname == "cudaStreamCreateWithFlags") m_is_cdp = 1;
+     if (fname == "cudaGetParameterBufferV2") m_is_cdp = 2;
+     if (fname == "cudaLaunchDeviceV2") m_is_cdp = 4;

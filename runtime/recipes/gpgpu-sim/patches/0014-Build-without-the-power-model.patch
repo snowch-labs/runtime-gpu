@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 14/16] Build without the power model
+
+Without GPGPUSIM_POWER_MODEL the simulator did not compile:
+
+- gpgpu_sim::get_scaling_coeffs() calls m_gpgpusim_wrapper outside the
+  power-model guard, while the fallback gpgpu_sim_wrapper is an empty
+  class. It now returns NULL without the power model; its only caller
+  (shader.cc) runs only when power simulation is enabled.
+- gpu-sim.cc uses MAX(), which only the power model's headers define. It
+  is now defined when no header has.
+- l2cache.cc includes the power model's basic_components.h without
+  using it. The include is now guarded.
+- src/gpgpu-sim/CMakeLists.txt removed power_interface.cc with
+  list(REMOVE_ITEM ${gpgpusim_SRC} ...), which dereferences the list
+  name and removes nothing. It now names the list.
+
+The WebAssembly build has no power model (driver specification O-27);
+the SM80 configuration turns power simulation off at run time anyway.
+---
+ src/gpgpu-sim/CMakeLists.txt | 2 +-
+ src/gpgpu-sim/gpu-sim.cc     | 8 ++++++++
+ src/gpgpu-sim/l2cache.cc     | 2 ++
+ 3 files changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/src/gpgpu-sim/CMakeLists.txt b/src/gpgpu-sim/CMakeLists.txt
+index 04f1973..8958479 100644
+--- a/src/gpgpu-sim/CMakeLists.txt
++++ b/src/gpgpu-sim/CMakeLists.txt
+@@ -21,7 +21,7 @@ list(APPEND gpgpusim_SRC addrdec.cc
+     traffic_breakdown.cc
+     visualizer.cc)
+ if(NOT GPGPUSIM_USE_POWER_MODEL)
+-    list(REMOVE_ITEM ${gpgpusim_SRC} power_interface.cc)
++    list(REMOVE_ITEM gpgpusim_SRC power_interface.cc)
+ endif()
+ 
+ # Create libgpgpusim.a
+diff --git a/src/gpgpu-sim/gpu-sim.cc b/src/gpgpu-sim/gpu-sim.cc
+index 645ed30..7d22d93 100644
+--- a/src/gpgpu-sim/gpu-sim.cc
++++ b/src/gpgpu-sim/gpu-sim.cc
+@@ -88,6 +88,10 @@ class gpgpu_sim_wrapper {};
+ #include <string>
+ 
+ // #define MAX(a, b) (((a) > (b)) ? (a) : (b)) //redefined
++#ifndef MAX
++// Without the power model no header defines MAX.
++#define MAX(a, b) (((a) > (b)) ? (a) : (b))
++#endif
+ 
+ bool g_interactive_debugger_enabled = false;
+ 
+@@ -1519,7 +1523,11 @@ void gpgpu_sim::clear_mbarrier_trywait_stats() {
+ }
+ 
+ PowerscalingCoefficients *gpgpu_sim::get_scaling_coeffs() {
++#ifdef GPGPUSIM_POWER_MODEL
+   return m_gpgpusim_wrapper->get_scaling_coeffs();
++#else
++  return NULL;  // no power model: callers check g_power_simulation_enabled
++#endif
+ }
+ 
+ void gpgpu_sim::print_stats(unsigned long long streamID) {
+diff --git a/src/gpgpu-sim/l2cache.cc b/src/gpgpu-sim/l2cache.cc
+index 308d43d..3e37759 100644
+--- a/src/gpgpu-sim/l2cache.cc
++++ b/src/gpgpu-sim/l2cache.cc
+@@ -40,7 +40,9 @@
+ #include "../abstract_hardware_model.h"
+ #include "../option_parser.h"
+ #include "../statwrapper.h"
++#ifdef GPGPUSIM_POWER_MODEL
+ #include "basic_components.h"
++#endif
+ #include "dram.h"
+ #include "gpu-cache.h"
+ #include "gpu-sim.h"

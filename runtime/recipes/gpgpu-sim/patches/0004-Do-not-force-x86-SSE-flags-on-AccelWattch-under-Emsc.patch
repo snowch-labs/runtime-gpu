@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 04/16] Do not force x86 SSE flags on AccelWattch under
+ Emscripten
+
+src/accelwattch/CMakeLists.txt adds -msse2 and -mfpmath=sse to the
+accelwattch target outside Debug builds. Its if($<CONFIG:Debug>) test is
+a generator expression, which is not evaluated at configure time, so the
+else branch always applies. Emscripten targets wasm32 and rejects or
+ignores x86 options, so configuring and building GPGPU-Sim's own CMake
+tree with emcmake fails, or warns, for AccelWattch.
+
+The two SSE options are now added only when the CMake variable
+EMSCRIPTEN is not true. Everything else in the file is unchanged.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0004) of
+earlier runtime.
+---
+ src/accelwattch/CMakeLists.txt | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/src/accelwattch/CMakeLists.txt b/src/accelwattch/CMakeLists.txt
+index cb7dd71..ae83a3b 100644
+--- a/src/accelwattch/CMakeLists.txt
++++ b/src/accelwattch/CMakeLists.txt
+@@ -40,7 +40,10 @@ target_compile_options(accelwattch PRIVATE "-Wno-unknown-pragmas")
+ if($<CONFIG:Debug>)
+     target_compile_definitions(NTHREADS=1)
+ else()
+-    target_compile_options(accelwattch PRIVATE "-msse2;-mfpmath=sse")
++    if(NOT EMSCRIPTEN)
++        # x86 SSE options; Emscripten targets wasm32 and rejects them.
++        target_compile_options(accelwattch PRIVATE "-msse2;-mfpmath=sse")
++    endif()
+     target_compile_definitions(accelwattch PRIVATE -DNTHREADS=${GPGPUSIM_ACCELWATTCH_NTHREADS})
+ endif()
+ target_link_options(accelwattch PRIVATE "-lm;-lpthread;-lz")
+\ No newline at end of file

@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 05/16] Port to wasm32 and musl
+
+Three constructs stop the build under Emscripten (wasm32, musl libc):
+
+- warp_inst_t has set_tma_access_addrs() overloads for a vector of
+  new_addr_type (unsigned long long) and for a vector of uint64_t. On
+  glibc x86-64 uint64_t is unsigned long and the two differ; on wasm32
+  uint64_t is unsigned long long, so the second redefines the first.
+- gpu-sim.cc includes <execinfo.h>, which musl lacks, for a SIGSEGV and
+  SIGABRT handler that prints a backtrace().
+- sst_gpgpu_sim::SST_cycle() stops at the single-step cycle with x86
+  inline assembly (int 3), which does not assemble for wasm.
+
+When __EMSCRIPTEN__ is defined, the uint64_t overload is left out
+(callers resolve to the new_addr_type one, whose contents are identical
+on wasm32), <execinfo.h> is not included, the crash handler is not
+defined and install_crash_handlers() does nothing, so a crash or abort()
+is reported by the Emscripten runtime to the embedder, and the
+single-step stop calls abort(). Without __EMSCRIPTEN__ nothing changes.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0005) of
+earlier runtime.
+---
+ src/abstract_hardware_model.h |  4 ++++
+ src/gpgpu-sim/gpu-sim.cc      | 14 +++++++++++++-
+ 2 files changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/src/abstract_hardware_model.h b/src/abstract_hardware_model.h
+index 95f173f..2a8d7f1 100644
+--- a/src/abstract_hardware_model.h
++++ b/src/abstract_hardware_model.h
+@@ -1575,11 +1575,15 @@ class warp_inst_t : public inst_t {
+   void set_tma_access_addrs(const std::vector<new_addr_type> &addrs) {
+     m_tma_access_addrs = addrs;
+   }
++#ifndef __EMSCRIPTEN__
++  // On wasm32 uint64_t is unsigned long long (new_addr_type), so this
++  // overload would redefine the one above.
+   void set_tma_access_addrs(const std::vector<uint64_t> &addrs) {
+     for (const auto &addr : addrs) {
+       m_tma_access_addrs.push_back(addr);
+     }
+   }
++#endif
+   void push_back_tma_access_addr(new_addr_type addr) {
+     m_tma_access_addrs.push_back(addr);
+   }
+diff --git a/src/gpgpu-sim/gpu-sim.cc b/src/gpgpu-sim/gpu-sim.cc
+index c0dddef..6dc7d17 100644
+--- a/src/gpgpu-sim/gpu-sim.cc
++++ b/src/gpgpu-sim/gpu-sim.cc
+@@ -32,7 +32,9 @@
+ 
+ #include "gpu-sim.h"
+ 
+-#include <execinfo.h>
++#ifndef __EMSCRIPTEN__
++#include <execinfo.h>  // not in musl
++#endif
+ #include <math.h>
+ #include <signal.h>
+ #include <stdio.h>
+@@ -1023,6 +1025,11 @@ void sst_gpgpu_sim::createSIMTCluster() {
+   SST_gpgpu_reply_buffer.resize(m_shader_config->n_simt_clusters);
+ }
+ 
++#ifdef __EMSCRIPTEN__
++// No backtrace() under Emscripten (musl): leave crashes and abort() to the
++// runtime, which reports them to the embedder.
++static void install_crash_handlers() {}
++#else
+ // Crash handler for debugging - prints backtrace on SIGSEGV/SIGABRT
+ static void crash_handler(int sig) {
+   void *array[50];
+@@ -1045,6 +1052,7 @@ static void install_crash_handlers() {
+     installed = true;
+   }
+ }
++#endif
+ 
+ gpgpu_sim::gpgpu_sim(const gpgpu_sim_config &config, gpgpu_context *ctx)
+     : gpgpu_t(config, ctx), m_config(config) {
+@@ -2737,7 +2745,11 @@ void sst_gpgpu_sim::SST_cycle() {
+   // cout<<"Average pipeline duty cycle: "<<*average_pipeline_duty_cycle<<endl;
+ 
+   if (g_single_step && ((gpu_sim_cycle + gpu_tot_sim_cycle) >= g_single_step)) {
++#ifdef __EMSCRIPTEN__
++    abort();  // no x86 breakpoint instruction in wasm
++#else
+     asm("int $03");
++#endif
+   }
+   gpu_sim_cycle++;
+   if (g_interactive_debugger_enabled) gpgpu_debug();

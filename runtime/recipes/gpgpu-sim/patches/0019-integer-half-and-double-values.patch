@@ -1,0 +1,778 @@
+From: runtime-gpu <noreply@github.com>
+Date: Wed, 23 Dec 2026 16:52:57 +0000
+Subject: [0019] Integer, half and double values as the PTX specification says
+
+8, 16 and 64-bit reads, bit fields, shifts by 0 and 32, division at the limits, signed zeros, saturating conversions, carry, rsqrt.approx.f64, vote.uni.
+---
+diff --git a/src/cuda-sim/instructions.cc b/src/cuda-sim/instructions.cc
+index f30af96..2becb16 100644
+--- a/src/cuda-sim/instructions.cc
++++ b/src/cuda-sim/instructions.cc
+@@ -48,6 +48,7 @@ class ptx_recognizer;
+ #include <map>
+ #include <sstream>
+ #include <string>
++#include <type_traits>
+ #include "../abstract_hardware_model.h"
+ #include "../gpgpu-sim/gpu-sim.h"
+ #include "../gpgpu-sim/shader.h"
+@@ -407,7 +408,7 @@ ptx_reg_t ptx_thread_info::get_operand_value(const operand_info &op,
+     thread->m_last_effective_address = result.u32;
+     thread->m_last_memory_space = global_space;
+ 
+-    if (opType == S16_TYPE || opType == S32_TYPE)
++    if (opType == S8_TYPE || opType == S16_TYPE || opType == S32_TYPE)
+       sign_extend(finalResult, size, dstInfo);
+   } else if ((op.get_addr_space() == shared_space) && (derefFlag)) {
+     // shared memory - s[4], s[$r0]
+@@ -417,7 +418,7 @@ ptx_reg_t ptx_thread_info::get_operand_value(const operand_info &op,
+     thread->m_last_effective_address = result.u32;
+     thread->m_last_memory_space = shared_space;
+ 
+-    if (opType == S16_TYPE || opType == S32_TYPE)
++    if (opType == S8_TYPE || opType == S16_TYPE || opType == S32_TYPE)
+       sign_extend(finalResult, size, dstInfo);
+   } else if ((op.get_addr_space() == const_space) && (derefFlag)) {
+     // const memory - ce0c1[4], ce0c1[$r0]
+@@ -427,7 +428,7 @@ ptx_reg_t ptx_thread_info::get_operand_value(const operand_info &op,
+               &finalResult.u128);
+     thread->m_last_effective_address = result.u32;
+     thread->m_last_memory_space = const_space;
+-    if (opType == S16_TYPE || opType == S32_TYPE)
++    if (opType == S8_TYPE || opType == S16_TYPE || opType == S32_TYPE)
+       sign_extend(finalResult, size, dstInfo);
+   } else if ((op.get_addr_space() == local_space) && (derefFlag)) {
+     // local memory - l0[4], l0[$r0]
+@@ -436,7 +437,7 @@ ptx_reg_t ptx_thread_info::get_operand_value(const operand_info &op,
+     mem->read(result.u32, size / 8, &finalResult.u128);
+     thread->m_last_effective_address = result.u32;
+     thread->m_last_memory_space = local_space;
+-    if (opType == S16_TYPE || opType == S32_TYPE)
++    if (opType == S8_TYPE || opType == S16_TYPE || opType == S32_TYPE)
+       sign_extend(finalResult, size, dstInfo);
+   } else {
+     finalResult = result;
+@@ -1030,6 +1031,24 @@ static ptx_reg_t f16_compute(const ptx_instruction *pI, f16_op_t op,
+   return d;
+ }
+ 
++// min and max of two floating-point numbers: a NaN gives way to a number, and
++// -0.0 is below +0.0 (PTX ISA).
++template <class T>
++static T float_min(T a, T b) {
++  if (a != a) return b;
++  if (b != b) return a;
++  if (a == b) return std::signbit(a) ? a : b;
++  return a < b ? a : b;
++}
++
++template <class T>
++static T float_max(T a, T b) {
++  if (a != a) return b;
++  if (b != b) return a;
++  if (a == b) return std::signbit(a) ? b : a;
++  return a > b ? a : b;
++}
++
+ void abs_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   ptx_reg_t a, d;
+   const operand_info &dst = pI->dst();
+@@ -1061,11 +1080,11 @@ void abs_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       d = f16_compute(pI, F16_ABS, a, a, a);
+       break;
+     case F32_TYPE:
+-      d.f32 = my_abs(a.f32);
++      d.f32 = fabsf(a.f32);  // also clears the sign of -0.0
+       break;
+     case F64_TYPE:
+     case FF64_TYPE:
+-      d.f64 = my_abs(a.f64);
++      d.f64 = fabs(a.f64);
+       break;
+     default:
+       printf("Execution error: type mismatch with instruction\n");
+@@ -1183,7 +1202,31 @@ void addp_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   thread->set_operand_value(dst, data, i_type, thread, pI, overflow, carry);
+ }
+ 
++// add.cc, addc, sub.cc and subc: a + b + one, or a - b as a + ~b + one. The
++// carry flag holds the carry of an addition and the borrow of a subtraction.
++static void add_with_carry(const ptx_instruction *pI, ptx_thread_info *thread,
++                           bool subtract, bool one) {
++  const operand_info &dst = pI->dst();
++  const unsigned type = pI->get_type();
++  const bool wide = type == S64_TYPE || type == U64_TYPE || type == B64_TYPE;
++  assert(wide || type == S32_TYPE || type == U32_TYPE || type == B32_TYPE);
++  const unsigned long long mask = wide ? ~0ull : 0xFFFFFFFFull;
++  ptx_reg_t a = thread->get_operand_value(pI->src1(), dst, type, thread, 1);
++  ptx_reg_t b = thread->get_operand_value(pI->src2(), dst, type, thread, 1);
++  unsigned long long x = a.u64 & mask, y = (subtract ? ~b.u64 : b.u64) & mask;
++  unsigned long long partial = (x + y) & mask, sum = (partial + one) & mask;
++  bool out = partial < x || sum < partial;
++  if (pI->sets_carry()) thread->m_carry = subtract ? !out : out;
++  ptx_reg_t d;
++  d.u64 = sum;
++  thread->set_operand_value(dst, d, type, thread, pI);
++}
++
+ void add_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
++  if (pI->sets_carry()) {
++    add_with_carry(pI, thread, false, false);
++    return;
++  }
+   ptx_reg_t src1_data, src2_data, data;
+   int overflow = 0;
+   int carry = 0;
+@@ -1281,7 +1324,7 @@ void add_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+ }
+ 
+ void addc_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+-  inst_not_implemented(pI);
++  add_with_carry(pI, thread, false, thread->m_carry);
+ }
+ 
+ void and_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+@@ -1428,6 +1471,12 @@ void atom_callback(const inst_t *inst, ptx_thread_info *thread) {
+           op_result.s32 = data.s32 & src2_data.s32;
+           data_ready = true;
+           break;
++        case B64_TYPE:
++        case U64_TYPE:
++        case S64_TYPE:
++          op_result.u64 = data.u64 & src2_data.u64;
++          data_ready = true;
++          break;
+         default:
+           printf(
+               "Execution error: type mismatch (%x) with instruction\natom.AND "
+@@ -1451,6 +1500,12 @@ void atom_callback(const inst_t *inst, ptx_thread_info *thread) {
+           op_result.s32 = data.s32 | src2_data.s32;
+           data_ready = true;
+           break;
++        case B64_TYPE:
++        case U64_TYPE:
++        case S64_TYPE:
++          op_result.u64 = data.u64 | src2_data.u64;
++          data_ready = true;
++          break;
+         default:
+           printf(
+               "Execution error: type mismatch (%x) with instruction\natom.OR "
+@@ -1474,6 +1529,12 @@ void atom_callback(const inst_t *inst, ptx_thread_info *thread) {
+           op_result.s32 = data.s32 ^ src2_data.s32;
+           data_ready = true;
+           break;
++        case B64_TYPE:
++        case U64_TYPE:
++        case S64_TYPE:
++          op_result.u64 = data.u64 ^ src2_data.u64;
++          data_ready = true;
++          break;
+         default:
+           printf(
+               "Execution error: type mismatch (%x) with instruction\natom.XOR "
+@@ -1564,6 +1625,10 @@ void atom_callback(const inst_t *inst, ptx_thread_info *thread) {
+           op_result.f32 = data.f32 + src2_data.f32;
+           data_ready = true;
+           break;
++        case F64_TYPE:
++          op_result.f64 = data.f64 + src2_data.f64;
++          data_ready = true;
++          break;
+         default:
+           printf(
+               "Execution error: type mismatch with instruction\natom.ADD only "
+@@ -1619,6 +1684,14 @@ void atom_callback(const inst_t *inst, ptx_thread_info *thread) {
+           op_result.s32 = MY_MIN_I(data.s32, src2_data.s32);
+           data_ready = true;
+           break;
++        case U64_TYPE:
++          op_result.u64 = MY_MIN_I(data.u64, src2_data.u64);
++          data_ready = true;
++          break;
++        case S64_TYPE:
++          op_result.s64 = MY_MIN_I(data.s64, src2_data.s64);
++          data_ready = true;
++          break;
+         default:
+           printf(
+               "Execution error: type mismatch with instruction\natom.MIN only "
+@@ -1640,6 +1713,14 @@ void atom_callback(const inst_t *inst, ptx_thread_info *thread) {
+           op_result.s32 = MY_MAX_I(data.s32, src2_data.s32);
+           data_ready = true;
+           break;
++        case U64_TYPE:
++          op_result.u64 = MY_MAX_I(data.u64, src2_data.u64);
++          data_ready = true;
++          break;
++        case S64_TYPE:
++          op_result.s64 = MY_MAX_I(data.s64, src2_data.s64);
++          data_ready = true;
++          break;
+         default:
+           printf(
+               "Execution error: type mismatch with instruction\natom.MAX only "
+@@ -1827,47 +1908,23 @@ void bfe_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   ptx_reg_t data;
+   unsigned pos = b.u32 & 0xFF;
+   unsigned len = c.u32 & 0xFF;
++  // The field starts at bit pos and has len bits. Bits past the end of the
++  // source are zero, or the source's sign for a signed type.
++  const unsigned width = msb + 1;
++  bool negative = false;
+   switch (i_type) {
+-    case U32_TYPE: {
+-      unsigned mask;
+-      data.u32 = src.u32 >> pos;
+-      mask = 0xFFFFFFFF >> (32 - len);
+-      data.u32 &= mask;
+-      break;
+-    }
+-    case U64_TYPE: {
+-      unsigned long mask;
+-      data.u64 = src.u64 >> pos;
+-      mask = 0xFFFFFFFFFFFFFFFF >> (64 - len);
+-      data.u64 &= mask;
++    case U32_TYPE:
++      data.u64 = src.u32;
+       break;
+-    }
+-    case S32_TYPE: {
+-      unsigned mask;
+-      unsigned min = MY_MIN_I(pos + len - 1, msb);
+-      unsigned sbit = len == 0 ? 0 : (src.s32 >> min) & 0x1;
+-      data.s32 = src.s32 >> pos;
+-      if (sbit > 0) {
+-        mask = 0xFFFFFFFF << len;
+-        data.s32 |= mask;
+-      } else {
+-        mask = 0xFFFFFFFF >> (32 - len);
+-        data.s32 &= mask;
+-      }
++    case U64_TYPE:
++      data.u64 = src.u64;
+       break;
+-    }
++    case S32_TYPE:
+     case S64_TYPE: {
+-      unsigned long mask;
+-      unsigned min = MY_MIN_I(pos + len - 1, msb);
+-      unsigned sbit = len == 0 ? 0 : (src.s64 >> min) & 0x1;
+-      data.s64 = src.s64 >> pos;
+-      if (sbit > 0) {
+-        mask = 0xFFFFFFFFFFFFFFFF << len;
+-        data.s64 |= mask;
+-      } else {
+-        mask = 0xFFFFFFFFFFFFFFFF >> (64 - len);
+-        data.s64 &= mask;
+-      }
++      data.u64 = i_type == S32_TYPE ? (unsigned long long)(long long)src.s32
++                                    : src.u64;
++      unsigned last = len == 0 ? 0 : MY_MIN_I(pos + len - 1, msb);
++      negative = len != 0 && ((data.u64 >> last) & 1);
+       break;
+     }
+     default:
+@@ -1875,6 +1932,12 @@ void bfe_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       abort();
+       return;
+   }
++  if (width == 32) data.u64 &= 0xFFFFFFFFull;
++  data.u64 = pos < width ? data.u64 >> pos : 0;
++  unsigned have = pos < width ? MY_MIN_I(len, width - pos) : 0;
++  unsigned long long mask = have >= 64 ? ~0ull : (1ull << have) - 1;
++  data.u64 = negative ? data.u64 | ~mask : data.u64 & mask;
++  if (width == 32) data.u64 &= 0xFFFFFFFFull;
+   thread->set_operand_value(dst, data, i_type, thread, pI);
+ }
+ 
+@@ -1913,8 +1976,8 @@ void bfi_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   unsigned pos = src3_data.u32 & 0xFF;
+   unsigned len = src4_data.u32 & 0xFF;
+   for (i = 0; i < len && pos + i < max; i++) {
+-    data.u32 = (~((0x00000001) << (pos + i))) & data.u32;
+-    data.u32 = data.u32 | ((src1_data.u32 & ((0x00000001) << (i))) << (pos));
++    data.u64 &= ~(1ull << (pos + i));
++    data.u64 |= ((src1_data.u64 >> i) & 1ull) << (pos + i);
+   }
+   thread->set_operand_value(dst, data, i_type, thread, pI);
+ }
+@@ -2007,13 +2070,13 @@ void brev_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+     case B32_TYPE:
+       msb = 31;
+       for (unsigned i = 0; i <= msb; i++) {
+-        if ((src1_data.u32 & (1 << i))) data.u32 |= 1 << (msb - i);
++        if (src1_data.u32 & (1u << i)) data.u32 |= 1u << (msb - i);
+       }
+       break;
+     case B64_TYPE:
+       msb = 63;
+       for (unsigned i = 0; i <= msb; i++) {
+-        if ((src1_data.u64 & (1 << i))) data.u64 |= 1 << (msb - i);
++        if (src1_data.u64 & (1ull << i)) data.u64 |= 1ull << (msb - i);
+       }
+       break;
+     default:
+@@ -2618,6 +2681,35 @@ unsigned int saturatei(unsigned int a, unsigned int max) {
+   return a;
+ }
+ 
++// The integer nearest to 'v' (already rounded) that has 'width' bits.
++static long long clamp_signed(double v, unsigned width) {
++  const double limit = ldexp(1.0, width - 1);
++  const long long most = (long long)((1ULL << (width - 1)) - 1);
++  if (v != v) return 0;
++  if (v >= limit) return most;
++  if (v < -limit) return -most - 1;
++  return (long long)v;
++}
++
++static unsigned long long clamp_unsigned(double v, unsigned width) {
++  if (v != v || v <= 0) return 0;
++  if (v >= ldexp(1.0, width)) return ~0ULL >> (64 - width);
++  return (unsigned long long)v;
++}
++
++static double round_to_integer(double v, int rounding_mode) {
++  switch (rounding_mode) {
++    case RNI_OPTION:
++      return nearbyint(v);
++    case RMI_OPTION:
++      return floor(v);
++    case RPI_OPTION:
++      return ceil(v);
++    default:
++      return trunc(v);
++  }
++}
++
+ ptx_reg_t f2x(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+               int rounding_mode, int saturation_mode) {
+   half mytemp;
+@@ -2646,9 +2738,7 @@ ptx_reg_t f2x(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+   if (to_sign == 1) {  // convert to 64-bit number first?
+     int tmp = cuda_math::float2int(x.f32, mode);
+     if ((x.u32 & 0x7f800000) == 0) tmp = 0;  // round denorm. FP to 0
+-    if (saturation_mode && to_width < 32) {
+-      tmp = saturatei(tmp, (1 << to_width) - 1, -(1 << to_width));
+-    }
++    if (to_width < 32) tmp = (int)clamp_signed(tmp, to_width);
+     switch (to_width) {
+       case 8:
+         y.s8 = (char)tmp;
+@@ -2660,7 +2750,7 @@ ptx_reg_t f2x(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+         y.s32 = (int)tmp;
+         break;
+       case 64:
+-        y.s64 = (long long)tmp;
++        y.s64 = clamp_signed(round_to_integer(x.f32, rounding_mode), 64);
+         break;
+       default:
+         assert(0);
+@@ -2669,9 +2759,7 @@ ptx_reg_t f2x(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+   } else if (to_sign == 0) {
+     unsigned int tmp = cuda_math::float2uint(x.f32, mode);
+     if ((x.u32 & 0x7f800000) == 0) tmp = 0;  // round denorm. FP to 0
+-    if (saturation_mode && to_width < 32) {
+-      tmp = saturatei(tmp, (1 << to_width) - 1);
+-    }
++    if (to_width < 32) tmp = (unsigned)clamp_unsigned(tmp, to_width);
+     switch (to_width) {
+       case 8:
+         y.u8 = (unsigned char)tmp;
+@@ -2683,7 +2771,7 @@ ptx_reg_t f2x(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+         y.u32 = (unsigned int)tmp;
+         break;
+       case 64:
+-        y.u64 = (unsigned long long)tmp;
++        y.u64 = clamp_unsigned(round_to_integer(x.f32, rounding_mode), 64);
+         break;
+       default:
+         assert(0);
+@@ -2743,43 +2831,9 @@ ptx_reg_t d2x(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+ 
+   ptx_reg_t y;
+   if (to_sign == 1) {
+-    tmp = saturated2i(tmp, ((1 << (to_width - 1)) - 1), (1 << (to_width - 1)));
+-    switch (to_width) {
+-      case 8:
+-        y.s8 = (char)tmp;
+-        break;
+-      case 16:
+-        y.s16 = (short)tmp;
+-        break;
+-      case 32:
+-        y.s32 = (int)tmp;
+-        break;
+-      case 64:
+-        y.s64 = (long long)tmp;
+-        break;
+-      default:
+-        assert(0);
+-        break;
+-    }
++    y.s64 = clamp_signed(tmp, to_width);
+   } else if (to_sign == 0) {
+-    tmp = saturated2i(tmp, ((1 << (to_width - 1)) - 1), 0);
+-    switch (to_width) {
+-      case 8:
+-        y.u8 = (unsigned char)tmp;
+-        break;
+-      case 16:
+-        y.u16 = (unsigned short)tmp;
+-        break;
+-      case 32:
+-        y.u32 = (unsigned int)tmp;
+-        break;
+-      case 64:
+-        y.u64 = (unsigned long long)tmp;
+-        break;
+-      default:
+-        assert(0);
+-        break;
+-    }
++    y.u64 = clamp_unsigned(tmp, to_width);
+   } else {
+     switch (to_width) {
+       case 16:
+@@ -3384,6 +3438,25 @@ static ptx_reg_t cvt_f16(const ptx_instruction *pI, const ptx_reg_t &x,
+   return y;
+ }
+ 
++// cvt.sat between integer types: the nearest value that the new type holds.
++static ptx_reg_t saturate_integer(ptx_reg_t x, unsigned from_width,
++                                  int from_sign, unsigned to_width,
++                                  int to_sign) {
++  const unsigned drop = 64 - from_width;
++  const bool negative = from_sign == 1 && ((x.s64 << drop) < 0);
++  const unsigned long long top =
++      ~0ull >> (64 - to_width + (to_sign == 1 ? 1 : 0));
++  if (negative) {
++    long long v = (x.s64 << drop) >> drop;
++    long long low = to_sign == 1 ? -(long long)top - 1 : 0;
++    x.s64 = v < low ? low : v;
++  } else {
++    unsigned long long v = (x.u64 << drop) >> drop;
++    x.u64 = v > top ? top : v;
++  }
++  return x;
++}
++
+ void cvt_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   const operand_info &dst = pI->dst();
+   const operand_info &src1 = pI->src1();
+@@ -3447,6 +3520,8 @@ void cvt_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+     if (pI->is_f16x2() && to_type == F16_TYPE && pI->get_num_operands() > 2)
+       data2 = thread->get_operand_value(pI->src2(), dst, from_type, thread, 1);
+     data = cvt_f16(pI, data, data2, from_type, to_type);
++  } else if (saturation_mode && from_sign >= 0 && to_sign >= 0) {
++    data = saturate_integer(data, from_width, from_sign, to_width, to_sign);
+   } else if (g_cvt_fn[src_fmt][dst_fmt] != NULL) {
+     ptx_reg_t result = g_cvt_fn[src_fmt][dst_fmt](
+         data, from_width, to_width, to_sign, rounding_mode, saturation_mode);
+@@ -3510,6 +3585,24 @@ void cvta_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   thread->set_reg(dst.get_symbol(), to_addr);
+ }
+ 
++// Integer division as on a GPU, which does not stop: the one quotient that
++// does not fit wraps, and after a division by zero, whose result PTX leaves
++// open, all bits are ones (the remainder is the dividend). WebAssembly stops
++// at both.
++template <class T>
++static T divide(T a, T b) {
++  if (b == 0) return (T)~(T)0;
++  if (std::is_signed<T>::value && b == (T)-1) return (T)(0ull - (unsigned long long)a);
++  return a / b;
++}
++
++template <class T>
++static T remainder_of(T a, T b) {
++  if (b == 0) return a;
++  if (std::is_signed<T>::value && b == (T)-1) return 0;
++  return a % b;
++}
++
+ void div_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   ptx_reg_t data;
+ 
+@@ -3524,40 +3617,40 @@ void div_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+ 
+   switch (i_type) {
+     case S8_TYPE:
+-      data.s8 = src1_data.s8 / src2_data.s8;
++      data.s8 = divide(src1_data.s8, src2_data.s8);
+       break;
+     case S16_TYPE:
+-      data.s16 = src1_data.s16 / src2_data.s16;
++      data.s16 = divide(src1_data.s16, src2_data.s16);
+       break;
+     case S32_TYPE:
+-      data.s32 = src1_data.s32 / src2_data.s32;
++      data.s32 = divide(src1_data.s32, src2_data.s32);
+       break;
+     case S64_TYPE:
+-      data.s64 = src1_data.s64 / src2_data.s64;
++      data.s64 = divide(src1_data.s64, src2_data.s64);
+       break;
+     case U8_TYPE:
+-      data.u8 = src1_data.u8 / src2_data.u8;
++      data.u8 = divide(src1_data.u8, src2_data.u8);
+       break;
+     case U16_TYPE:
+-      data.u16 = src1_data.u16 / src2_data.u16;
++      data.u16 = divide(src1_data.u16, src2_data.u16);
+       break;
+     case U32_TYPE:
+-      data.u32 = src1_data.u32 / src2_data.u32;
++      data.u32 = divide(src1_data.u32, src2_data.u32);
+       break;
+     case U64_TYPE:
+-      data.u64 = src1_data.u64 / src2_data.u64;
++      data.u64 = divide(src1_data.u64, src2_data.u64);
+       break;
+     case B8_TYPE:
+-      data.u8 = src1_data.u8 / src2_data.u8;
++      data.u8 = divide(src1_data.u8, src2_data.u8);
+       break;
+     case B16_TYPE:
+-      data.u16 = src1_data.u16 / src2_data.u16;
++      data.u16 = divide(src1_data.u16, src2_data.u16);
+       break;
+     case B32_TYPE:
+-      data.u32 = src1_data.u32 / src2_data.u32;
++      data.u32 = divide(src1_data.u32, src2_data.u32);
+       break;
+     case B64_TYPE:
+-      data.u64 = src1_data.u64 / src2_data.u64;
++      data.u64 = divide(src1_data.u64, src2_data.u64);
+       break;
+     case F16_TYPE:
+       data.f16 = src1_data.f16 / src2_data.f16;
+@@ -3775,7 +3868,7 @@ void ld_exec(const ptx_instruction *pI, ptx_thread_info *thread) {
+   type_info_key::type_decode(type, size, t);
+   if (!vector_spec) {
+     mem->read(addr, size / 8, &data.s64);
+-    if (type == S16_TYPE || type == S32_TYPE) sign_extend(data, size, dst);
++    if (type == S8_TYPE || type == S16_TYPE || type == S32_TYPE) sign_extend(data, size, dst);
+     thread->set_operand_value(dst, data, type, thread, pI);
+   } else {
+     ptx_reg_t data1, data2, data3, data4;
+@@ -4465,11 +4558,11 @@ void max_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       d = f16_compute(pI, F16_MAX, a, b, b);
+       break;
+     case F32_TYPE:
+-      d.f32 = MY_MAX_F(a.f32, b.f32);
++      d.f32 = float_max(a.f32, b.f32);
+       break;
+     case F64_TYPE:
+     case FF64_TYPE:
+-      d.f64 = MY_MAX_F(a.f64, b.f64);
++      d.f64 = float_max(a.f64, b.f64);
+       break;
+     default:
+       printf("Execution error: type mismatch with instruction\n");
+@@ -4546,11 +4639,11 @@ void min_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       d = f16_compute(pI, F16_MIN, a, b, b);
+       break;
+     case F32_TYPE:
+-      d.f32 = MY_MIN_F(a.f32, b.f32);
++      d.f32 = float_min(a.f32, b.f32);
+       break;
+     case F64_TYPE:
+     case FF64_TYPE:
+-      d.f64 = MY_MIN_F(a.f64, b.f64);
++      d.f64 = float_min(a.f64, b.f64);
+       break;
+     default:
+       printf("Execution error: type mismatch with instruction\n");
+@@ -5222,17 +5315,23 @@ void rem_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   src2_data = thread->get_operand_value(src2, dst, i_type, thread, 1);
+ 
+   switch (i_type) {
++    case S16_TYPE:
++      data.s16 = remainder_of(src1_data.s16, src2_data.s16);
++      break;
++    case U16_TYPE:
++      data.u16 = remainder_of(src1_data.u16, src2_data.u16);
++      break;
+     case S32_TYPE:
+-      data.s32 = src1_data.s32 % src2_data.s32;
++      data.s32 = remainder_of(src1_data.s32, src2_data.s32);
+       break;
+     case S64_TYPE:
+-      data.s64 = src1_data.s64 % src2_data.s64;
++      data.s64 = remainder_of(src1_data.s64, src2_data.s64);
+       break;
+     case U32_TYPE:
+-      data.u32 = src1_data.u32 % src2_data.u32;
++      data.u32 = remainder_of(src1_data.u32, src2_data.u32);
+       break;
+     case U64_TYPE:
+-      data.u64 = src1_data.u64 % src2_data.u64;
++      data.u64 = remainder_of(src1_data.u64, src2_data.u64);
+       break;
+     default:
+       assert(0);
+@@ -5282,18 +5381,7 @@ void rsqrt_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       break;
+     case F64_TYPE:
+     case FF64_TYPE:
+-      if (a.f32 < 0) {
+-        d.u64 = 0;
+-        d.u32 = 0x7fc00000;  // NaN
+-        float x = d.f32;
+-        d.f64 = (double)x;
+-      } else if (a.f32 == 0) {
+-        d.u64 = 0;
+-        d.u32 = 0x7f800000;  // Inf
+-        float x = d.f32;
+-        d.f64 = (double)x;
+-      } else
+-        d.f64 = 1.0 / sqrt(a.f64);
++      d.f64 = a.f64 < 0 ? NAN : 1.0 / sqrt(a.f64);
+       break;
+     default:
+       printf("Execution error: type mismatch with instruction\n");
+@@ -5304,7 +5392,7 @@ void rsqrt_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   thread->set_operand_value(dst, d, i_type, thread, pI);
+ }
+ 
+-#define SAD(d, a, b, c) d = c + ((a < b) ? (b - a) : (a - b))
++#define SAD(d, a, b, c) d = ((a < b) ? (c + b - a) : (c + a - b))
+ 
+ void sad_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   ptx_reg_t a, b, c, d;
+@@ -5975,10 +6063,12 @@ void shf_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+     else
+       n = 32;
+   }
++  // A shift of the 64-bit value b:a. In 64 bits a shift by 0 or 32 is defined.
++  unsigned long long both = ((unsigned long long)b.u32 << 32) | a.u32;
+   if (pI->left_mode())
+-    d.u32 = (b.u32 << n) | (a.u32 >> (32 - n));
++    d.u32 = (unsigned)((both << n) >> 32);
+   else
+-    d.u32 = (b.u32 << (32 - n)) | (a.u32 >> n);
++    d.u32 = (unsigned)(both >> n);
+ 
+   thread->set_operand_value(dst, d, i_type, thread, pI);
+ }
+@@ -6352,6 +6442,10 @@ void st_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+ }
+ 
+ void sub_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
++  if (pI->sets_carry()) {
++    add_with_carry(pI, thread, true, true);
++    return;
++  }
+   ptx_reg_t data;
+   int overflow = 0;
+   int carry = 0;
+@@ -6449,7 +6543,7 @@ void nanosleep_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+ }
+ 
+ void subc_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+-  inst_not_implemented(pI);
++  add_with_carry(pI, thread, true, !thread->m_carry);
+ }
+ void suld_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   inst_not_implemented(pI);
+@@ -7065,7 +7159,7 @@ void vote_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+           pred_value = and_all;
+           break;
+         case ptx_instruction::vote_uni:
+-          pred_value = (or_all ^ and_all);
++          pred_value = or_all == and_all;  // the same in every lane
+           break;
+         default:
+           abort();
+@@ -7135,14 +7229,14 @@ ptx_reg_t srcOperandModifiers(ptx_reg_t opData, operand_info opInfo,
+     mem = thread->get_global_memory();
+     type_info_key::type_decode(type, size, t);
+     mem->read(opData.u32, size / 8, &result.u64);
+-    if (type == S16_TYPE || type == S32_TYPE)
++    if (type == S8_TYPE || type == S16_TYPE || type == S32_TYPE)
+       sign_extend(result, size, dstInfo);
+   } else if (opInfo.get_addr_space() == shared_space) {
+     mem = thread->m_shared_mem;
+     type_info_key::type_decode(type, size, t);
+     mem->read(opData.u32, size / 8, &result.u64);
+ 
+-    if (type == S16_TYPE || type == S32_TYPE)
++    if (type == S8_TYPE || type == S16_TYPE || type == S32_TYPE)
+       sign_extend(result, size, dstInfo);
+ 
+   } else if (opInfo.get_addr_space() == const_space) {
+@@ -7152,7 +7246,7 @@ ptx_reg_t srcOperandModifiers(ptx_reg_t opData, operand_info opInfo,
+     mem->read((opData.u32 + opInfo.get_const_mem_offset()), size / 8,
+               &result.u64);
+ 
+-    if (type == S16_TYPE || type == S32_TYPE)
++    if (type == S8_TYPE || type == S16_TYPE || type == S32_TYPE)
+       sign_extend(result, size, dstInfo);
+   } else {
+     result = opData;
+diff --git a/src/cuda-sim/ptx_ir.cc b/src/cuda-sim/ptx_ir.cc
+index 0aad097..890e460 100644
+--- a/src/cuda-sim/ptx_ir.cc
++++ b/src/cuda-sim/ptx_ir.cc
+@@ -1242,6 +1242,7 @@ ptx_instruction::ptx_instruction(
+   m_to_option = false;
+   m_ftz = false;
+   m_f16x2 = false;
++  m_sets_carry = false;
+   m_cache_option = 0;
+   m_rounding_mode = RN_OPTION;
+   m_compare_op = -1;
+@@ -1356,6 +1357,7 @@ ptx_instruction::ptx_instruction(
+       case UNI_OPTION:
+         m_uni = true;  // don't care... < now we DO care when constructing
+                        // flowgraph>
++        if (m_opcode == VOTE_OP) m_vote_mode = vote_uni;
+         break;
+       case GEOM_MODIFIER_1D:
+       case GEOM_MODIFIER_2D:
+@@ -1438,7 +1440,8 @@ ptx_instruction::ptx_instruction(
+       case HALF_OPTION:
+         m_inst_size = 4;  // bytes
+         break;
+-      case EXTP_OPTION:
++      case EXTP_OPTION:  // .cc
++        m_sets_carry = true;
+         break;
+       case NC_OPTION:
+         m_cache_option = last_ptx_inst_option;
+diff --git a/src/cuda-sim/ptx_ir.h b/src/cuda-sim/ptx_ir.h
+index 8a3cebc..de0f747 100644
+--- a/src/cuda-sim/ptx_ir.h
++++ b/src/cuda-sim/ptx_ir.h
+@@ -1091,6 +1091,8 @@ class ptx_instruction : public warp_inst_t {
+   bool is_ftz() const { return m_ftz; }
+   // .f16x2: the instruction computes on two .f16 lanes of 32-bit operands.
+   bool is_f16x2() const { return m_f16x2; }
++  // .cc: the instruction writes the thread's carry flag
++  bool sets_carry() const { return m_sets_carry; }
+   unsigned cache_option() const { return m_cache_option; }
+   unsigned rounding_mode() const { return m_rounding_mode; }
+   unsigned saturation_mode() const { return m_saturation_mode; }
+@@ -1166,6 +1168,7 @@ class ptx_instruction : public warp_inst_t {
+   bool m_to_option;
+   bool m_ftz;
+   bool m_f16x2;
++  bool m_sets_carry;
+   unsigned m_cache_option;
+   int m_wmma_type;
+   int m_wmma_layout[2];
+diff --git a/src/cuda-sim/ptx_sim.h b/src/cuda-sim/ptx_sim.h
+index 239e466..ab207d8 100644
+--- a/src/cuda-sim/ptx_sim.h
++++ b/src/cuda-sim/ptx_sim.h
+@@ -304,6 +304,8 @@ class ptx_version {
+ 
+ class ptx_thread_info {
+  public:
++  bool m_carry = false;  // CC.CF, written by .cc, read by addc and subc
++
+   ~ptx_thread_info();
+   ptx_thread_info(kernel_info_t &kernel);
+ 

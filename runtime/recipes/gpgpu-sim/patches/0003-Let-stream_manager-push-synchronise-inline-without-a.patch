@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 03/16] Let stream_manager::push synchronise inline without a
+ simulation thread
+
+stream_manager::push() waits for the simulation thread twice when the
+operation is for stream 0 or launch blocking is on: before enqueuing it
+spins until all concurrent streams are empty, and after enqueuing (outside
+SST mode) it sleeps in a usleep() loop until the manager is empty. With
+no simulation thread (GPGPUSIM_NO_THREADS, previous patch) nothing ever
+empties the queues, so both waits hang forever.
+
+When GPGPUSIM_NO_THREADS is defined, push() skips the first wait,
+enqueues exactly as before (including the "maximum cycle, instruction,
+or CTA count hit" skip and the debug print), and then, for stream 0 or
+with launch blocking on, calls the context's synchronize(), which runs
+all pending work inline. Other operations stay queued until the next
+synchronize(). The usleep() loop is never run. Without the macro the
+function is unchanged.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0003) of
+earlier runtime.
+---
+ src/stream_manager.cc | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/src/stream_manager.cc b/src/stream_manager.cc
+index ab5b74f..4f602ec 100644
+--- a/src/stream_manager.cc
++++ b/src/stream_manager.cc
+@@ -498,11 +498,13 @@ void stream_manager::push(stream_operation op) {
+   // block if stream 0 (or concurrency disabled) and pending concurrent
+   // operations exist
+   bool block = !stream || m_cuda_launch_blocking;
++#ifndef GPGPUSIM_NO_THREADS
+   while (block) {
+     pthread_mutex_lock(&m_lock);
+     block = !concurrent_streams_empty();
+     pthread_mutex_unlock(&m_lock);
+   };
++#endif
+ 
+   pthread_mutex_lock(&m_lock);
+   if (!m_gpu->cycle_insn_cta_max_hit()) {
+@@ -524,6 +526,11 @@ void stream_manager::push(stream_operation op) {
+   }
+   if (g_debug_execution >= 3) print_impl(stdout);
+   pthread_mutex_unlock(&m_lock);
++#ifdef GPGPUSIM_NO_THREADS
++  // No simulation thread empties the queues: a blocking operation runs all
++  // pending work inline; any other stays queued until the next synchronize.
++  if (m_cuda_launch_blocking || stream == NULL) m_gpu->gpgpu_ctx->synchronize();
++#else
+   if (!m_gpu->is_SST_mode() && (m_cuda_launch_blocking || stream == NULL)) {
+     unsigned int wait_amount = 100;
+     unsigned int wait_cap = 100000;  // 100ms
+@@ -535,6 +542,7 @@ void stream_manager::push(stream_operation op) {
+       if (wait_amount > wait_cap) wait_amount = wait_cap;
+     }
+   }
++#endif
+ }
+ 
+ void stream_manager::pushCudaStreamWaitEventToAllStreams(CUevent_st *e,

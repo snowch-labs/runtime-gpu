@@ -1,0 +1,683 @@
+From: runtime-gpu <noreply@github.com>
+Date: Wed, 23 Dec 2026 16:52:57 +0000
+Subject: [0018] Half-precision arithmetic
+
+Store, add, multiply, sign, compare, min/max, fma and conversions for .f16.
+---
+diff --git a/src/cuda-sim/instructions.cc b/src/cuda-sim/instructions.cc
+index 89d82c5..f30af96 100644
+--- a/src/cuda-sim/instructions.cc
++++ b/src/cuda-sim/instructions.cc
+@@ -843,6 +843,193 @@ void ptx_thread_info::set_wmma_vector_operand_values(
+ 
+ #define MY_EXCH(a, b) b
+ 
++// FP16 arithmetic (.f16 and .f16x2), computed from the bits.
++//
++// An .f16 value is an IEEE 754 binary16 value in the low 16 bits of a
++// register. An .f16x2 value holds two of them, lane 0 in bits 0-15 and lane 1
++// in bits 16-31, and each lane is computed on its own. Values are decoded to
++// double, which holds every binary16 value exactly, and also every sum,
++// difference and product of two of them, and each result is rounded once to
++// binary16 by f16_round().
++
++static const unsigned F16_CANONICAL_NAN = 0x7fff;
++
++static bool f16_is_nan(unsigned h) { return (h & 0x7fff) > 0x7c00; }
++
++// .ftz: a subnormal becomes a zero of the same sign.
++static unsigned f16_flush(unsigned h) {
++  return ((h & 0x7c00) == 0) ? (h & 0x8000) : h;
++}
++
++// The exact value of the binary16 bits h.
++static double f16_to_double(unsigned h) {
++  unsigned exponent = (h >> 10) & 0x1f, fraction = h & 0x3ff;
++  double magnitude;
++  if (exponent == 0x1f)
++    magnitude = fraction ? NAN : INFINITY;
++  else if (exponent == 0)
++    magnitude = ldexp((double)fraction, -24);
++  else
++    magnitude = ldexp((double)(fraction | 0x400), (int)exponent - 25);
++  return (h & 0x8000) ? -magnitude : magnitude;
++}
++
++// x rounded once to binary16 (IEEE 754), in the direction a PTX rounding
++// modifier names: to nearest with ties to even (.rn, .rni and no modifier),
++// toward zero (.rz, .rzi), toward -infinity (.rm, .rmi) or toward +infinity
++// (.rp, .rpi). Values below the normal range round to subnormals or zero;
++// values beyond the largest finite value round to infinity or to that
++// value, as the direction says. A NaN gives the canonical NaN.
++static unsigned f16_round(double x, unsigned rounding_mode) {
++  if (std::isnan(x)) return F16_CANONICAL_NAN;
++  unsigned sign = std::signbit(x) ? 0x8000 : 0;
++  double magnitude = fabs(x);
++  if (std::isinf(magnitude)) return sign | 0x7c00;
++  bool nearest = false, away = false;  // away: increase the magnitude
++  switch (rounding_mode) {
++    case RZ_OPTION:
++    case RZI_OPTION:
++      break;
++    case RM_OPTION:
++    case RMI_OPTION:
++      away = sign != 0;
++      break;
++    case RP_OPTION:
++    case RPI_OPTION:
++      away = sign == 0;
++      break;
++    default:
++      nearest = true;
++      break;
++  }
++  unsigned bits;
++  if (magnitude == 0.0) {
++    bits = 0;
++  } else if (magnitude >= 65536.0) {
++    bits = 0x7c00;  // beyond every finite value and its rounding interval
++  } else {
++    // The unit in the last place of x's binade: 2^(e - 10) for a normal
++    // 2^e <= magnitude < 2^(e + 1), and 2^-24 for subnormals.
++    int e;
++    frexp(magnitude, &e);
++    int ulp = ((e - 1 > -14) ? e - 1 : -14) - 10;
++    double units = ldexp(magnitude, -ulp);  // exact: a power-of-two scaling
++    double whole = floor(units), rest = units - whole;
++    if (nearest) {
++      if (rest > 0.5 || (rest == 0.5 && fmod(whole, 2.0) != 0.0)) whole += 1;
++    } else if (away && rest > 0) {
++      whole += 1;
++    }
++    // whole is the significand in units of ulp, at most 2048 (a carry into
++    // the next binade). Subnormals have exponent field 0 and the significand
++    // as fraction; a normal number adds the biased exponent above its
++    // leading bit. Both run on into the next binade when whole carries.
++    if (ulp == -24)
++      bits = (unsigned)whole;
++    else
++      bits = ((unsigned)(ulp + 10 + 15) << 10) + (unsigned)whole - 0x400;
++  }
++  if (bits >= 0x7c00) bits = (nearest || away) ? 0x7c00 : 0x7bff;
++  return sign | bits;
++}
++
++// .sat: clamp to [0.0, 1.0], a NaN becoming +0.0.
++static unsigned f16_saturate(unsigned h) {
++  if (f16_is_nan(h)) return 0;
++  if ((h & 0x8000) && (h & 0x7fff)) return 0;  // below zero
++  if (!(h & 0x8000) && h > 0x3c00) return 0x3c00;  // above one
++  return h;
++}
++
++static unsigned f16_lanes(const ptx_instruction *pI) {
++  return pI->is_f16x2() ? 2 : 1;
++}
++
++static unsigned f16_lane(const ptx_reg_t &r, unsigned lane) {
++  return (r.u32 >> (16 * lane)) & 0xffff;
++}
++
++// The lane's input, flushed for .ftz.
++static unsigned f16_input(const ptx_instruction *pI, const ptx_reg_t &r,
++                          unsigned lane) {
++  unsigned h = f16_lane(r, lane);
++  return pI->is_ftz() ? f16_flush(h) : h;
++}
++
++enum f16_op_t { F16_ADD, F16_SUB, F16_MUL, F16_FMA, F16_NEG, F16_ABS,
++                F16_MIN, F16_MAX };
++
++// One .f16 or .f16x2 instruction applied to its operands a, b and c (b and c
++// only where the operation has them), with .ftz, .sat and the rounding
++// modifier. The result is the .f16 value, or the two packed lanes.
++static ptx_reg_t f16_compute(const ptx_instruction *pI, f16_op_t op,
++                             const ptx_reg_t &a, const ptx_reg_t &b,
++                             const ptx_reg_t &c) {
++  ptx_reg_t d;
++  d.u64 = 0;
++  for (unsigned lane = 0; lane < f16_lanes(pI); lane++) {
++    unsigned x = f16_input(pI, a, lane), y = f16_input(pI, b, lane),
++             z = f16_input(pI, c, lane);
++    double u = f16_to_double(x), v = f16_to_double(y), w = f16_to_double(z);
++    unsigned r;
++    switch (op) {
++      // The sum, difference and product are exact in double, so the result
++      // is rounded once. For fma, u * v is exact and std::fma rounds
++      // u * v + w once to double. That rounding can only be inexact when
++      // the exponents of u * v and w lie far apart; then the result either
++      // overflows binary16 or lies within far less than half a binary16 ulp
++      // of w, away from every binary16 halfway point, so rounding the
++      // double to binary16 gives the correctly rounded binary16 result.
++      case F16_ADD:
++        r = f16_round(u + v, pI->rounding_mode());
++        break;
++      case F16_SUB:
++        r = f16_round(u - v, pI->rounding_mode());
++        break;
++      case F16_MUL:
++        r = f16_round(u * v, pI->rounding_mode());
++        break;
++      case F16_FMA:
++        r = f16_round(std::fma(u, v, w), pI->rounding_mode());
++        break;
++      // The sign operations keep a NaN's payload.
++      case F16_NEG:
++        r = x ^ 0x8000;
++        break;
++      case F16_ABS:
++        r = x & 0x7fff;
++        break;
++      // min and max: with one NaN operand the other operand; with two, a
++      // NaN. -0.0 is below +0.0.
++      case F16_MIN:
++      case F16_MAX: {
++        bool x_nan = f16_is_nan(x), y_nan = f16_is_nan(y);
++        if (x_nan && y_nan)
++          r = F16_CANONICAL_NAN;
++        else if (x_nan)
++          r = y;
++        else if (y_nan)
++          r = x;
++        else if (u == v) {
++          bool take_y = (op == F16_MIN) ? ((y & 0x8000) && !(x & 0x8000))
++                                        : ((x & 0x8000) && !(y & 0x8000));
++          r = take_y ? y : x;
++        } else {
++          r = ((op == F16_MIN) ? (u < v) : (u > v)) ? x : y;
++        }
++        break;
++      }
++      default:
++        assert(0);
++        r = 0;
++    }
++    if (pI->is_ftz()) r = f16_flush(r);
++    if (pI->saturation_mode()) r = f16_saturate(r);
++    d.u32 |= r << (16 * lane);
++  }
++  return d;
++}
++
+ void abs_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   ptx_reg_t a, d;
+   const operand_info &dst = pI->dst();
+@@ -870,6 +1057,9 @@ void abs_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+     case U64_TYPE:
+       d.s64 = my_abs(a.u64);
+       break;
++    case F16_TYPE:
++      d = f16_compute(pI, F16_ABS, a, a, a);
++      break;
+     case F32_TYPE:
+       d.f32 = my_abs(a.f32);
+       break;
+@@ -1072,8 +1262,8 @@ void add_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       data.u64 = src1_data.u64 + src2_data.u64;
+       break;
+     case F16_TYPE:
+-      data.f16 = src1_data.f16 + src2_data.f16;
+-      break;  // assert(0); break;
++      data = f16_compute(pI, F16_ADD, src1_data, src2_data, src2_data);
++      break;
+     case F32_TYPE:
+       data.f32 = src1_data.f32 + src2_data.f32;
+       break;
+@@ -3051,6 +3241,149 @@ void ptx_saturate(ptx_reg_t &data, int saturation_mode, int type) {
+   }
+ }
+ 
++// cvt to .f16 from any type, and from .f16 to .f64 and the integer types
++// (cvt.f32.f16 is f2f's). x holds the source; x2, for cvt.f16x2.f32 d, a, b,
++// the second source, whose result goes to lane 0 (a's to lane 1).
++static ptx_reg_t cvt_f16(const ptx_instruction *pI, const ptx_reg_t &x,
++                         const ptx_reg_t &x2, unsigned from_type,
++                         unsigned to_type) {
++  unsigned rounding_mode = pI->rounding_mode();
++  size_t from_width, to_width;
++  int from_sign, to_sign;
++  type_info_key::type_decode(from_type, from_width, from_sign);
++  type_info_key::type_decode(to_type, to_width, to_sign);
++  ptx_reg_t y;
++  y.u64 = 0;
++
++  if (to_type == F16_TYPE) {
++    const ptx_reg_t *source[2] = {&x, &x2};
++    unsigned lanes = (pI->is_f16x2() && from_type == F32_TYPE) ? 2 : 1;
++    for (unsigned lane = 0; lane < lanes; lane++) {
++      const ptx_reg_t &s = *source[lanes - 1 - lane];
++      double value;
++      if (from_type == F16_TYPE) {
++        // cvt.f16.f16 rounds to an integer (.rni, .rzi, .rmi, .rpi)
++        value = f16_to_double(pI->is_ftz() ? f16_flush(s.u16) : s.u16);
++        switch (rounding_mode) {
++          case RNI_OPTION:
++            value = nearbyint(value);
++            break;
++          case RZI_OPTION:
++            value = trunc(value);
++            break;
++          case RMI_OPTION:
++            value = floor(value);
++            break;
++          case RPI_OPTION:
++            value = ceil(value);
++            break;
++          default:
++            break;
++        }
++      } else if (from_type == F32_TYPE) {
++        value = s.f32;
++        if (pI->is_ftz() && (s.u32 & 0x7f800000) == 0)
++          value = (s.u32 & 0x80000000) ? -0.0 : 0.0;
++      } else if (from_type == F64_TYPE || from_type == FF64_TYPE) {
++        value = s.f64;
++      } else if (from_sign == 1) {
++        // a 64-bit value rounds in double only when it is far beyond the
++        // binary16 range, which does not change the binary16 result
++        long long i = s.s64;
++        if (from_width < 64)
++          i = (i << (64 - from_width)) >> (64 - from_width);
++        value = (double)i;
++      } else {
++        unsigned long long u = s.u64;
++        if (from_width < 64) u &= (1ull << from_width) - 1;
++        value = (double)u;
++      }
++      unsigned bits = f16_round(value, rounding_mode);
++      if (pI->saturation_mode()) bits = f16_saturate(bits);
++      y.u32 |= bits << (16 * lane);
++    }
++    return y;
++  }
++
++  // from .f16
++  unsigned h = pI->is_ftz() ? f16_flush(x.u16) : x.u16;
++  double value = f16_to_double(h);
++  if (to_type == F64_TYPE || to_type == FF64_TYPE) {
++    if (pI->saturation_mode())
++      value = std::isnan(value) ? 0.0 : (value < 0) ? 0.0 : (value > 1) ? 1.0 : value;
++    y.f64 = value;
++    return y;
++  }
++  // To an integer: rounded as the modifier says (no modifier: toward zero),
++  // then clamped to the destination's range; a NaN gives 0.
++  switch (rounding_mode) {
++    case RNI_OPTION:
++      value = nearbyint(value);
++      break;
++    case RMI_OPTION:
++      value = floor(value);
++      break;
++    case RPI_OPTION:
++      value = ceil(value);
++      break;
++    default:
++      value = trunc(value);
++      break;
++  }
++  if (to_sign == 1) {
++    long long high = (long long)((1ull << (to_width - 1)) - 1);
++    long long low = -high - 1;
++    long long i;
++    if (std::isnan(value))
++      i = 0;
++    else if (value <= (double)low)
++      i = low;
++    else if (value >= (double)high)
++      i = high;
++    else
++      i = (long long)value;
++    switch (to_width) {
++      case 8:
++        y.s8 = (signed char)i;
++        break;
++      case 16:
++        y.s16 = (short)i;
++        break;
++      case 32:
++        y.s32 = (int)i;
++        break;
++      default:
++        y.s64 = i;
++        break;
++    }
++  } else {
++    unsigned long long high =
++        (to_width == 64) ? ~0ull : (1ull << to_width) - 1;
++    unsigned long long u;
++    if (std::isnan(value) || value <= 0)
++      u = 0;
++    else if (value >= (double)high)
++      u = high;
++    else
++      u = (unsigned long long)value;
++    switch (to_width) {
++      case 8:
++        y.u8 = (unsigned char)u;
++        break;
++      case 16:
++        y.u16 = (unsigned short)u;
++        break;
++      case 32:
++        y.u32 = (unsigned)u;
++        break;
++      default:
++        y.u64 = u;
++        break;
++    }
++  }
++  return y;
++}
++
+ void cvt_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   const operand_info &dst = pI->dst();
+   const operand_info &src1 = pI->src1();
+@@ -3108,7 +3441,13 @@ void cvt_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+     }
+   }
+ 
+-  if (g_cvt_fn[src_fmt][dst_fmt] != NULL) {
++  if ((from_type == F16_TYPE || to_type == F16_TYPE) &&
++      !(from_type == F16_TYPE && to_type == F32_TYPE)) {
++    ptx_reg_t data2;
++    if (pI->is_f16x2() && to_type == F16_TYPE && pI->get_num_operands() > 2)
++      data2 = thread->get_operand_value(pI->src2(), dst, from_type, thread, 1);
++    data = cvt_f16(pI, data, data2, from_type, to_type);
++  } else if (g_cvt_fn[src_fmt][dst_fmt] != NULL) {
+     ptx_reg_t result = g_cvt_fn[src_fmt][dst_fmt](
+         data, from_width, to_width, to_sign, rounding_mode, saturation_mode);
+     data = result;
+@@ -4018,13 +4357,7 @@ void mad_def(const ptx_instruction *pI, ptx_thread_info *thread,
+           assert(0);
+           break;
+       }
+-      d.f16 = a.f16 * b.f16 + c.f16;
+-      if (pI->saturation_mode()) {
+-        if (d.f16 < 0)
+-          d.f16 = 0;
+-        else if (d.f16 > 1.0f)
+-          d.f16 = 1.0f;
+-      }
++      d = f16_compute(pI, F16_FMA, a, b, c);
+       fesetround(orig_rm);
+       break;
+     }
+@@ -4128,6 +4461,9 @@ void max_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+     case S64_TYPE:
+       d.s64 = MY_MAX_I(a.s64, b.s64);
+       break;
++    case F16_TYPE:
++      d = f16_compute(pI, F16_MAX, a, b, b);
++      break;
+     case F32_TYPE:
+       d.f32 = MY_MAX_F(a.f32, b.f32);
+       break;
+@@ -4206,6 +4542,9 @@ void min_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+     case S64_TYPE:
+       d.s64 = MY_MIN_I(a.s64, b.s64);
+       break;
++    case F16_TYPE:
++      d = f16_compute(pI, F16_MIN, a, b, b);
++      break;
+     case F32_TYPE:
+       d.f32 = MY_MIN_F(a.f32, b.f32);
+       break;
+@@ -4484,14 +4823,7 @@ void mul_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+           break;
+       }
+ 
+-      d.f16 = a.f16 * b.f16;
+-
+-      if (pI->saturation_mode()) {
+-        if (d.f16 < 0)
+-          d.f16 = 0;
+-        else if (d.f16 > 1.0f)
+-          d.f16 = 1.0f;
+-      }
++      d = f16_compute(pI, F16_MUL, a, b, b);
+       fesetround(orig_rm);
+       break;
+     }
+@@ -4585,8 +4917,8 @@ void neg_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       assert(0);
+       break;
+     case F16_TYPE:
+-      data.f16 = 0.0f - src1_data.f16;
+-      break;  // assert(0); break;
++      data = f16_compute(pI, F16_NEG, src1_data, src1_data, src1_data);
++      break;
+     case F32_TYPE:  // sign flip, so neg(+0.0) is -0.0 (PTX ISA)
+       data.u32 = src1_data.u32 ^ 0x80000000u;
+       break;
+@@ -5276,9 +5608,14 @@ bool CmpOp(int type, ptx_reg_t a, ptx_reg_t b, unsigned cmpop) {
+           assert(0);
+       }
+       break;
+-    case F16_TYPE:
+-      assert(0);
++    case F16_TYPE: {
++      // binary16 values in the low 16 bits, compared as their exact values
++      ptx_reg_t x, y;
++      x.f64 = f16_to_double(a.u32 & 0xffff);
++      y.f64 = f16_to_double(b.u32 & 0xffff);
++      t = CmpOp(F64_TYPE, x, y, cmpop);
+       break;
++    }
+     case F32_TYPE:
+       switch (cmpop) {
+         case EQ_OPTION:
+@@ -5400,7 +5737,28 @@ void setp_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   a = thread->get_operand_value(src1, dst, type, thread, 1);
+   b = thread->get_operand_value(src2, dst, type, thread, 1);
+ 
+-  t = CmpOp(type, a, b, cmpop);
++  if (type == F16_TYPE) {
++    // .f16, or .f16x2 with one predicate per lane: setp.CmpOp.f16x2 p|q
++    // sets p from lane 0 and q from lane 1.
++    bool lane_t[2] = {false, false};
++    for (unsigned lane = 0; lane < f16_lanes(pI); lane++) {
++      ptx_reg_t x, y;
++      x.u32 = f16_input(pI, a, lane);
++      y.u32 = f16_input(pI, b, lane);
++      lane_t[lane] = CmpOp(F16_TYPE, x, y, cmpop);
++    }
++    if (pI->is_f16x2() && dst.get_double_operand_type() == -1) {
++      ptx_reg_t p, q;
++      p.pred = !lane_t[0];  // as below: 0 means true
++      q.pred = !lane_t[1];
++      thread->set_reg(dst.vec_symbol(0), p);
++      thread->set_reg(dst.vec_symbol(1), q);
++      return;
++    }
++    t = lane_t[0];
++  } else {
++    t = CmpOp(type, a, b, cmpop);
++  }
+ 
+   ptx_reg_t data;
+ 
+@@ -5450,6 +5808,9 @@ void set_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       case U64_TYPE:
+         a.u64 = my_abs(a.u64);
+         break;
++      case F16_TYPE:
++        a.u32 &= 0x7fff7fff;
++        break;
+       case F32_TYPE:
+         a.f32 = my_abs(a.f32);
+         break;
+@@ -5464,13 +5825,35 @@ void set_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+     }
+   }
+ 
+-  t = CmpOp(src_type, a, b, cmpop);
+-
+   ptx_reg_t data;
+-  if (isFloat(pI->get_type())) {
+-    data.f32 = (t != 0) ? 1.0f : 0.0f;
++  if (src_type == F16_TYPE) {
++    // .f16 or .f16x2 sources. For .f16x2 each lane of d is set from its own
++    // comparison: 1.0 or 0.0 in an .f16 lane, all ones or zero in an integer
++    // lane.
++    data.u64 = 0;
++    for (unsigned lane = 0; lane < f16_lanes(pI); lane++) {
++      ptx_reg_t x, y;
++      x.u32 = f16_input(pI, a, lane);
++      y.u32 = f16_input(pI, b, lane);
++      t = CmpOp(F16_TYPE, x, y, cmpop);
++      unsigned value;
++      if (pI->get_type() == F16_TYPE)
++        value = t ? 0x3c00 : 0;
++      else if (pI->get_type() == F32_TYPE)
++        value = t ? 0x3f800000 : 0;
++      else
++        value = t ? (pI->is_f16x2() ? 0xffff : 0xffffffff) : 0;
++      data.u32 |= value << (16 * lane);
++    }
+   } else {
+-    data.u32 = (t != 0) ? 0xFFFFFFFF : 0;
++    t = CmpOp(src_type, a, b, cmpop);
++    if (pI->get_type() == F16_TYPE) {
++      data.u32 = (t != 0) ? 0x3c00 : 0;
++    } else if (isFloat(pI->get_type())) {
++      data.f32 = (t != 0) ? 1.0f : 0.0f;
++    } else {
++      data.u32 = (t != 0) ? 0xFFFFFFFF : 0;
++    }
+   }
+ 
+   thread->set_operand_value(dst, data, pI->get_type(), thread, pI);
+@@ -6034,8 +6417,8 @@ void sub_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       data.u64 = src1_data.u64 - src2_data.u64;
+       break;
+     case F16_TYPE:
+-      data.f16 = src1_data.f16 - src2_data.f16;
+-      break;  // assert(0); break;
++      data = f16_compute(pI, F16_SUB, src1_data, src2_data, src2_data);
++      break;
+     case F32_TYPE: {
+       int orig_rm = set_rounding_mode(pI);
+       data.f32 = src1_data.f32 - src2_data.f32;
+diff --git a/src/cuda-sim/ptx.l b/src/cuda-sim/ptx.l
+index e996033..10f6c75 100644
+--- a/src/cuda-sim/ptx.l
++++ b/src/cuda-sim/ptx.l
+@@ -289,7 +289,7 @@ breakaddr  TC; yylval->int_value = BREAKADDR_OP; return OPCODE;
+ \.u32  TC;  return U32_TYPE;
+ \.u64  TC;  return U64_TYPE;
+ \.f16  TC;  return F16_TYPE;
+-\.f16x2  TC;  return F16_TYPE; /* TODO: figure out what this should really be */
++\.f16x2  TC;  return F16X2_TYPE; /* two .f16 values in 32 bits */
+ \.f32  TC;  return F32_TYPE;
+ \.f64  TC;  return F64_TYPE;
+ \.ff64 TC;  return FF64_TYPE;
+diff --git a/src/cuda-sim/ptx.y b/src/cuda-sim/ptx.y
+index 35ca559..6285224 100644
+--- a/src/cuda-sim/ptx.y
++++ b/src/cuda-sim/ptx.y
+@@ -102,6 +102,7 @@ class ptx_recognizer;
+ %token  U32_TYPE
+ %token  U64_TYPE
+ %token  F16_TYPE
++%token  F16X2_TYPE
+ %token  F32_TYPE
+ %token  F64_TYPE
+ %token  FF64_TYPE
+@@ -401,6 +402,7 @@ scalar_type: S8_TYPE { recognizer->add_scalar_type_spec( S8_TYPE ); }
+ 	| U32_TYPE   { recognizer->add_scalar_type_spec( U32_TYPE ); }
+ 	| U64_TYPE   { recognizer->add_scalar_type_spec( U64_TYPE ); }
+ 	| F16_TYPE   { recognizer->add_scalar_type_spec( F16_TYPE ); }
++	| F16X2_TYPE { recognizer->add_scalar_type_spec( F16X2_TYPE ); }
+ 	| F32_TYPE   { recognizer->add_scalar_type_spec( F32_TYPE ); }
+ 	| F64_TYPE   { recognizer->add_scalar_type_spec( F64_TYPE ); }
+ 	| FF64_TYPE   { recognizer->add_scalar_type_spec( FF64_TYPE ); }
+diff --git a/src/cuda-sim/ptx_ir.cc b/src/cuda-sim/ptx_ir.cc
+index 189c228..0aad097 100644
+--- a/src/cuda-sim/ptx_ir.cc
++++ b/src/cuda-sim/ptx_ir.cc
+@@ -1240,6 +1240,8 @@ ptx_instruction::ptx_instruction(
+   m_shiftamt = false;
+   m_neg = false;
+   m_to_option = false;
++  m_ftz = false;
++  m_f16x2 = false;
+   m_cache_option = 0;
+   m_rounding_mode = RN_OPTION;
+   m_compare_op = -1;
+@@ -1400,6 +1402,10 @@ ptx_instruction::ptx_instruction(
+         m_membar_level = SYS_OPTION;
+         break;
+       case FTZ_OPTION:
++        m_ftz = true;
++        break;
++      case F16X2_TYPE:
++        m_f16x2 = true;
+         break;
+       case EXIT_OPTION:
+         m_exit = true;
+diff --git a/src/cuda-sim/ptx_ir.h b/src/cuda-sim/ptx_ir.h
+index 4b3d144..8a3cebc 100644
+--- a/src/cuda-sim/ptx_ir.h
++++ b/src/cuda-sim/ptx_ir.h
+@@ -1086,6 +1086,11 @@ class ptx_instruction : public warp_inst_t {
+   bool is_shiftamt() const { return m_shiftamt; }
+   bool is_neg() const { return m_neg; }
+   bool is_to() const { return m_to_option; }
++  // .ftz: subnormal inputs and results flushed to sign-preserving zero (used
++  // by the .f16 instructions).
++  bool is_ftz() const { return m_ftz; }
++  // .f16x2: the instruction computes on two .f16 lanes of 32-bit operands.
++  bool is_f16x2() const { return m_f16x2; }
+   unsigned cache_option() const { return m_cache_option; }
+   unsigned rounding_mode() const { return m_rounding_mode; }
+   unsigned saturation_mode() const { return m_saturation_mode; }
+@@ -1159,6 +1164,8 @@ class ptx_instruction : public warp_inst_t {
+   bool m_uni;  // if branch instruction, this evaluates to true for uniform
+                // branches (ie jumps)
+   bool m_to_option;
++  bool m_ftz;
++  bool m_f16x2;
+   unsigned m_cache_option;
+   int m_wmma_type;
+   int m_wmma_layout[2];
+diff --git a/src/cuda-sim/ptx_parser.cc b/src/cuda-sim/ptx_parser.cc
+index 5427bf6..c422c66 100644
+--- a/src/cuda-sim/ptx_parser.cc
++++ b/src/cuda-sim/ptx_parser.cc
+@@ -594,6 +594,18 @@ void ptx_recognizer::add_vector_spec(int spec) {
+ }
+ 
+ void ptx_recognizer::add_scalar_type_spec(int type_spec) {
++  if (type_spec == F16X2_TYPE) {
++    // .f16x2: two .f16 values in one 32-bit register, lane 0 in bits 0-15.
++    // A variable or register declared .f16x2 is 32 bits wide; an
++    // instruction on .f16x2 computes on .f16 values, lane by lane, and is
++    // marked as packed with the option F16X2_TYPE.
++    if (g_opcode == -1) {
++      type_spec = B32_TYPE;
++    } else {
++      g_options.push_back(F16X2_TYPE);
++      type_spec = F16_TYPE;
++    }
++  }
+   // save size of parameter
+   switch (type_spec) {
+     case B8_TYPE:
+diff --git a/src/cuda-sim/ptx_sim.h b/src/cuda-sim/ptx_sim.h
+index be6fe90..239e466 100644
+--- a/src/cuda-sim/ptx_sim.h
++++ b/src/cuda-sim/ptx_sim.h
+@@ -128,8 +128,10 @@ union ptx_reg_t {
+   unsigned short u16;
+   unsigned int u32;
+   unsigned long long u64;
+-// gcc 4.7.0
+-#if GCC_VERSION >= 40700
++// gcc 4.7.0. clang (and so Emscripten) reports itself as GCC 4.2.1 but
++// accepts a half here too; with a float, an .f16 value would not be held as
++// its 16 bits.
++#if GCC_VERSION >= 40700 || defined(__clang__)
+   half f16;
+ #else
+   float f16;

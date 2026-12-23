@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 12/16] Give arg_buffer_t a deep copy constructor and a correct
+ assignment
+
+arg_buffer_t holds the argument values of a call between
+copy_args_into_buffer_list() and copy_buffer_list_into_frame(). When the
+callee's formal parameter is a .param, the object owns a heap buffer
+and frees it in its destructor. Its only copying constructor took an
+extra gpgpu_context argument, so the compiler-generated copy
+constructor copied the pointer; the assignment operator returned void,
+leaked the old buffer and was not safe against self-assignment.
+
+arg_buffer_list_t is a std::list<arg_buffer_t>, and pushing a temporary
+copies it, so two objects freed the same buffer: a double free and heap
+corruption on every non-inlined device-function call with .param
+arguments, which is how LLVM's NVPTX backend passes them. Under
+Emscripten that is an abort, or random failures later.
+
+The one-argument copy constructor now makes an independent deep copy
+(the source operand copy-constructed, a new param buffer with the same
+bytes), and assignment does nothing on self-assignment, otherwise frees
+its own param buffer before deep-copying, and returns *this. The
+destructor and the other constructors are unchanged.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0012) of
+earlier runtime.
+---
+ src/cuda-sim/ptx_ir.h | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/src/cuda-sim/ptx_ir.h b/src/cuda-sim/ptx_ir.h
+index fa8c328..4b3d144 100644
+--- a/src/cuda-sim/ptx_ir.h
++++ b/src/cuda-sim/ptx_ir.h
+@@ -1454,7 +1454,20 @@ class arg_buffer_t {
+       memcpy(m_param_value, another.m_param_value, m_param_bytes);
+     }
+   }
+-  void operator=(const arg_buffer_t &another) { make_copy(another); }
++  // Copies are deep: each object owns, and frees, its own param buffer
++  // (arg_buffer_list_t copies objects into its std::list).
++  arg_buffer_t(const arg_buffer_t &another) : m_src_op(another.m_src_op) {
++    m_param_value = NULL;
++    make_copy(another);
++  }
++  arg_buffer_t &operator=(const arg_buffer_t &another) {
++    if (this != &another) {
++      if (m_is_param) free(m_param_value);
++      m_param_value = NULL;
++      make_copy(another);
++    }
++    return *this;
++  }
+   ~arg_buffer_t() {
+     if (m_is_param) free(m_param_value);
+   }

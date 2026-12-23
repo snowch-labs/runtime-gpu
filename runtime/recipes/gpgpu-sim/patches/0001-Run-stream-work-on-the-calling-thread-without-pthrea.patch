@@ -1,0 +1,111 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 01/16] Run stream work on the calling thread without pthreads
+
+In stream-manager mode, gpgpu_context::start_sim_thread() creates a
+simulation thread that runs all queued stream work, and
+gpgpu_context::synchronize() busy-waits for that thread to go idle. The
+WebAssembly build has no pthreads (browsers allow threads only on
+cross-origin-isolated pages), so no thread ever runs and any
+synchronisation with pending work spins forever: the page hangs.
+
+When GPGPUSIM_NO_THREADS is defined:
+
+- start_sim_thread() only marks the simulation as not done. It creates
+  no thread, whatever the API or SST mode.
+- synchronize() drains the stream manager itself, on the calling thread,
+  following gpgpu_sim_thread_concurrent: while work is queued and the
+  simulation is not done, it initialises the GPU, starts or finishes
+  stream operations, runs functional kernels to completion with
+  gpgpu_cuda_ptx_sim_main_func, simulates cycles with the deadlock
+  check, and prints and updates the statistics if cycles were
+  simulated. It prints none of the "waiting for inactive GPU" messages
+  and returns at once when nothing is queued. The max
+  cycle/instruction/CTA stop and print_simulation_time() of the thread
+  loop are left out, as is all locking.
+
+Without the macro both functions are unchanged.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0001) of
+earlier runtime.
+---
+ src/gpgpusim_entrypoint.cc | 44 ++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 44 insertions(+)
+
+diff --git a/src/gpgpusim_entrypoint.cc b/src/gpgpusim_entrypoint.cc
+index 4462dc3..c65afcf 100644
+--- a/src/gpgpusim_entrypoint.cc
++++ b/src/gpgpusim_entrypoint.cc
+@@ -279,6 +279,43 @@ bool SST_Cycle() {
+   return false;
+ }
+ 
++#ifdef GPGPUSIM_NO_THREADS
++// Without a simulation thread, the caller drains the stream manager itself:
++// the work gpgpu_sim_thread_concurrent would do, run inline until no work
++// is left (or the simulation is done).
++void gpgpu_context::synchronize() {
++  GPGPUsim_ctx *sim = the_gpgpusim;
++  while (!sim->g_stream_manager->empty_protected() && !sim->g_sim_done) {
++    sim->g_sim_active = true;
++    sim->g_the_gpu->init();
++    bool cycles_simulated = false;
++    bool more_work;
++    do {
++      if (sim->g_stream_manager->operation(&cycles_simulated) &&
++          !sim->g_the_gpu->active())
++        break;
++      if (sim->g_the_gpu->is_functional_sim()) {
++        kernel_info_t *kernel = sim->g_the_gpu->get_functional_kernel();
++        assert(kernel);
++        func_sim->gpgpu_cuda_ptx_sim_main_func(*kernel);
++        sim->g_the_gpu->finish_functional_sim(kernel);
++      }
++      if (sim->g_the_gpu->active()) {
++        sim->g_the_gpu->cycle();
++        cycles_simulated = true;
++        sim->g_the_gpu->deadlock_check();
++      }
++      more_work = sim->g_the_gpu->active() ||
++                  !sim->g_stream_manager->empty_protected();
++    } while (more_work && !sim->g_sim_done);
++    if (cycles_simulated) {
++      sim->g_the_gpu->print_stats(sim->g_the_gpu->last_streamID);
++      sim->g_the_gpu->update_stats();
++    }
++    sim->g_sim_active = false;
++  }
++}
++#else
+ void gpgpu_context::synchronize() {
+   printf("GPGPU-Sim: synchronize waiting for inactive GPU simulation\n");
+   the_gpgpusim->g_stream_manager->print(stdout);
+@@ -296,6 +333,7 @@ void gpgpu_context::synchronize() {
+   fflush(stdout);
+   //    sem_post(&g_sim_signal_start);
+ }
++#endif
+ 
+ bool gpgpu_context::synchronize_check() {
+   // printf("GPGPU-Sim: synchronize checking for inactive GPU simulation\n");
+@@ -371,6 +409,11 @@ gpgpu_sim *gpgpu_context::gpgpu_ptx_sim_init_perf() {
+ }
+ 
+ void gpgpu_context::start_sim_thread(int api) {
++#ifdef GPGPUSIM_NO_THREADS
++  // No thread: synchronize() runs the queued work on the calling thread.
++  (void)api;
++  the_gpgpusim->g_sim_done = false;
++#else
+   if (the_gpgpusim->g_sim_done) {
+     the_gpgpusim->g_sim_done = false;
+     if (the_gpgpusim->g_the_gpu_config->is_SST_mode()) {
+@@ -386,6 +429,7 @@ void gpgpu_context::start_sim_thread(int api) {
+       }
+     }
+   }
++#endif
+ }
+ 
+ void gpgpu_context::print_simulation_time() {

@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 13/16] Add gpgpu_t::set_heap_base
+
+gpgpu_t::gpu_malloc() and gpu_mallocarray() hand out addresses from
+m_dev_malloc, which starts at GLOBAL_HEAP_START (0xC0000000) and grows
+by each size rounded up to 256 bytes. A driver that wants each
+simulated device to allocate from its own address range had no way to
+move the cursor.
+
+The public method set_heap_base(unsigned long long) sets the address the
+next allocation returns; later allocations follow it with the usual
+rounding. The simulator never calls it itself.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0013) of
+earlier runtime.
+---
+ src/abstract_hardware_model.h | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/abstract_hardware_model.h b/src/abstract_hardware_model.h
+index b4c408e..2266037 100644
+--- a/src/abstract_hardware_model.h
++++ b/src/abstract_hardware_model.h
+@@ -927,6 +927,9 @@ class gpgpu_t {
+ 
+   void *gpu_malloc(size_t size);
+   void *gpu_mallocarray(size_t count);
++  // The next gpu_malloc/gpu_mallocarray returns 'base'; later ones follow it
++  // (for a driver that gives each device its own address range).
++  void set_heap_base(unsigned long long base) { m_dev_malloc = base; }
+   void gpu_memset(size_t dst_start_addr, int c, size_t count);
+   void memcpy_to_gpu(size_t dst_start_addr, const void *src, size_t count);
+   void memcpy_from_gpu(void *dst, size_t src_start_addr, size_t count);

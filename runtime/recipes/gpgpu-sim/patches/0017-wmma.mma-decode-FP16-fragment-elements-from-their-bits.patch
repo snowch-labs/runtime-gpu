@@ -1,0 +1,294 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 17/17] wmma.mma: decode FP16 fragment elements from their bits
+
+mma_impl turned each 16-bit element of an FP16 fragment into a value by
+casting the integer holding its bits to a pointer and reading a half
+through it, so it read memory at the address 0x3C00 for 1.0 instead of
+decoding the bits. On wasm32 that address is valid linear memory and
+the product used whatever was stored there (an all-ones 16x16 tile gave
+17.015625, not 16). It also kept the matrices in ptx_reg_t::f16, which
+is a half only for GCC 4.7 and later and a float for clang and
+Emscripten (GCC_VERSION 40201), so an FP16 result was packed from the
+low bits of a float.
+
+The elements are now decoded with half2float, the products and sums are
+formed in FP32 and an FP16 result is rounded once, with float2half, when
+it is packed. wmma.load packed element 2i in the high half of a register
+and wmma.mma's FP16 result put it in the low half, as wmma.store reads
+it; wmma.load now packs it in the low half too, so an FP16 result fed
+back as the accumulator, or loaded with wmma.load.c and stored with
+wmma.store.d, keeps its element order.
+---
+ src/cuda-sim/instructions.cc | 165 ++++++++++++++++---------------------------
+ 1 file changed, 62 insertions(+), 103 deletions(-)
+
+diff --git a/src/cuda-sim/instructions.cc b/src/cuda-sim/instructions.cc
+index 586d496..89d82c5 100644
+--- a/src/cuda-sim/instructions.cc
++++ b/src/cuda-sim/instructions.cc
+@@ -1908,14 +1908,30 @@ void mapping(int thread, int wmma_type, int wmma_layout, int type, int index,
+   }
+ }
+ 
++// A wmma fragment of FP16 elements holds two IEEE binary16 values in each
++// 32-bit register: element 2n in bits 0-15 and element 2n+1 in bits 16-31.
++// wmma.load packs, wmma.mma unpacks and packs, and wmma.store unpacks them
++// in this order. The values are decoded from and encoded to their bits here,
++// not through ptx_reg_t::f16, whose type depends on the compiler (half for
++// GCC 4.7 and later, float otherwise, e.g. for clang and Emscripten).
++static float wmma_f16_element(const ptx_reg_t *regs, unsigned element) {
++  half_float::detail::uint16 bits =
++      (regs[element / 2].u32 >> (16 * (element % 2))) & 0xffff;
++  return half_float::detail::half2float<float>(bits);
++}
++
++static unsigned wmma_f16_bits(float value) {
++  return half_float::detail::float2half<std::round_to_nearest>(value);
++}
++
+ void mma_impl(const ptx_instruction *pI, core_t *core, warp_inst_t inst) {
+   int i, j, k, thrd;
+   int row, col, offset;
+-  ptx_reg_t matrix_a[16][16];
+-  ptx_reg_t matrix_b[16][16];
+-  ptx_reg_t matrix_c[16][16];
+-  ptx_reg_t matrix_d[16][16];
+-  ptx_reg_t src_data;
++  // The matrices as FP32 values; FP16 inputs are exact in FP32.
++  float matrix_a[16][16];
++  float matrix_b[16][16];
++  float matrix_c[16][16];
++  float matrix_d[16][16];
+   ptx_thread_info *thread;
+ 
+   unsigned a_layout = pI->get_wmma_layout(0);
+@@ -1929,8 +1945,6 @@ void mma_impl(const ptx_instruction *pI, core_t *core, warp_inst_t inst) {
+     tid = inst.warp_id_func() * core->get_warp_size();
+   else
+     tid = inst.warp_id() * core->get_warp_size();
+-  float temp;
+-  half temp2;
+ 
+   for (thrd = 0; thrd < core->get_warp_size(); thrd++) {
+     thread = core->get_thread_info()[tid + thrd];
+@@ -1948,32 +1962,20 @@ void mma_impl(const ptx_instruction *pI, core_t *core, warp_inst_t inst) {
+         }
+         printf("\n");
+       }
+-      ptx_reg_t nw_v[16];
+-      int hex_val;
+-
+-      if (!((operand_num == 3) && (type2 == F32_TYPE))) {
+-        for (k = 0; k < 2 * nelem; k++) {
+-          if (k % 2 == 1)
+-            hex_val = (v[k / 2].s64 & 0xffff);
+-          else
+-            hex_val = ((v[k / 2].s64 & 0xffff0000) >> 16);
+-          nw_v[k].f16 = *(reinterpret_cast<half *>(hex_val));
+-        }
+-      }
++      // The operand's elements as FP32 values: two FP16 elements per
++      // register, or (an FP32 accumulator) one FP32 element per register.
++      float nw_v[16];
+       if (!((operand_num == 3) && (type2 == F32_TYPE))) {
+-        for (k = 0; k < 2 * nelem; k++) {
+-          temp = nw_v[k].f16;
+-          if (core->get_gpu()->gpgpu_ctx->debug_tensorcore)
+-            printf("%.2f ", temp);
+-        }
+-        if (core->get_gpu()->gpgpu_ctx->debug_tensorcore) printf("\n");
++        for (k = 0; k < 2 * nelem; k++) nw_v[k] = wmma_f16_element(v, k);
+       } else {
+-        if (core->get_gpu()->gpgpu_ctx->debug_tensorcore) {
+-          for (k = 0; k < 8; k++) {
+-            printf("%.2f ", v[k].f32);
+-          }
+-          printf("\n");
+-        }
++        for (k = 0; k < nelem; k++) nw_v[k] = v[k].f32;
++      }
++      if (core->get_gpu()->gpgpu_ctx->debug_tensorcore) {
++        unsigned count = !((operand_num == 3) && (type2 == F32_TYPE))
++                             ? 2 * nelem
++                             : nelem;
++        for (k = 0; k < count; k++) printf("%.2f ", nw_v[k]);
++        printf("\n");
+       }
+       switch (operand_num) {
+         case 1:  // operand 1
+@@ -2000,11 +2002,7 @@ void mma_impl(const ptx_instruction *pI, core_t *core, warp_inst_t inst) {
+             if (core->get_gpu()->gpgpu_ctx->debug_tensorcore)
+               printf("C:thread=%d,row=%d,col=%d,offset=%d\n", thrd, row, col,
+                      offset);
+-            if (type2 != F16_TYPE) {
+-              matrix_c[row][col] = v[offset];
+-            } else {
+-              matrix_c[row][col] = nw_v[offset];
+-            }
++            matrix_c[row][col] = nw_v[offset];
+           }
+           break;
+         default:
+@@ -2016,71 +2014,33 @@ void mma_impl(const ptx_instruction *pI, core_t *core, warp_inst_t inst) {
+   if (core->get_gpu()->gpgpu_ctx->debug_tensorcore) {
+     printf("MATRIX_A\n");
+     for (i = 0; i < 16; i++) {
+-      for (j = 0; j < 16; j++) {
+-        temp = matrix_a[i][j].f16;
+-        printf("%.2f ", temp);
+-      }
++      for (j = 0; j < 16; j++) printf("%.2f ", matrix_a[i][j]);
+       printf("\n");
+     }
+     printf("MATRIX_B\n");
+     for (i = 0; i < 16; i++) {
+-      for (j = 0; j < 16; j++) {
+-        temp = matrix_b[i][j].f16;
+-        printf("%.2f ", temp);
+-      }
++      for (j = 0; j < 16; j++) printf("%.2f ", matrix_b[i][j]);
+       printf("\n");
+     }
+     printf("MATRIX_C\n");
+     for (i = 0; i < 16; i++) {
+-      for (j = 0; j < 16; j++) {
+-        if (type2 == F16_TYPE) {
+-          temp = matrix_c[i][j].f16;
+-          printf("%.2f ", temp);
+-        } else
+-          printf("%.2f ", matrix_c[i][j].f32);
+-      }
++      for (j = 0; j < 16; j++) printf("%.2f ", matrix_c[i][j]);
+       printf("\n");
+     }
+   }
++  // D = A x B + C, with products and sums formed in FP32; an FP16 result is
++  // rounded to nearest once, when it is packed below.
+   for (i = 0; i < 16; i++) {
+     for (j = 0; j < 16; j++) {
+-      matrix_d[i][j].f16 = 0;
+-    }
+-  }
+-
+-  for (i = 0; i < 16; i++) {
+-    for (j = 0; j < 16; j++) {
+-      for (k = 0; k < 16; k++) {
+-        matrix_d[i][j].f16 =
+-            matrix_d[i][j].f16 + matrix_a[i][k].f16 * matrix_b[k][j].f16;
+-      }
+-      if ((type == F16_TYPE) && (type2 == F16_TYPE))
+-        matrix_d[i][j].f16 += matrix_c[i][j].f16;
+-      else if ((type == F32_TYPE) && (type2 == F16_TYPE)) {
+-        temp2 = matrix_d[i][j].f16 + matrix_c[i][j].f16;
+-        temp = temp2;
+-        matrix_d[i][j].f32 = temp;
+-      } else if ((type == F16_TYPE) && (type2 == F32_TYPE)) {
+-        temp = matrix_d[i][j].f16;
+-        temp += matrix_c[i][j].f32;
+-        matrix_d[i][j].f16 = half(temp);
+-      } else {
+-        temp = matrix_d[i][j].f16;
+-        temp += matrix_c[i][j].f32;
+-        matrix_d[i][j].f32 = temp;
+-      }
++      float sum = 0.0f;
++      for (k = 0; k < 16; k++) sum += matrix_a[i][k] * matrix_b[k][j];
++      matrix_d[i][j] = sum + matrix_c[i][j];
+     }
+   }
+   if (core->get_gpu()->gpgpu_ctx->debug_tensorcore) {
+     printf("MATRIX_D\n");
+     for (i = 0; i < 16; i++) {
+-      for (j = 0; j < 16; j++) {
+-        if (type == F16_TYPE) {
+-          temp = matrix_d[i][j].f16;
+-          printf("%.2f ", temp);
+-        } else
+-          printf("%.2f ", matrix_d[i][j].f32);
+-      }
++      for (j = 0; j < 16; j++) printf("%.2f ", matrix_d[i][j]);
+       printf("\n");
+     }
+   }
+@@ -2095,43 +2055,40 @@ void mma_impl(const ptx_instruction *pI, core_t *core, warp_inst_t inst) {
+     thread = core->get_thread_info()[tid + thrd];
+ 
+     if (type == F32_TYPE) {
+-      thread->set_wmma_vector_operand_values(
+-          dst, matrix_d[row_t[0]][col_t[0]], matrix_d[row_t[1]][col_t[1]],
+-          matrix_d[row_t[2]][col_t[2]], matrix_d[row_t[3]][col_t[3]],
+-          matrix_d[row_t[4]][col_t[4]], matrix_d[row_t[5]][col_t[5]],
+-          matrix_d[row_t[6]][col_t[6]], matrix_d[row_t[7]][col_t[7]]);
++      ptx_reg_t d[8];
++      for (k = 0; k < 8; k++) d[k].f32 = matrix_d[row_t[k]][col_t[k]];
++      thread->set_wmma_vector_operand_values(dst, d[0], d[1], d[2], d[3], d[4],
++                                             d[5], d[6], d[7]);
+ 
+       if (core->get_gpu()->gpgpu_ctx->debug_tensorcore) {
+         printf("thread%d:", thrd);
+         for (k = 0; k < 8; k++) {
+-          printf("%.2f ", matrix_d[row_t[k]][col_t[k]].f32);
++          printf("%.2f ", d[k].f32);
+         }
+         printf("\n");
+       }
+     } else if (type == F16_TYPE) {
++      unsigned bits[8];
++      for (k = 0; k < 8; k++)
++        bits[k] = wmma_f16_bits(matrix_d[row_t[k]][col_t[k]]);
+       if (core->get_gpu()->gpgpu_ctx->debug_tensorcore) {
+         printf("thread%d:", thrd);
+         for (k = 0; k < 8; k++) {
+-          temp = matrix_d[row_t[k]][col_t[k]].f16;
+-          printf("%.2f ", temp);
++          printf("%.2f ", matrix_d[row_t[k]][col_t[k]]);
+         }
+         printf("\n");
+ 
+         printf("thread%d:", thrd);
+         for (k = 0; k < 8; k++) {
+-          printf("%x ", (unsigned int)matrix_d[row_t[k]][col_t[k]].f16);
++          printf("%x ", bits[k]);
+         }
+         printf("\n");
+       }
+       ptx_reg_t nw_data1, nw_data2, nw_data3, nw_data4;
+-      nw_data1.s64 = ((matrix_d[row_t[0]][col_t[0]].s64 & 0xffff)) |
+-                     ((matrix_d[row_t[1]][col_t[1]].s64 & 0xffff) << 16);
+-      nw_data2.s64 = ((matrix_d[row_t[2]][col_t[2]].s64 & 0xffff)) |
+-                     ((matrix_d[row_t[3]][col_t[3]].s64 & 0xffff) << 16);
+-      nw_data3.s64 = ((matrix_d[row_t[4]][col_t[4]].s64 & 0xffff)) |
+-                     ((matrix_d[row_t[5]][col_t[5]].s64 & 0xffff) << 16);
+-      nw_data4.s64 = ((matrix_d[row_t[6]][col_t[6]].s64 & 0xffff)) |
+-                     ((matrix_d[row_t[7]][col_t[7]].s64 & 0xffff) << 16);
++      nw_data1.s64 = bits[0] | (bits[1] << 16);
++      nw_data2.s64 = bits[2] | (bits[3] << 16);
++      nw_data3.s64 = bits[4] | (bits[5] << 16);
++      nw_data4.s64 = bits[6] | (bits[7] << 16);
+       thread->set_vector_operand_values(dst, nw_data1, nw_data2, nw_data3,
+                                         nw_data4);
+       if (core->get_gpu()->gpgpu_ctx->debug_tensorcore)
+@@ -3771,7 +3728,7 @@ void mma_ld_impl(const ptx_instruction *pI, core_t *core, warp_inst_t &inst) {
+         printf("\nmma_ld:thread%d= ", thrd);
+         float temp;
+         for (i = 0; i < 16; i++) {
+-          temp = data[i].f16;
++          temp = half_float::detail::half2float<float>(data[i].u16);
+           printf("%.2f ", temp);
+         }
+         printf("\n");
+@@ -3803,8 +3760,10 @@ void mma_ld_impl(const ptx_instruction *pI, core_t *core, warp_inst_t &inst) {
+         num_reg = 8;
+ 
+       for (i = 0; i < num_reg; i++) {
+-        nw_data[i].s64 = ((data[2 * i].s64 & 0xffff) << 16) |
+-                         ((data[2 * i + 1].s64 & 0xffff));
++        // Element 2i in the low half, 2i+1 in the high half (see
++        // wmma_f16_element).
++        nw_data[i].s64 = ((data[2 * i].s64 & 0xffff)) |
++                         ((data[2 * i + 1].s64 & 0xffff) << 16);
+       }
+ 
+       if (wmma_type == LOAD_C)

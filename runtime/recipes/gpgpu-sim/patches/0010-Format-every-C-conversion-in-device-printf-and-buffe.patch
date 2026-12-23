@@ -1,0 +1,334 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 10/16] Format every C conversion in device printf and buffer
+ the text; cvta.const
+
+Device printf (my_cuda_printf, called from gpgpusim_cuda_vprintf)
+understood only %u, %d and %f, aborting with "printf parsing support is
+limited to %u, %f, %d" on anything else (%lld, %s, %x, %%, ...), guessed
+the alignment of doubles, and wrote straight to the process stdout, which
+the lab does not capture. Numba's print(x, 3.5, "text", tid) lowers to
+"%lld %f %s %lld" and aborted the simulator.
+
+vprintf now formats like C's printf: flags "-+ #0", width, precision and
+length modifiers h l L j z t, for d i o u x X c (8-byte with l, L, j, z
+or t, 4-byte otherwise), f F e E g G a A (8-byte double), s (generic
+address of a string), p (0x and lowercase hex) and %%. Any other
+conversion is copied as written without consuming an argument; an
+incomplete specification at the end is dropped. Each argument is read
+at the next offset aligned to its size, which reads both Numba's 8-byte
+slots and Clang's natural packing; arguments past the end of the
+buffer read as 0. Each conversion is limited to 511 bytes, strings to
+4096. The buffer copied is the calling function's local frame size
+plus 64 bytes.
+
+The text is appended to a process-wide buffer instead of stdout.
+gpgpusim_printf_take() (C linkage) returns everything appended since its
+previous call, in production order, and empties the buffer; it returns
+an empty string, never NULL, when nothing is pending, and the pointer
+stays valid until the next call.
+
+cvta_impl() aborted on the const space, so PTX such as
+"cvta.const.u64 %rd2, $str;" (a string literal in .const) stopped the
+run. Both directions now treat const like global: the simulator keeps
+.const variables in global memory.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0010) of
+earlier runtime.
+---
+ src/cuda-sim/cuda_device_printf.cc | 231 +++++++++++++++++++----------
+ src/cuda-sim/cuda_device_printf.h  |   4 +
+ src/cuda-sim/instructions.cc       |   2 +
+ 3 files changed, 160 insertions(+), 77 deletions(-)
+
+diff --git a/src/cuda-sim/cuda_device_printf.cc b/src/cuda-sim/cuda_device_printf.cc
+index ef780e9..b3e1ac6 100644
+--- a/src/cuda-sim/cuda_device_printf.cc
++++ b/src/cuda-sim/cuda_device_printf.cc
+@@ -29,98 +29,175 @@
+ #include "cuda_device_printf.h"
+ #include "ptx_ir.h"
+ 
++#include <stdio.h>
++#include <string.h>
++#include <string>
++#include <vector>
++
+ void decode_space(memory_space_t &space, ptx_thread_info *thread,
+                   const operand_info &op, memory_space *&mem, addr_t &addr);
+ 
+-void my_cuda_printf(const char *fmtstr, const char *arg_list) {
+-  FILE *fp = stdout;
+-  unsigned i = 0, j = 0;
+-  unsigned arg_offset = 0;
+-  char buf[64];
+-  bool in_fmt = false;
+-  uint8_t acc = 0;
+-  while (fmtstr[i]) {
+-    char c = fmtstr[i++];
+-    if (!in_fmt) {
+-      if (c != '%') {
+-        fprintf(fp, "%c", c);
+-      } else {
+-        in_fmt = true;
+-        buf[0] = c;
+-        j = 1;
+-      }
+-    } else {
+-      if (!(c == 'u' || c == 'f' || c == 'd')) {
+-        printf(
+-            "GPGPU-Sim PTX: ERROR ** printf parsing support is limited to %%u, "
+-            "%%f, %%d at present");
+-        abort();
+-      }
+-      buf[j] = c;
+-      buf[j + 1] = 0;
+-      void *ptr = (void *)&arg_list[arg_offset];
+-      // unsigned long long value = ((unsigned long long*)arg_list)[arg_offset];
+-      if (c == 'u' || c == 'd') {
+-        acc++;
+-        fprintf(fp, buf, *((unsigned *)ptr));
+-        arg_offset += 4;
+-      } else if (c == 'f') {
+-        if (acc % 2) {
+-          arg_offset += 4;
+-          ptr = (void *)&arg_list[arg_offset];
++// Device printf output, kept until gpgpusim_printf_take() collects it.
++static std::string g_printf_pending;
++
++extern "C" const char *gpgpusim_printf_take(void) {
++  static std::string taken;
++  taken.clear();
++  taken.swap(g_printf_pending);
++  return taken.c_str();
++}
++
++static const unsigned PRINTF_MAX_STRING = 4096;
++
++// Reads up to 'limit' bytes at a generic address, stopping at a NUL.
++static std::string read_generic_string(ptx_thread_info *thread,
++                                       const operand_info &op, addr_t addr,
++                                       unsigned limit) {
++  memory_space *mem = NULL;
++  memory_space_t space = generic_space;
++  decode_space(space, thread, op, mem, addr);
++  std::string text;
++  for (unsigned i = 0; i < limit; i++) {
++    char c = 0;
++    mem->read(addr + i, 1, &c);
++    if (c == 0) break;
++    text += c;
++  }
++  return text;
++}
++
++// The vprintf argument buffer: arguments packed at offsets aligned to their
++// size (Numba: 8-byte slots; Clang: natural alignment).
++class printf_args {
++ public:
++  explicit printf_args(const std::vector<unsigned char> &bytes)
++      : m_bytes(bytes), m_offset(0) {}
++  unsigned long long next(unsigned size) {
++    m_offset = (m_offset + size - 1) / size * size;
++    unsigned long long value = 0;
++    if (m_offset + size <= m_bytes.size())
++      memcpy(&value, &m_bytes[m_offset], size);  // little-endian
++    m_offset += size;
++    return value;
++  }
++
++ private:
++  const std::vector<unsigned char> &m_bytes;
++  size_t m_offset;
++};
++
++// Formats like C's printf. Each conversion is limited to 511 bytes.
++static std::string format_device_printf(ptx_thread_info *thread,
++                                        const operand_info &op,
++                                        const std::string &fmt,
++                                        printf_args &args) {
++  std::string out;
++  char piece[512];
++  size_t n = fmt.size(), i = 0;
++  while (i < n) {
++    if (fmt[i] != '%') {
++      out += fmt[i++];
++      continue;
++    }
++    if (i + 1 < n && fmt[i + 1] == '%') {
++      out += '%';
++      i += 2;
++      continue;
++    }
++    size_t start = i++;
++    std::string spec = "%";  // flags, width and precision
++    while (i < n && strchr("-+ #0", fmt[i])) spec += fmt[i++];
++    while (i < n && fmt[i] >= '0' && fmt[i] <= '9') spec += fmt[i++];
++    if (i < n && fmt[i] == '.') {
++      spec += fmt[i++];
++      while (i < n && fmt[i] >= '0' && fmt[i] <= '9') spec += fmt[i++];
++    }
++    bool is_long = false;  // h and hh are dropped: the value is an int
++    while (i < n && strchr("hlLjzt", fmt[i])) {
++      if (fmt[i] != 'h') is_long = true;
++      i++;
++    }
++    if (i >= n) break;  // incomplete specification at the end: dropped
++    char conv = fmt[i++];
++    piece[0] = 0;
++    switch (conv) {
++      case 'd':
++      case 'i':
++      case 'o':
++      case 'u':
++      case 'x':
++      case 'X':
++      case 'c':
++        if (conv == 'c') {
++          int value = (int)args.next(is_long ? 8 : 4);
++          snprintf(piece, sizeof(piece), (spec + 'c').c_str(), value);
++        } else if (is_long) {
++          unsigned long long value = args.next(8);
++          snprintf(piece, sizeof(piece), (spec + "ll" + conv).c_str(), value);
++        } else {
++          unsigned value = (unsigned)args.next(4);
++          snprintf(piece, sizeof(piece), (spec + conv).c_str(), value);
+         }
+-        float tmp = *((float *)ptr);
+-        fprintf(fp, buf, tmp);
+-        arg_offset += 8;
+-        acc = 0;
++        break;
++      case 'f':
++      case 'F':
++      case 'e':
++      case 'E':
++      case 'g':
++      case 'G':
++      case 'a':
++      case 'A': {
++        unsigned long long bits = args.next(8);
++        double value;
++        memcpy(&value, &bits, sizeof(value));
++        snprintf(piece, sizeof(piece), (spec + conv).c_str(), value);
++        break;
++      }
++      case 's': {
++        std::string text = read_generic_string(thread, op, (addr_t)args.next(8),
++                                               PRINTF_MAX_STRING);
++        snprintf(piece, sizeof(piece), (spec + 's').c_str(), text.c_str());
++        break;
+       }
+-      in_fmt = false;
++      case 'p':
++        snprintf(piece, sizeof(piece), "0x%llx", args.next(8));
++        break;
++      default:  // unsupported: copied as written, no argument consumed
++        out.append(fmt, start, i - start);
++        continue;
+     }
++    out += piece;
+   }
++  return out;
+ }
+ 
+ void gpgpusim_cuda_vprintf(const ptx_instruction *pI, ptx_thread_info *thread,
+                            const function_info *target_func) {
+-  char *fmtstr = NULL;
+-  char *arg_list = NULL;
+   unsigned n_return = target_func->has_return();
+   unsigned n_args = target_func->num_args();
+   assert(n_args == 2);
+-  for (unsigned arg = 0; arg < n_args; arg++) {
+-    const operand_info &actual_param_op =
+-        pI->operand_lookup(n_return + 1 + arg);
+-    const symbol *formal_param = target_func->get_arg(arg);
+-    unsigned size = formal_param->get_size_in_bytes();
+-    assert(formal_param->is_param_local());
+-    assert(actual_param_op.is_param_local());
+-    addr_t from_addr = actual_param_op.get_symbol()->get_address();
+-    unsigned long long buffer[1024];
+-    assert(size < 1024 * sizeof(unsigned long long));
+-    thread->m_local_mem->read(from_addr, size, buffer);
+-    addr_t addr =
+-        (addr_t)buffer[0];  // should be pointer to generic memory location
++  // The two actual parameters: .param symbols in the thread's local memory
++  // holding the generic addresses of the format and of the argument buffer.
++  const operand_info &fmt_op = pI->operand_lookup(n_return + 1);
++  const operand_info &args_op = pI->operand_lookup(n_return + 2);
++  unsigned long long fmt_addr = 0, args_addr = 0;
++  thread->m_local_mem->read(fmt_op.get_symbol()->get_address(), 8, &fmt_addr);
++  thread->m_local_mem->read(args_op.get_symbol()->get_address(), 8,
++                            &args_addr);
++
++  std::string fmt =
++      read_generic_string(thread, fmt_op, (addr_t)fmt_addr, PRINTF_MAX_STRING);
++
++  std::vector<unsigned char> bytes;
++  if (args_addr != 0) {
+     memory_space *mem = NULL;
+     memory_space_t space = generic_space;
+-    decode_space(space, thread, actual_param_op, mem,
+-                 addr);  // figure out which space
+-    if (arg == 0) {
+-      unsigned len = 0;
+-      char b = 0;
+-      do {  // figure out length
+-        mem->read(addr + len, 1, &b);
+-        len++;
+-      } while (b);
+-      fmtstr = (char *)malloc(len + 64);
+-      for (int i = 0; i < len; i++) mem->read(addr + i, 1, fmtstr + i);
+-      // mem->read(addr,len,fmtstr);
+-    } else {
+-      unsigned len = thread->get_finfo()->local_mem_framesize();
+-      arg_list = (char *)malloc(len + 64);
+-      for (int i = 0; i < len; i++) mem->read(addr + i, 1, arg_list + i);
+-      // mem->read(addr,len,arg_list);
+-    }
++    addr_t addr = (addr_t)args_addr;
++    decode_space(space, thread, args_op, mem, addr);
++    bytes.resize(thread->get_finfo()->local_mem_framesize() + 64);
++    for (size_t i = 0; i < bytes.size(); i++)
++      mem->read(addr + i, 1, &bytes[i]);
+   }
+-  my_cuda_printf(fmtstr, arg_list);
+-  free(fmtstr);
+-  free(arg_list);
++  printf_args args(bytes);
++  g_printf_pending += format_device_printf(thread, fmt_op, fmt, args);
+ }
+diff --git a/src/cuda-sim/cuda_device_printf.h b/src/cuda-sim/cuda_device_printf.h
+index c4ee75d..aa56ca8 100644
+--- a/src/cuda-sim/cuda_device_printf.h
++++ b/src/cuda-sim/cuda_device_printf.h
+@@ -33,4 +33,8 @@ void gpgpusim_cuda_vprintf(const class ptx_instruction* pI,
+                            class ptx_thread_info* thread,
+                            const class function_info* target_func);
+ 
++// Device printf output since the previous call, NUL-terminated (never NULL);
++// valid until the next call.
++extern "C" const char* gpgpusim_printf_take(void);
++
+ #endif
+diff --git a/src/cuda-sim/instructions.cc b/src/cuda-sim/instructions.cc
+index a595d35..c8a8e29 100644
+--- a/src/cuda-sim/instructions.cc
++++ b/src/cuda-sim/instructions.cc
+@@ -3180,6 +3180,7 @@ void cvta_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+         to_addr_hw = generic_to_local(smid, hwtid, from_addr_hw);
+         break;
+       case global_space:
++      case const_space:  // .const variables live in global memory
+         to_addr_hw = generic_to_global(from_addr_hw);
+         break;
+       default:
+@@ -3196,6 +3197,7 @@ void cvta_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+         break;  // add stack ptr here so that it can be passed as a pointer at
+                 // function call
+       case global_space:
++      case const_space:  // .const variables live in global memory
+         to_addr_hw = global_to_generic(from_addr_hw);
+         break;
+       default:

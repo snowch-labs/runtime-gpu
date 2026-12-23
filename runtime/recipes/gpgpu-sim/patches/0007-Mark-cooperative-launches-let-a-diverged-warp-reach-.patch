@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 07/16] Mark cooperative launches; let a diverged warp reach a
+ grid barrier
+
+Grid synchronisation (next patches) needs to know which launches are
+cooperative, and needs a warp whose threads diverged to bring all of
+them to a grid barrier. Nothing marked a launch as cooperative, and the
+SIMT reconvergence stack only runs the path on its top.
+
+This patch adds the infrastructure only:
+
+- kernel_info_t gets the public bool m_cooperative, default false,
+  which the driver sets for cuLaunchCooperativeKernel.
+- core_t gets the virtual hook grid_barrier_arrive(hw_tid), called when
+  a thread arrives at a grid barrier. The base implementation does
+  nothing, so the performance model's cores ignore grid barriers.
+- simt_stack gets run_pending_path(waiting). Given the warp's lanes
+  that wait at the grid barrier, it looks below the top, nearest first
+  and never past a call entry, for an entry with an active lane not in
+  'waiting' and the top's reconvergence PC (a sibling path of the same
+  divergence), and moves it to the top. It returns whether it did.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0007) of
+earlier runtime.
+---
+ src/abstract_hardware_model.cc | 17 +++++++++++++++++
+ src/abstract_hardware_model.h  | 13 +++++++++++++
+ 2 files changed, 30 insertions(+)
+
+diff --git a/src/abstract_hardware_model.cc b/src/abstract_hardware_model.cc
+index 74042e8..a790710 100644
+--- a/src/abstract_hardware_model.cc
++++ b/src/abstract_hardware_model.cc
+@@ -1023,6 +1023,23 @@ unsigned simt_stack::get_rp() const {
+   return m_stack.back().m_recvg_pc;
+ }
+ 
++bool simt_stack::run_pending_path(const simt_mask_t &waiting) {
++  if (m_stack.size() < 2) return false;
++  const address_type top_rpc = m_stack.back().m_recvg_pc;
++  for (size_t i = m_stack.size() - 1; i-- > 0;) {
++    const simt_stack_entry &entry = m_stack[i];
++    if (entry.m_type == STACK_ENTRY_TYPE_CALL) return false;
++    if ((entry.m_active_mask & ~waiting).any() &&
++        entry.m_recvg_pc == top_rpc) {
++      simt_stack_entry pending = entry;
++      m_stack.erase(m_stack.begin() + i);
++      m_stack.push_back(pending);
++      return true;
++    }
++  }
++  return false;
++}
++
+ void simt_stack::print(FILE *fout) const {
+   for (unsigned k = 0; k < m_stack.size(); k++) {
+     simt_stack_entry stack_entry = m_stack[k];
+diff --git a/src/abstract_hardware_model.h b/src/abstract_hardware_model.h
+index 01d0dd8..b4c408e 100644
+--- a/src/abstract_hardware_model.h
++++ b/src/abstract_hardware_model.h
+@@ -617,6 +617,9 @@ class kernel_info_t {
+   // by the %dynamic_smem_size special register.
+   size_t get_dynamic_smem() const { return m_dynamic_smem; }
+   size_t m_dynamic_smem = 0;
++  // Launched with cuLaunchCooperativeKernel (set by the driver): the
++  // functional simulator then honours grid-wide barriers.
++  bool m_cooperative = false;
+ 
+  private:
+   kernel_info_t(const kernel_info_t &);   // disable copy constructor
+@@ -765,6 +768,13 @@ class simt_stack {
+   void print(FILE *fp) const;
+   void resume(char *fname);
+   void print_checkpoint(FILE *fout) const;
++  // Grid barrier support: 'waiting' holds the warp's lanes that wait at a
++  // grid barrier. Looks below the top for the nearest entry, not past a
++  // call entry, that has an active lane not in 'waiting' and the top's
++  // reconvergence PC (a sibling path of the same divergence). If found,
++  // moves that entry to the top (the others keep their order, the size is
++  // unchanged) and returns true; otherwise returns false.
++  bool run_pending_path(const simt_mask_t &waiting);
+ 
+  protected:
+   unsigned m_warp_id;
+@@ -1864,6 +1874,9 @@ class core_t {
+   virtual bool warp_waiting_at_barrier(unsigned warp_id) const = 0;
+   virtual void checkExecutionStatusAndUpdate(warp_inst_t &inst, unsigned t,
+                                              unsigned tid) = 0;
++  // A thread (hardware thread id within the core) arrives at a grid
++  // barrier. Cores that do not implement grid barriers ignore it.
++  virtual void grid_barrier_arrive(unsigned hw_tid) { (void)hw_tid; }
+   class gpgpu_sim *get_gpu() { return m_gpu; }
+   void execute_warp_inst_t(warp_inst_t &inst, unsigned warpId = (unsigned)-1);
+   bool ptx_thread_done(unsigned hw_thread_id) const;

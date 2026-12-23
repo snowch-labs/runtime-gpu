@@ -1,0 +1,183 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 06/16] Accept LLVM NVPTX output: .common, double literals,
+ copysign, %dynamic_smem_size
+
+PTX from LLVM's NVPTX backend (Clang for a C++ course, Numba through NVVM
+for the lab) uses four things the simulator did not handle:
+
+- The .common linkage directive had no lexer rule, so a declaration
+  such as ".common .global .align 4 .u32 g;" failed to parse. The lexer
+  now consumes .common without a token; the declaration parses as if
+  the directive were absent.
+- Hexadecimal double literals (0d + 16 hex digits) were read with a
+  scanf conversion for long double. That fills the 64-bit value on glibc
+  x86-64 by accident; under musl it stores nothing usable, and every
+  literal such as 0d400C000000000000 read as 0.0. The 16 digits are now
+  read as a 64-bit integer whose bits are the double's IEEE-754 pattern.
+- copysign was not an opcode. COPYSIGN_OP (copysign_impl) now gives d
+  the magnitude of b and the sign of a for .f32 and .f64, keeping NaN
+  payloads, with the latency classification of max/min.
+- The %dynamic_smem_size special register was unknown, and nothing
+  recorded a launch's dynamic shared memory. kernel_info_t gets the
+  public member m_dynamic_smem (default 0, set by the driver) and the
+  getter get_dynamic_smem(); the new DYNAMIC_SMEM_SIZE_REG returns it
+  for any dimension.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0006) of
+earlier runtime.
+---
+ src/abstract_hardware_model.h |  5 +++++
+ src/cuda-sim/cuda-sim.cc      |  1 +
+ src/cuda-sim/instructions.cc  | 29 +++++++++++++++++++++++++++++
+ src/cuda-sim/opcodes.def      |  1 +
+ src/cuda-sim/opcodes.h        |  3 ++-
+ src/cuda-sim/ptx.l            |  5 ++++-
+ src/cuda-sim/ptx_sim.cc       |  2 ++
+ 7 files changed, 44 insertions(+), 2 deletions(-)
+
+diff --git a/src/abstract_hardware_model.h b/src/abstract_hardware_model.h
+index 2a8d7f1..01d0dd8 100644
+--- a/src/abstract_hardware_model.h
++++ b/src/abstract_hardware_model.h
+@@ -613,6 +613,11 @@ class kernel_info_t {
+     return t->second;
+   }
+ 
++  // Dynamic shared memory of the launch in bytes, set by the driver; read
++  // by the %dynamic_smem_size special register.
++  size_t get_dynamic_smem() const { return m_dynamic_smem; }
++  size_t m_dynamic_smem = 0;
++
+  private:
+   kernel_info_t(const kernel_info_t &);   // disable copy constructor
+   void operator=(const kernel_info_t &);  // disable copy operator
+diff --git a/src/cuda-sim/cuda-sim.cc b/src/cuda-sim/cuda-sim.cc
+index 2e52239..9c83ffe 100644
+--- a/src/cuda-sim/cuda-sim.cc
++++ b/src/cuda-sim/cuda-sim.cc
+@@ -899,6 +899,7 @@ void ptx_instruction::set_opcode_and_latency() {
+       break;
+     case MAX_OP:
+     case MIN_OP:
++    case COPYSIGN_OP:
+       // MAX,MIN latency
+       switch (get_type()) {
+         case F32_TYPE:
+diff --git a/src/cuda-sim/instructions.cc b/src/cuda-sim/instructions.cc
+index ce0e41e..e26facc 100644
+--- a/src/cuda-sim/instructions.cc
++++ b/src/cuda-sim/instructions.cc
+@@ -4162,6 +4162,35 @@ void max_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   thread->set_operand_value(dst, d, i_type, thread, pI);
+ }
+ 
++// copysign.type d, a, b: the magnitude of b with the sign of a (PTX ISA).
++// Only the sign bit is taken from a, so NaN payloads are kept.
++void copysign_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
++  ptx_reg_t a, b, d;
++  const operand_info &dst = pI->dst();
++  const operand_info &src1 = pI->src1();
++  const operand_info &src2 = pI->src2();
++
++  unsigned i_type = pI->get_type();
++  a = thread->get_operand_value(src1, dst, i_type, thread, 1);
++  b = thread->get_operand_value(src2, dst, i_type, thread, 1);
++
++  switch (i_type) {
++    case F32_TYPE:
++      d.u32 = (b.u32 & 0x7fffffffu) | (a.u32 & 0x80000000u);
++      break;
++    case F64_TYPE:
++    case FF64_TYPE:
++      d.u64 = (b.u64 & 0x7fffffffffffffffull) | (a.u64 & 0x8000000000000000ull);
++      break;
++    default:
++      printf("Execution error: type mismatch with instruction\n");
++      assert(0);
++      break;
++  }
++
++  thread->set_operand_value(dst, d, i_type, thread, pI);
++}
++
+ void membar_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   // handled by timing simulator
+ }
+diff --git a/src/cuda-sim/opcodes.def b/src/cuda-sim/opcodes.def
+index ad28600..9248547 100644
+--- a/src/cuda-sim/opcodes.def
++++ b/src/cuda-sim/opcodes.def
+@@ -78,6 +78,7 @@ OP_DEF(MADP_OP,madp_impl,"madp",1,2)
+ OP_DEF(MAX_OP,max_impl,"max",1,1)
+ OP_DEF(MEMBAR_OP,membar_impl,"membar",1,3)
+ OP_DEF(MIN_OP,min_impl,"min",1,1)
++OP_DEF(COPYSIGN_OP,copysign_impl,"copysign",1,1)
+ OP_DEF(MOV_OP,mov_impl,"mov",1,1)
+ OP_DEF(MUL24_OP,mul24_impl,"mul24",1,1)
+ OP_DEF(MUL_OP,mul_impl,"mul",1,1)
+diff --git a/src/cuda-sim/opcodes.h b/src/cuda-sim/opcodes.h
+index dc1e8c9..bdc3cfb 100644
+--- a/src/cuda-sim/opcodes.h
++++ b/src/cuda-sim/opcodes.h
+@@ -59,7 +59,8 @@ enum special_regs {
+   SMID_REG,
+   TID_REG,
+   WARPID_REG,
+-  WARPSZ_REG
++  WARPSZ_REG,
++  DYNAMIC_SMEM_SIZE_REG
+ };
+ enum wmma_type {
+   LOAD_A,
+diff --git a/src/cuda-sim/ptx.l b/src/cuda-sim/ptx.l
+index 64916e2..0b272d8 100644
+--- a/src/cuda-sim/ptx.l
++++ b/src/cuda-sim/ptx.l
+@@ -89,6 +89,7 @@ call	TC; BEGIN(NOT_OPCODE); yylval->int_value = CALL_OP; return OPCODE; // block
+ callp   TC; BEGIN(NOT_OPCODE); yylval->int_value = CALLP_OP; return OPCODE;
+ clz	TC; yylval->int_value = CLZ_OP; return OPCODE;
+ cnot	TC; yylval->int_value = CNOT_OP; return OPCODE;
++copysign	TC; yylval->int_value = COPYSIGN_OP; return OPCODE;
+ cos	TC; yylval->int_value = COS_OP; return OPCODE;
+ cvt	TC; yylval->int_value = CVT_OP; return OPCODE;
+ cvta	TC; yylval->int_value = CVTA_OP; return OPCODE;
+@@ -237,6 +238,7 @@ breakaddr  TC; yylval->int_value = BREAKADDR_OP; return OPCODE;
+ \.visible TC; return VISIBLE_DIRECTIVE;
+ \.weak TC; return WEAK_DIRECTIVE;
+ \.address_size TC; return ADDRESS_SIZE_DIRECTIVE;
++\.common TC; /* linkage only (LLVM NVPTX): parsed as if absent */
+ \.weak	TC; return WEAK_DIRECTIVE;
+ 
+ \.constptr TC; return CONSTPTR_DIRECTIVE; /* Ptx plus directive for pointer to constant memory */
+@@ -246,6 +248,7 @@ breakaddr  TC; yylval->int_value = BREAKADDR_OP; return OPCODE;
+ "%halfclock" TC; yylval->int_value = HALFCLOCK_ID; return SPECIAL_REGISTER;
+ "%clock64" TC; yylval->int_value = CLOCK64_REG; return SPECIAL_REGISTER;
+ "%ctaid" TC; yylval->int_value = CTAID_REG; return SPECIAL_REGISTER;
++"%dynamic_smem_size" TC; yylval->int_value = DYNAMIC_SMEM_SIZE_REG; return SPECIAL_REGISTER;
+ "%envreg"[0-9]+ TC; sscanf(yytext+7,"%u",&yylval->int_value); yylval->int_value<<=16; yylval->int_value += ENVREG_REG; return SPECIAL_REGISTER;
+ "%gridid" TC; yylval->int_value = GRIDID_REG; return SPECIAL_REGISTER;
+ "%laneid"  TC; yylval->int_value = LANEID_REG; return SPECIAL_REGISTER;
+@@ -275,7 +278,7 @@ breakaddr  TC; yylval->int_value = BREAKADDR_OP; return OPCODE;
+ [-]?[0-9]+U?    TC; CHECK_UNSIGNED; yylval->int64_value = (long long)strtoull(yytext, NULL, 10); return INT_OPERAND;
+ 
+ 0[fF][0-9a-fA-F]{8}  TC; sscanf(yytext+2,"%x", (unsigned*)(void*)&yylval->float_value); return FLOAT_OPERAND;
+-0[dD][0-9a-fA-F]{16}  TC; sscanf(yytext+2,"%Lx", (unsigned long long*)(void*)&yylval->double_value); return DOUBLE_OPERAND;
++0[dD][0-9a-fA-F]{16}  TC; { unsigned long long bits = strtoull(yytext+2, NULL, 16); memcpy(&yylval->double_value, &bits, sizeof(bits)); } return DOUBLE_OPERAND; /* the 64 bits are the IEEE-754 pattern */
+ 
+ \.s8   TC;  return S8_TYPE;
+ \.s16  TC;  return S16_TYPE;
+diff --git a/src/cuda-sim/ptx_sim.cc b/src/cuda-sim/ptx_sim.cc
+index 8a6d425..6171ec6 100644
+--- a/src/cuda-sim/ptx_sim.cc
++++ b/src/cuda-sim/ptx_sim.cc
+@@ -310,6 +310,8 @@ unsigned ptx_thread_info::get_builtin(int builtin_id, unsigned dim_mod) {
+       break;
+     case WARPSZ_REG:
+       return m_core->get_warp_size();
++    case DYNAMIC_SMEM_SIZE_REG:
++      return (unsigned)m_kernel.m_dynamic_smem;
+     default:
+       assert(0);
+   }

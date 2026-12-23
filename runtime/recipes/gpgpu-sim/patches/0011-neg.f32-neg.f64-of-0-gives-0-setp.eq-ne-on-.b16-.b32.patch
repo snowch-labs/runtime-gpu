@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 11/16] neg.f32/neg.f64 of +0 gives -0; setp.eq/ne on .b16/.b32
+ compares only their bits
+
+neg_impl() computed neg.f32 and neg.f64 as zero minus the operand, which
+gives +0.0 for +0.0 where the PTX ISA (a sign flip) requires -0.0. LLVM
+emits neg for unary minus and relies on the sign of zero (copysign,
+division by -0.0 giving -inf). Both now invert the sign bit, for every
+input including zeros, infinities and NaNs. Integer and f16 negation are
+unchanged.
+
+In CmpOp(), the B16_TYPE and B32_TYPE cases had no break after their
+inner switch, so control fell through to B64_TYPE and compared the full
+64-bit register storage. Two .b32 (or .b16) operands equal in their own
+bits but different in the upper storage bits compared unequal. Each case
+now ends after comparing its 16 or 32 bits. B64_TYPE and the other types
+are unchanged.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0011) of
+earlier runtime.
+---
+ src/cuda-sim/instructions.cc | 9 +++++----
+ 1 file changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/src/cuda-sim/instructions.cc b/src/cuda-sim/instructions.cc
+index c8a8e29..ec172d0 100644
+--- a/src/cuda-sim/instructions.cc
++++ b/src/cuda-sim/instructions.cc
+@@ -4624,12 +4624,12 @@ void neg_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+     case F16_TYPE:
+       data.f16 = 0.0f - src1_data.f16;
+       break;  // assert(0); break;
+-    case F32_TYPE:
+-      data.f32 = 0.0f - src1_data.f32;
++    case F32_TYPE:  // sign flip, so neg(+0.0) is -0.0 (PTX ISA)
++      data.u32 = src1_data.u32 ^ 0x80000000u;
+       break;
+     case F64_TYPE:
+     case FF64_TYPE:
+-      data.f64 = 0.0f - src1_data.f64;
++      data.u64 = src1_data.u64 ^ 0x8000000000000000ull;
+       break;
+     default:
+       assert(0);
+@@ -5106,7 +5106,7 @@ bool CmpOp(int type, ptx_reg_t a, ptx_reg_t b, unsigned cmpop) {
+         default:
+           assert(0);
+       }
+-
++      break;  // only the low 16 bits count
+     case B32_TYPE:
+       switch (cmpop) {
+         case EQ_OPTION:
+@@ -5118,6 +5118,7 @@ bool CmpOp(int type, ptx_reg_t a, ptx_reg_t b, unsigned cmpop) {
+         default:
+           assert(0);
+       }
++      break;  // only the low 32 bits count
+     case B64_TYPE:
+       switch (cmpop) {
+         case EQ_OPTION:

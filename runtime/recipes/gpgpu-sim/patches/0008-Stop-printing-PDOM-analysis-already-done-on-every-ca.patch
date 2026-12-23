@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: runtime-gpu <noreply@github.com>
+Date: Mon, 14 Dec 2026 12:00:00 +0000
+Subject: [PATCH 08/16] Stop printing "PDOM analysis already done" on every
+ call
+
+call_impl() printed "GPGPU-Sim PTX: PDOM analysis already done for
+<callee>" for each executed call whose callee had already been
+analysed: per thread and per call, including every vprintf. It floods
+the simulator's output (the module's print callback in a C++ course, the
+console in the lab) and slows large runs.
+
+call_impl() now prints nothing when the callee's analysis is already
+done. The first call still prints "finding reconvergence points",
+analyses a callee that has a body and marks it done. The once-per-launch
+message for kernels in gpgpu_cuda_ptx_sim_main_func is unchanged.
+
+Written clean-room from docs/clean-room/patches-spec.md (patch 0008) of
+earlier runtime.
+---
+ src/cuda-sim/instructions.cc | 7 +++----
+ 1 file changed, 3 insertions(+), 4 deletions(-)
+
+diff --git a/src/cuda-sim/instructions.cc b/src/cuda-sim/instructions.cc
+index e26facc..40edb44 100644
+--- a/src/cuda-sim/instructions.cc
++++ b/src/cuda-sim/instructions.cc
+@@ -2152,10 +2152,9 @@ void call_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   assert(target.is_function_address());
+   const symbol *func_addr = target.get_symbol();
+   function_info *target_func = func_addr->get_pc();
+-  if (target_func->is_pdom_set()) {
+-    printf("GPGPU-Sim PTX: PDOM analysis already done for %s \n",
+-           target_func->get_name().c_str());
+-  } else {
++  // Analyse the callee once, at its first call. (Reporting "already done"
++  // here would print once per thread and call, e.g. for every vprintf.)
++  if (!target_func->is_pdom_set()) {
+     printf("GPGPU-Sim PTX: finding reconvergence points for \'%s\'...\n",
+            target_func->get_name().c_str());
+     /*

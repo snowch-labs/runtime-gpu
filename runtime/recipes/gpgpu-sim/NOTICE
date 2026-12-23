@@ -1,0 +1,129 @@
+Notices for recipes/gpgpu-sim
+
+patches/
+  The patches modify files of GPGPU-Sim (commit
+  c3eeb6d19016960ab66789efdd8a3200cc30222a), which are under GPGPU-Sim's
+  BSD licence, reproduced below; the patched files remain under it. The
+  changes themselves are the component's work under the repository's MIT
+  licence (see LICENSE).
+  Patches 0001-0013 were written clean-room from
+  docs/clean-room/patches-spec.md and GPGPU-Sim's BSD sources; their
+  author states that they did not see the earlier patches or the tool that
+  generated them.
+  docs/clean-room/patches-implementation-notes.md records what was read.
+  Patch 0017 was written clean-room from docs/clean-room/patch-0017-spec.md
+  and GPGPU-Sim's BSD sources (without the three NVIDIA-derived files),
+  the PTX ISA and IEEE 754 binary16. The PTX rules came from the author's
+  own knowledge. Its author states that they did not read any earlier
+  simulator build or its patches, NVIDIA's headers or toolkit, or
+  GPGPU-Sim's libcuda/ and libopencl/.
+  docs/clean-room/patch-0017-implementation-notes.md records what was read.
+  None of them modifies a file that GPGPU-Sim derives from NVIDIA sources
+  (libcuda/cuda_api.h, libcuda/cuda_runtime_api.cc,
+  src/cuda-sim/cuda-math.h). The source archive that build.sh compiles does
+  not hold those files.
+  Patch 0018 was written clean-room from docs/clean-room/patch-0018-spec.md
+  and GPGPU-Sim's BSD sources (without the three NVIDIA-derived files),
+  the PTX ISA and IEEE 754 binary16.
+  docs/clean-room/patch-0018-implementation-notes.md records what was read.
+  What the author of patch 0019 read is in docs/clean-room/corrections.md.
+
+driver/
+  Written for this component under the repository's MIT licence
+  (see LICENSE), from the specification
+  docs/clean-room/driver-spec.md. AI sessions wrote both, directed by the
+  owner. According to its notes, the driver's author read: the
+  specification; GPGPU-Sim's BSD files, without the three NVIDIA-derived
+  ones; Numba's BSD sources; the PTX ISA; this repository's own code, tests
+  and recipes; patches 0001-0013 as they were before they were written
+  again; the CUDA worker of another course of the same owner; and
+  Emscripten's headers. According to the notes, the author opened no NVIDIA
+  header or toolkit file, none of the three NVIDIA-derived files and no part
+  of the earlier driver. One search ran over a folder with files of the
+  earlier build and showed nothing from them.
+  docs/clean-room/implementation-notes.md has the full list, and
+  docs/clean-room/corrections.md says what is missing or not known.
+  The driver layer is compiled together with GPGPU-Sim and uses its classes.
+
+The notices of everything compiled into simulated-gpu.so and the standalone
+cuda-sim.wasm (GPGPU-Sim and the third-party code it contains, zlib) are in
+licences/gpgpu-sim.txt, which is served with simulated-gpu.so.
+
+GPGPU-Sim licence (COPYRIGHT of GPGPU-Sim c3eeb6d, unchanged):
+
+Copyright (c) 2009-2011 
+Tor M. Aamodt and The University of British Columbia (UBC)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+Redistributions of source code must retain the above copyright notice, this
+list of conditions and the following disclaimer.
+Redistributions in binary form must reproduce the above copyright notice, this
+list of conditions and the following disclaimer in the documentation and/or
+other materials provided with the distribution.
+Neither the name of the copyright holders nor the names of its
+contributors may be used to endorse or promote products derived from this
+software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+NOTE 1: The files libcuda/cuda_runtime_api.cc and src/cuda-sim/cuda-math.h are
+derived from the CUDA Toolset available from http://www.nvidia.com/cuda
+(property of NVIDIA).  The files from src/intersim/ are derived from Booksim (a
+simulator provided with the textbook "Principles and Practices of
+Interconnection Networks" available from http://cva.stanford.edu/books/ppin/).
+The files from src/cuda-sim/decuda_pred_table/ are derived from decuda 
+(https://github.com/laanwj/decuda/wiki). 
+As such, those files are bound by the corresponding legal terms and conditions
+set forth separately (original copyright notices are left in files from these
+sources and where we have modified a file our copyright notice appears before
+the original copyright notice).
+
+NOTE 2: Various UBC graduate students have contributed to different files in
+this distribution.  As copyright ownership at UBC is held by the authors (as
+per UBC policy 88, item 2.3 on literary works) these students names appear in
+the copyright notices of the respective files. UBC is also mentioned in the 
+copyright notice to highlight that was the author's affiliation when the work 
+was performed.
+
+NOTE 3: AccelWattch and all its components are covered by the following license and copyright.
+Copyright (c) 2018-2021, Vijay Kandiah, Junrui Pan, Mahmoud Khairy, Scott Peverelle, Timothy Rogers, Tor M. Aamodt, Nikos Hardavellas
+Northwestern University, Purdue University, The University of British Columbia
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer;
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution;
+3. Neither the names of Northwestern University, Purdue University,
+   The University of British Columbia nor the names of their contributors
+   may be used to endorse or promote products derived from this software
+   without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
