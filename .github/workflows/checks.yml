@@ -1,0 +1,96 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # main should require both checks: preflight and build. Keep these job ids.
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22'
+      - name: Check what is in git and that the lists agree
+        run: node --test tests/tree.test.mjs
+      - name: Test the page code, without a browser
+        run: node --test tests/frame.test.mjs tests/session.test.mjs tests/device-config.test.mjs tests/execution-trace.test.mjs tests/launch-observation.test.mjs tests/peer-transport.test.mjs
+      - name: Test the release tools
+        run: python3 -B -m unittest discover -s tools/release
+      - name: Check the release state files
+        run: python3 -B tools/release/release_state.py
+      - name: Check that the scripts parse
+        run: |
+          set -euo pipefail
+          for file in $(git ls-files '*.mjs' '*.js'); do node --check "$file"; done
+          for file in $(git ls-files '*.sh'); do bash -n "$file"; done
+
+  # Builds everything from source, then tests exactly these files. The compiler alone takes
+  # one to three hours. No step uploads a built file, and none may: see tests/tree.test.mjs.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22'
+      # Ubuntu's server can hang.
+      - name: Install the compilers
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bison flex clang-18 llvm-18 cmake ninja-build
+          pipx install uv==0.11.32
+      # Source archives only. Whatever comes out of this cache, the build checks each file
+      # against its SHA-256 in sources.json and fetches a wrong one again.
+      - name: Keep the source archives between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: downloads
+          key: sources-${{ hashFiles('runtime/sources.json') }}
+          restore-keys: sources-
+      - name: Build the runtime from source
+        # Ubuntu can offer a newer compiler any day. That must not block other work, so
+        # here the build only warns. Without this setting it stops, as a release must.
+        env:
+          ALLOW_OTHER_TOOLS: '1'
+        run: runtime/build.sh
+      - name: Check that the simulator holds nothing from NVIDIA
+        run: runtime/tools/provenance-check.sh build/gpgpu-sim
+      - name: Test the driver, the patches and the simulator
+        run: node --test tests/driver.test.mjs tests/patches.test.mjs tests/sim-units.test.mjs
+      - name: Make the version folder as a release makes it
+        env:
+          ALLOW_OTHER_TOOLS: '1'
+        run: |
+          set -euo pipefail
+          # When a release is named, collect every source file, with the exact tools, as the release will.
+          if [ "$(tr -d '[:space:]' <release/manifest.json)" = null ]; then own=own; else own=; fi
+          runtime/tools/collect-source.sh $own
+          python3 -B tools/release/make.py folder out/runtime out/source \
+            "$(node -p "require('./release/site.json').version")" "$(git rev-parse HEAD)" "$RUNNER_TEMP/made"
+      - name: Try the version folder in a browser, with and without a network
+        # The runner's own Chrome. npm ci takes only the exact Playwright in the lock file.
+        run: |
+          set -euo pipefail
+          npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
+          CHROMIUM="$(command -v google-chrome)" node tests/browser/check.mjs "$RUNNER_TEMP/made/site"
+          CHROMIUM="$(command -v google-chrome)" node tests/browser/programs.mjs "$RUNNER_TEMP/made/site"
+      - name: Try to take every version down, on a copy
+        run: python3 -B tools/release/takedown_dry_run.py "$RUNNER_TEMP/made/site"
+      - name: Say whether the files are the ones listed in release/assets.json
+        # A newer Ubuntu compiler gives other bytes. That is not a fault, so this step only tells.
+        # When release/manifest.json names a release, it fails: the bytes tested above must be the released ones.
+        run: node runtime/tools/assets.mjs --compare || [ "$(tr -d '[:space:]' <release/manifest.json)" = null ]
