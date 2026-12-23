@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // PTX made when a lesson is published, so that its own program runs before the
 // compiler has been loaded. The key is the kernel's LLVM IR. Numba numbers each
 // function that it compiles in a session (v1, v2, ...) and each shared or local

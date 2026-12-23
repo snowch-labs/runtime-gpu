@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Declared teaching profiles, NOT measured properties of any GPU generation.
 // Each ordered pair is a separate directed link. Calls are synchronous, so
 // their modeled durations add; no overlap, routing through switches or DMA timing.

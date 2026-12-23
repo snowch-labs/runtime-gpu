@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Successful functional launches only. There are no scheduling or timing fields.
 export const launchReportVersion = 1;
 

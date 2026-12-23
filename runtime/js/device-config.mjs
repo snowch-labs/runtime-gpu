@@ -1,7 +1,6 @@
-// Lab-specific wording and names for the GPU device, passed to the worker as
-// the deviceConfig field of each message. Without one, the device uses the
-// course-neutral defaults below. A worker keeps the configuration it first
-// loaded the toolchain with; a different one needs a fresh worker.
+// SPDX-License-Identifier: MIT
+// A course's own wording and names, passed as config in start. Without them the
+// runtime uses the neutral defaults below.
 //
 //   unavailableDeviceFunctionAdvice  sentence appended to the error for a
 //                                    device function the browser lacks

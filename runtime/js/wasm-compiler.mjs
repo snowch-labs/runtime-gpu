@@ -1,19 +1,11 @@
-import createNvptxCompiler from "./runtime/nvptx.mjs";
-import { deviceConfig } from "./device-config.mjs";
-
-const localPath = (name) => new URL(name, import.meta.url).href;
-const numbaWheel = "./runtime/numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl";
-
-export async function fetchAsset(name) {
-  const response = await fetch(localPath(name));
-  if (!response.ok) throw new Error("Could not load " + name + " (HTTP " + response.status + ").");
-  return response;
-}
+// SPDX-License-Identifier: MIT
+// nvptx.mjs comes from the build of recipes/nvptx (runtime/tools/pages.mjs).
+import createNvptxCompiler from "./nvptx.mjs";
 
 // Numba calls device math through libdevice names (__nv_sinf, ...). Append
 // the implementations a kernel uses from the open-source library that
-// recipes/libm builds: one IR snippet per symbol, plus what each one uses.
-// `advice` (the lab's unavailableDeviceFunctionAdvice) ends the error for a
+// runtime/recipes/libm builds: one IR snippet per symbol, plus what each one uses.
+// `advice` (the course's unavailableDeviceFunctionAdvice) ends the error for a
 // function the library lacks.
 export function linkDeviceMath(ir, library, advice = "") {
   ir = ir.replace(/@"(__nv_\w+)"/g, "@$1");
@@ -86,32 +78,4 @@ export async function loadBackend(wasm, library, advice) {
   };
   compile.memoryBuffer = () => memory?.buffer;
   return compile;
-}
-
-// Python with numpy and Numba, GPGPU-Sim's CUDA driver API, the NVPTX backend
-// and the device math library, configured by `labConfig` (device-config.mjs).
-// Returns the program runner.
-export async function loadToolchain(python, labConfig = {}) {
-  const settings = deviceConfig(labConfig);
-  const bytes = (name) => fetchAsset(name).then((response) => response.arrayBuffer());
-  const [llvmlite, runtime, wasm, simulator, config, library] = await Promise.all([
-    bytes("./runtime/llvmlite.zip"),
-    fetchAsset("./numba-runtime.py").then((response) => response.text()),
-    bytes("./runtime/nvptx.wasm"),
-    bytes("./runtime/simulated-gpu.so"),
-    bytes("./runtime/gpgpusim.config"),
-    fetchAsset("./runtime/libm-nvptx.json").then((response) => response.json()),
-    python.loadPackage(["numpy", localPath(numbaWheel)]),
-  ]);
-  python.FS.writeFile("/llvmlite.zip", new Uint8Array(llvmlite));
-  python.FS.mkdirTree("/usr/lib");
-  python.FS.mkdirTree("/sim");
-  python.FS.writeFile("/usr/lib/simulated-gpu.so", new Uint8Array(simulator));
-  python.FS.writeFile("/sim/gpgpusim.config", new Uint8Array(config));
-  python.runPython('import sys\nsys.path.insert(0, "/llvmlite.zip")');
-  const compile = await loadBackend(wasm, library, settings.unavailableDeviceFunctionAdvice);
-  const scope = python.globals.get("dict")();
-  python.runPython(runtime, { globals: scope, filename: "numba-runtime.py" });
-  scope.get("install")(compile, JSON.stringify(settings.moduleAliases));
-  return { run: scope.get("run_program"), compile };
 }

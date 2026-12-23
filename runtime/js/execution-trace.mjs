@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Browser monotonic-clock observations, not GPU timestamps or simulated cycles.
 // A run has a window request interval and non-nested worker operations. Translate
 // performance.timeOrigin + performance.now() to a common run-relative coordinate.
