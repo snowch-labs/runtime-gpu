@@ -6,8 +6,8 @@ pinned sources, and links the same objects twice:
 | Output | Form | Client |
 | --- | --- | --- |
 | `simulated-gpu.so` | Pyodide side module (Emscripten 3.1.58) | Numba's own CUDA target, through `ctypes`, in place of NVIDIA's driver  |
-| `cuda-sim.js`, `cuda-sim.wasm` | standalone modularised Emscripten module, factory `createCudaSim`, `gpgpusim.config` embedded at `/sim/gpgpusim.config` | the C course's CUDA worker (`dist/cuda/worker.js`), and `tests/driver.test.mjs` |
-| `gpgpusim.config` | the SM80_A100 configuration without its comment lines | the lab, which places it at `/sim` |
+| `cuda-sim.js`, `cuda-sim.wasm` | standalone modularised Emscripten module, factory `createCudaSim`, `gpgpusim.config` embedded at `/sim/gpgpusim.config` | not in a release; `tests/driver.test.mjs` |
+| `gpgpusim.config` | the SM80_A100 configuration without its comment lines | the worker, which places it at `/sim` |
 
 ```sh
 scripts/build.sh gpgpu-sim WORKDIR   # from the component root
@@ -78,7 +78,7 @@ What the layer does, in brief (the specification is the reference):
   parsing, the layer routes every `ret` of a function with several to one
   final `ret` and splits vector stores of immediates into scalar stores
   (GPGPU-Sim's reconvergence analysis and parser need both), so Numba's and
-  the C course's PTX get the same treatment. A PTX syntax error aborts (O-13).
+  a CUDA C course's PTX get the same treatment. A PTX syntax error aborts (O-13).
 - **Launches** run synchronously in functional mode. Cooperative launches
   (at most 80 blocks, from the configuration) run every block resident, with
   grid synchronisation. Device `printf` output is buffered and returned by
@@ -87,7 +87,7 @@ What the layer does, in brief (the specification is the reference):
   issues it. IPC, managed and mapped memory and the linker return
   `NOT_SUPPORTED` (801).
 - Both names of the five memory functions (`cuMemAlloc` and
-  `cuMemAlloc_v2`, and so on) are exported; the C course needs the `_v2` ones.
+  `cuMemAlloc_v2`, and so on) are exported; a CUDA C course needs the `_v2` ones.
 
 Kernels run in functional mode (`PTX_SIM_MODE_FUNC=1`): results are exact,
 cycle counts are not modelled.
@@ -105,7 +105,7 @@ d_a = cuda.to_device(a)                            # cuMemAlloc_v2 + cuMemcpyHto
 ```
 
 `src/numba-runtime.py` does this, plus the Numba patches the browser needs.
-the C course creates a fresh `createCudaSim` instance per run, calls
+a CUDA C course creates a fresh `createCudaSim` instance per run, calls
 `FS.chdir('/sim')` and the `_cu*` exports directly.
 
 ## What the patches change
