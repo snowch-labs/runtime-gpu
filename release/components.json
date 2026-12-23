@@ -1,0 +1,424 @@
+{
+  "about": "What each served file is, its licences, its notice files and its source files on the release. tools/release/inventory.py reads this with licences.json, runtime/sources.json and the version folder. Paths are relative to the version folder. A component whose licence asks for the full source may not name an archive with files taken out.",
+  "notices": [
+    "index.html",
+    "SHA256SUMS",
+    "licences/*"
+  ],
+  "sources": {
+    "runtime-gpu-source.tar.gz": {
+      "title": "This repository at the release commit, with the parsers that Bison and Flex wrote: driver layer, patches, recipes, page code, Python code, build scripts and tests"
+    },
+    "BUILD.md": {
+      "title": "How to build and relink everything, where each archive comes from, and how it was checked"
+    },
+    "linked-objects.txt": {
+      "title": "Which object files are inside the simulator and the compiler, and which source files are in the maths library"
+    },
+    "gpgpu-sim-files-removed.txt": {
+      "title": "The files taken out of the GPGPU-Sim archive, with the reasons"
+    },
+    "numba-files-removed.txt": {
+      "title": "The files taken out of the Numba archive, with the reason"
+    }
+  },
+  "components": [
+    {
+      "name": "page-code",
+      "title": "The frame, the offline worker and the runtime's own worker, with the trace and transport reports",
+      "statement": "One build tool, esbuild, joins our modules and Pyodide's loader into worker.mjs.",
+      "licences": [
+        "MIT"
+      ],
+      "files": [
+        "frame.html",
+        "frame.mjs",
+        "download.mjs",
+        "sw.js",
+        "worker.mjs",
+        "execution-trace.mjs",
+        "launch-observation.mjs",
+        "peer-transport.mjs",
+        "offline-manifest.json"
+      ],
+      "notices": [
+        "licences/MIT.txt"
+      ],
+      "source": [
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md"
+      ]
+    },
+    {
+      "name": "python-code",
+      "title": "Our Python files: they start a program, and connect Numba with the simulator and the compiler",
+      "licences": [
+        "MIT"
+      ],
+      "files": [
+        "numba-runtime.py",
+        "cpu-runner.py",
+        "llvmlite.zip"
+      ],
+      "notices": [
+        "licences/MIT.txt"
+      ],
+      "source": [
+        "runtime-gpu-source.tar.gz"
+      ]
+    },
+    {
+      "name": "driver-layer",
+      "title": "The driver layer around the simulator",
+      "statement": "We wrote it, with AI tools, from a written specification. It is not NVIDIA's driver. docs/clean-room in the source archive says how it was written and what is not known.",
+      "licences": [
+        "MIT"
+      ],
+      "files": [
+        "simulated-gpu.so"
+      ],
+      "notices": [
+        "licences/MIT.txt"
+      ],
+      "source": [
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md"
+      ]
+    },
+    {
+      "name": "gpgpu-sim",
+      "title": "GPGPU-Sim, commit c3eeb6d, with 19 patches",
+      "statement": "Changed: the patches are in runtime/recipes/gpgpu-sim/patches of the source archive. The configuration is the one for SM80_A100, set to 2 cores and 2 memory partitions, and it is not a model of that product. Files taken out: the list beside the source archive names each one with the reason.",
+      "licences": [
+        "BSD-3-Clause",
+        "MIT"
+      ],
+      "files": [
+        "simulated-gpu.so",
+        "gpgpusim.config"
+      ],
+      "notices": [
+        "licences/gpgpu-sim.txt",
+        "licences/MIT.txt"
+      ],
+      "source": [
+        "gpgpu-sim-c3eeb6d-files-removed.tar.gz",
+        "gpgpu-sim-files-removed.txt",
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md",
+        "linked-objects.txt"
+      ]
+    },
+    {
+      "name": "bison-parsers",
+      "title": "The PTX parsers that GNU Bison and Flex wrote from GPGPU-Sim's grammars",
+      "statement": "The written files are in runtime/generated of the source archive.",
+      "licences": [
+        "Bison-exception-2.2"
+      ],
+      "files": [
+        "simulated-gpu.so"
+      ],
+      "notices": [
+        "licences/bison.txt"
+      ],
+      "source": [
+        "gpgpu-sim-c3eeb6d-files-removed.tar.gz",
+        "gpgpu-sim-files-removed.txt",
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md"
+      ]
+    },
+    {
+      "name": "zlib",
+      "title": "zlib 1.3.1",
+      "licences": [
+        "Zlib"
+      ],
+      "files": [
+        "simulated-gpu.so"
+      ],
+      "notices": [
+        "licences/zlib.txt"
+      ],
+      "source": [
+        "zlib-1.3.1.tar.gz",
+        "linked-objects.txt"
+      ]
+    },
+    {
+      "name": "emscripten-python",
+      "title": "Support code that Emscripten 3.1.58 puts into the simulator, Python, NumPy and Numba: C and C++ libraries, compiler-rt, memory allocator and JavaScript",
+      "statement": "The memory allocator, dlmalloc, is in the public domain. Pyodide's changes to Emscripten are in the Pyodide archive.",
+      "licences": [
+        "MIT",
+        "NCSA",
+        "Apache-2.0",
+        "LLVM-exception"
+      ],
+      "files": [
+        "simulated-gpu.so",
+        "pyodide.asm.js",
+        "pyodide.asm.wasm",
+        "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl",
+        "numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl"
+      ],
+      "notices": [
+        "licences/emscripten-3.1.58.txt"
+      ],
+      "source": [
+        "emscripten-3.1.58.tar.gz",
+        "pyodide-0.27.7-source.tar.gz",
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md"
+      ]
+    },
+    {
+      "name": "emscripten-compiler",
+      "title": "Support code that Emscripten 4.0.20 puts into the compiler: C and C++ libraries, compiler-rt, memory allocator and JavaScript",
+      "statement": "The memory allocator, dlmalloc, is in the public domain.",
+      "licences": [
+        "MIT",
+        "NCSA",
+        "Apache-2.0",
+        "LLVM-exception"
+      ],
+      "files": [
+        "nvptx.wasm",
+        "worker.mjs"
+      ],
+      "notices": [
+        "licences/emscripten-4.0.20.txt"
+      ],
+      "source": [
+        "emscripten-4.0.20.tar.gz",
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md",
+        "linked-objects.txt"
+      ]
+    },
+    {
+      "name": "llvm",
+      "title": "LLVM 23.1.0: the compiler from LLVM IR to PTX",
+      "statement": "Unchanged. Our own part is runtime/recipes/nvptx/compile.cpp, under the MIT licence.",
+      "licences": [
+        "Apache-2.0",
+        "LLVM-exception",
+        "BSD-3-Clause",
+        "BSD-2-Clause",
+        "Unicode-DFS-2016"
+      ],
+      "files": [
+        "nvptx.wasm"
+      ],
+      "notices": [
+        "licences/llvm.txt"
+      ],
+      "source": [
+        "llvm-project-23.1.0.src.tar.xz",
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md",
+        "linked-objects.txt"
+      ]
+    },
+    {
+      "name": "device-maths",
+      "title": "Maths functions for GPU programs, as LLVM bitcode",
+      "statement": "From LLVM's C library, from musl, and from our own files in runtime/recipes/libm.",
+      "licences": [
+        "Apache-2.0",
+        "LLVM-exception",
+        "MIT"
+      ],
+      "files": [
+        "libm-nvptx.json"
+      ],
+      "notices": [
+        "licences/libm.txt",
+        "licences/MIT.txt"
+      ],
+      "source": [
+        "llvm-project-23.1.0.src.tar.xz",
+        "emscripten-4.0.20.tar.gz",
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md",
+        "linked-objects.txt"
+      ]
+    },
+    {
+      "name": "pyodide",
+      "title": "Pyodide 0.27.7: Python in the browser",
+      "statement": "worker.mjs holds Pyodide's loader with one line changed: the loader takes its files from this folder and not from another site. In python_stdlib.zip we compiled the Python files ahead of time. The other three files are Pyodide's own, unchanged.",
+      "licences": [
+        "MPL-2.0",
+        "MIT"
+      ],
+      "files": [
+        "pyodide.asm.js",
+        "pyodide.asm.wasm",
+        "pyodide-lock.json",
+        "python_stdlib.zip",
+        "worker.mjs"
+      ],
+      "notices": [
+        "licences/MPL-2.0.txt",
+        "licences/pyodide-javascript.txt"
+      ],
+      "source": [
+        "pyodide-0.27.7-source.tar.gz",
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md"
+      ]
+    },
+    {
+      "name": "hiwire",
+      "title": "hiwire: JavaScript references, inside Pyodide",
+      "licences": [
+        "MPL-2.0"
+      ],
+      "files": [
+        "pyodide.asm.wasm",
+        "pyodide.asm.js"
+      ],
+      "notices": [
+        "licences/MPL-2.0.txt"
+      ],
+      "source": [
+        "hiwire-6a1e672.tar.gz"
+      ]
+    },
+    {
+      "name": "cpython",
+      "title": "Python 3.12.7 and its bundled parts, with the changes of Pyodide",
+      "statement": "Bundled parts are expat, libmpdec, HACL*, BLAKE2 and others. We compiled the Python files ahead of time.",
+      "licences": [
+        "Python-2.0",
+        "MIT",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "Zlib"
+      ],
+      "files": [
+        "pyodide.asm.wasm",
+        "python_stdlib.zip"
+      ],
+      "notices": [
+        "licences/cpython.txt"
+      ],
+      "source": [
+        "cpython-3.12.7.tar.gz",
+        "pyodide-0.27.7-source.tar.gz",
+        "BUILD.md"
+      ]
+    },
+    {
+      "name": "libffi",
+      "title": "libffi, inside Pyodide",
+      "licences": [
+        "MIT"
+      ],
+      "files": [
+        "pyodide.asm.wasm"
+      ],
+      "notices": [
+        "licences/libffi.txt"
+      ],
+      "source": [
+        "libffi-f08493d.tar.gz"
+      ]
+    },
+    {
+      "name": "bzip2",
+      "title": "bzip2 1.0.6, inside Pyodide",
+      "licences": [
+        "bzip2-1.0.6"
+      ],
+      "files": [
+        "pyodide.asm.wasm"
+      ],
+      "notices": [
+        "licences/bzip2.txt"
+      ],
+      "source": [
+        "bzip2-1.0.6.zip"
+      ]
+    },
+    {
+      "name": "zlib-pyodide",
+      "title": "zlib 1.2.13, inside Pyodide",
+      "licences": [
+        "Zlib"
+      ],
+      "files": [
+        "pyodide.asm.wasm"
+      ],
+      "notices": [
+        "licences/zlib.txt"
+      ],
+      "source": [
+        "zlib-1.2.13-tag.tar.gz"
+      ]
+    },
+    {
+      "name": "numpy",
+      "title": "NumPy 2.0.2, built by Pyodide",
+      "statement": "The program files are Pyodide's own. We compiled the Python files ahead of time. NumPy's licence files are in the package too.",
+      "licences": [
+        "BSD-3-Clause",
+        "BSD-2-Clause",
+        "MIT",
+        "Zlib"
+      ],
+      "files": [
+        "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl"
+      ],
+      "notices": [
+        "licences/numpy.txt"
+      ],
+      "source": [
+        "numpy-2.0.2.tar.gz",
+        "pyodide-0.27.7-source.tar.gz",
+        "BUILD.md"
+      ]
+    },
+    {
+      "name": "numba",
+      "title": "Numba 0.68.1",
+      "statement": "Built by us. Files taken out: the list beside the source archive names both with the reason. We compiled the Python files ahead of time.",
+      "licences": [
+        "BSD-2-Clause"
+      ],
+      "files": [
+        "numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl"
+      ],
+      "notices": [
+        "licences/numba.txt"
+      ],
+      "source": [
+        "numba-0.68.1-files-removed.tar.gz",
+        "numba-files-removed.txt",
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md"
+      ]
+    },
+    {
+      "name": "llvmlite",
+      "title": "The part of llvmlite 0.50.0 that writes LLVM IR",
+      "statement": "Our adapter takes the place of llvmlite's binding to LLVM.",
+      "licences": [
+        "BSD-2-Clause"
+      ],
+      "files": [
+        "llvmlite.zip"
+      ],
+      "notices": [
+        "licences/llvmlite.txt"
+      ],
+      "source": [
+        "llvmlite-0.50.0.tar.gz",
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md"
+      ]
+    }
+  ]
+}

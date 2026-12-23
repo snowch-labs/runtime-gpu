@@ -1,0 +1,17 @@
+{
+  "about": "Each licence identifier a component names, mapped to a text of the licence in the version folder. The notice files of a component hold the exact words for that component. tools/release/inventory.py fails on an identifier missing here or a text missing from the folder.",
+  "texts": {
+    "Apache-2.0": "licences/llvm.txt",
+    "BSD-2-Clause": "licences/numba.txt",
+    "BSD-3-Clause": "licences/gpgpu-sim.txt",
+    "Bison-exception-2.2": "licences/bison.txt",
+    "LLVM-exception": "licences/llvm.txt",
+    "MIT": "licences/MIT.txt",
+    "MPL-2.0": "licences/MPL-2.0.txt",
+    "NCSA": "licences/emscripten-4.0.20.txt",
+    "Python-2.0": "licences/cpython.txt",
+    "Unicode-DFS-2016": "licences/llvm.txt",
+    "Zlib": "licences/zlib.txt",
+    "bzip2-1.0.6": "licences/bzip2.txt"
+  }
+}
