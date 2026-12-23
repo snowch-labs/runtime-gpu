@@ -57,7 +57,8 @@ export async function precompile(pyodideDir, files) {
   python.runPython(PACK);
   const out = {};
   for (const [name, bytes] of Object.entries(files)) {
-    const root = name === "python_stdlib.zip" ? "/lib/python312.zip/" : "/lib/python3.12/site-packages/";
+    // Where the worker puts the files: the names in a learner's error messages.
+    const root = { "python_stdlib.zip": "/lib/python312.zip/", "llvmlite.zip": "/llvmlite.zip/" }[name] ?? "/lib/python3.12/site-packages/";
     python.FS.writeFile("/in", bytes);
     python.globals.set("root", root);
     const count = python.runPython('data, count = pack(open("/in", "rb").read(), root)\nopen("/out", "wb").write(data)\ncount');

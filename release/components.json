@@ -362,7 +362,7 @@
     {
       "name": "numpy",
       "title": "NumPy 2.0.2, built by Pyodide",
-      "statement": "The program files are Pyodide's own. We compiled the Python files ahead of time. NumPy's licence files are in the package too.",
+      "statement": "The program files are Pyodide's own. We left out f2py, C files, type stubs and compiled test modules, and compiled the Python files ahead of time. NumPy's licence files are in the package too.",
       "licences": [
         "BSD-3-Clause",
         "BSD-2-Clause",
@@ -384,7 +384,7 @@
     {
       "name": "numba",
       "title": "Numba 0.68.1",
-      "statement": "Built by us. Files taken out: the list beside the source archive names both with the reason. We compiled the Python files ahead of time.",
+      "statement": "Built by us. Files taken out of the source: the list beside the source archive names both with the reason. In the package we left out the tests of Numba's core and its compiler for extension modules, C and C++ files and type stubs, set MACHINE_BITS in numba/core/config.py to 64, and compiled the Python files ahead of time.",
       "licences": [
         "BSD-2-Clause"
       ],
@@ -404,7 +404,7 @@
     {
       "name": "llvmlite",
       "title": "The part of llvmlite 0.50.0 that writes LLVM IR",
-      "statement": "Our adapter takes the place of llvmlite's binding to LLVM.",
+      "statement": "Our adapter takes the place of llvmlite's binding to LLVM. We compiled the Python files ahead of time.",
       "licences": [
         "BSD-2-Clause"
       ],

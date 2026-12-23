@@ -26,17 +26,18 @@ if (sha256(numpy) !== lock.packages.numpy.sha256) throw Error("Pyodide's list na
 
 // 2. The Python packages, compiled.
 const wheels = join(BUILD, "python-packages/out"), numba = readdirSync(wheels).find(name => name.startsWith("numba-"));
+// llvmlite's own files, and our module in place of its compiled part.
+const llvmlite = zipSync({
+  ...unzipSync(readFileSync(join(wheels, "llvmlite-ir.zip"))),
+  "llvmlite/binding/__init__.py": readFileSync(join(py, "wasm-llvm-binding.py")),
+}, { mtime: new Date(1980, 0, 1) });
 const packed = await precompile(pyodide + "/", {
   "python_stdlib.zip": readFileSync(join(pyodide, "python_stdlib.zip")),
   [basename(NUMPY)]: numpy,
   [numba]: readFileSync(join(wheels, numba)),
+  "llvmlite.zip": llvmlite,
 });
 for (const [name, bytes] of Object.entries(packed)) put(name, bytes);
-// llvmlite's own files, and our module in place of its compiled part.
-put("llvmlite.zip", zipSync({
-  ...unzipSync(readFileSync(join(wheels, "llvmlite-ir.zip"))),
-  "llvmlite/binding/__init__.py": readFileSync(join(py, "wasm-llvm-binding.py")),
-}, { mtime: new Date(1980, 0, 1) }));
 
 // 3. The start file: our worker, Pyodide's start file and the compiler's, in one file.
 const src = join(BUILD, "pages");
