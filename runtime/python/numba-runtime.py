@@ -1,0 +1,1135 @@
+"""Run learner programs with Numba's own CUDA target on GPGPU-Sim in Pyodide.
+
+The program imports the real numba.cuda. Numba compiles kernels, allocates
+memory, copies data and launches through its ctypes CUDA driver, which loads
+our driver layer for GPGPU-Sim (simulated-gpu.so). Two closed NVIDIA pieces are replaced:
+NVVM becomes LLVM's NVPTX backend compiled to WebAssembly, and NVIDIA's
+linker is skipped because GPGPU-Sim loads PTX text directly. Device math
+comes from LLVM libc and musl instead of libdevice (tools/libm).
+
+The worker calls install() once, then run_program() for each run.
+"""
+import builtins
+from contextlib import redirect_stderr, redirect_stdout
+import ctypes
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import sysconfig
+import traceback
+from types import SimpleNamespace
+
+os.environ.update({
+    "NUMBA_DISABLE_INTEL_SVML": "1",
+    "NUMBA_CPU_NAME": "generic",
+    "NUMBA_DISABLE_CUDA": "0",              # Numba disables CUDA on 32-bit hosts by default
+    "NUMBA_CUDA_USE_NVIDIA_BINDING": "0",   # use the ctypes driver
+    "NUMBA_CUDA_DRIVER": "/usr/lib/simulated-gpu.so",
+    "PTX_SIM_MODE_FUNC": "1",               # functional simulation, no timing model
+    # Teaching grids are small on purpose; the hint is for real GPUs.
+    "NUMBA_CUDA_LOW_OCCUPANCY_WARNINGS": "0",
+})
+
+import warnings
+
+# Pyodide's Python uses FNV string hashing; kernels hash nothing.
+warnings.filterwarnings("ignore", message="FNV hashing is not implemented in Numba")
+
+# Numba derives intp from the Python process. CUDA pointers and the array ABI
+# are 64-bit even though Python runs in wasm32.
+config_file = Path(sysconfig.get_paths()["purelib"]) / "numba/core/config.py"
+# Compiled packages (config.pyc without config.py) already have this change.
+machine_bits = "MACHINE_BITS = tuple.__itemsize__ * 8"
+if config_file.exists() or not config_file.with_suffix(".pyc").exists():
+    config_source = config_file.read_text()
+    if machine_bits in config_source:
+        config_file.write_text(config_source.replace(machine_bits, "MACHINE_BITS = 64"))
+    elif "MACHINE_BITS = 64" not in config_source:
+        raise RuntimeError("This Numba version needs an updated NVPTX64 configuration.")
+
+from llvmlite import ir
+from numba import typed
+
+
+class UnavailableCPUContainer:
+    def __init__(self, *_args, **_kwargs):
+        raise NotImplementedError("Typed containers need the Numba CPU runtime.")
+
+
+# CUDA extension discovery imports these names; their CPU JIT implementations
+# need LLVM's native execution engine, which the browser does not have.
+typed.Dict = typed.List = typed.Set = UnavailableCPUContainer
+
+from numba.core import cpu, errors, utils
+from numba.core.registry import CPUDispatcher
+
+
+class NoCPUCodegen:
+    """Numba's CPU JIT needs LLVM's native backend, which the browser lacks.
+    CPU dispatchers can still be created, kernels can call them (the CUDA
+    target compiles their Python source as device functions), and host calls
+    run the Python source."""
+
+    def __getattr__(self, name):
+        raise NotImplementedError("Numba's CPU JIT is not available in the browser; "
+                                  "call this function from a CUDA kernel instead.")
+
+
+def cpu_init(self):
+    self.is32bit = utils.MACHINE_BITS == 32
+    self._internal_codegen = NoCPUCodegen()
+
+
+cpu.CPUContext.init = cpu_init
+CPUDispatcher.__call__ = lambda self, *args, **kwargs: self.py_func(*args, **kwargs)
+
+import numpy as np
+
+import numba
+from numba import cuda
+from numba.cuda import api, codegen, dispatcher
+from numba.core import types as numba_types
+from numba.core.typing.templates import fold_arguments
+from numba.cuda import random as cuda_random
+from numba.cuda.cudadrv import devicearray, devices, driver, enums, libs, nvvm
+
+
+def round_up(size, alignment):
+    return (size + alignment - 1) // alignment * alignment
+
+
+def gpu_layout(dtype):
+    """Size and alignment of an LLVM type in the NVPTX64 ABI."""
+    if isinstance(dtype, ir.PointerType):
+        return 8, 8
+    if isinstance(dtype, ir.IntType):
+        size = max(1, (dtype.width + 7) // 8)
+        alignment = 1 << (size - 1).bit_length()
+        return round_up(size, alignment), alignment
+    if isinstance(dtype, ir.HalfType):
+        return 2, 2
+    if isinstance(dtype, ir.FloatType):
+        return 4, 4
+    if isinstance(dtype, ir.DoubleType):
+        return 8, 8
+    if isinstance(dtype, ir.ArrayType):
+        size, alignment = gpu_layout(dtype.element)
+        return size * dtype.count, alignment
+    if isinstance(dtype, ir.BaseStructType):
+        size, alignment = 0, 1
+        for member in dtype.elements:
+            stride, member_alignment = gpu_layout(member)
+            if dtype.packed:
+                member_alignment = 1
+            size = round_up(size, member_alignment) + stride
+            alignment = max(alignment, member_alignment)
+        return round_up(size, alignment), alignment
+    raise ValueError(f"Unsupported NVPTX64 ABI type {dtype}.")
+
+
+ir.Type.get_abi_size = lambda self, *_: gpu_layout(self)[0]
+ir.Type.get_abi_alignment = lambda self, *_: gpu_layout(self)[1]
+nvvm.NVVM = lambda: SimpleNamespace(data_layout=nvvm._datalayout_i128,
+                                    get_ir_version=lambda: (2, 0, 3, 1))
+
+# Kernel parameters: device pointers and Py_ssize_t are 64-bit in the PTX ABI.
+dispatcher.ctypes = SimpleNamespace(**{**vars(ctypes), "c_void_p": ctypes.c_uint64,
+                                       "c_ssize_t": ctypes.c_int64})
+
+
+call_template = dispatcher.CUDADispatcher.get_call_template
+
+
+def folded_call_template(self, args, kws):
+    """Device functions with *args, such as Numba's generic max() and min(),
+    get their arguments folded into a tuple, as Numba's CPU dispatcher does.
+    The legacy CUDA dispatcher passed them unfolded and failed to compile."""
+    pysig = utils.pysignature(self.py_func)
+    if not any(p.kind == p.VAR_POSITIONAL for p in pysig.parameters.values()):
+        return call_template(self, args, kws)
+    args = fold_arguments(pysig, args, kws, lambda index, param, value: value,
+                          lambda index, param, default: numba_types.Omitted(default),
+                          lambda index, param, values: numba_types.StarArgTuple(values))
+    return call_template(self, tuple(args), {})
+
+
+dispatcher.CUDADispatcher.get_call_template = folded_call_template
+
+
+
+# ------------------------------------------------------ random numbers
+
+# Numba seeds its xoroshiro128+ states on the CPU with @jit loops: 128 steps
+# per state. Pyodide has no CPU JIT, so a million states took hours. This
+# computes the same states, bit for bit, with NumPy.
+RNG_MASK = (1 << 64) - 1
+RNG_JUMP = (0xbeac0467eba5facb, 0xd86b048b86aa9922)
+
+
+def _rng_next(s0, s1):
+    s1 ^= s0
+    rot = lambda x, k: ((x << k) | (x >> (64 - k))) & RNG_MASK
+    return rot(s0, 55) ^ s1 ^ ((s1 << 14) & RNG_MASK), rot(s1, 36)
+
+
+def _rng_jump(state):
+    s0, s1 = state & RNG_MASK, state >> 64
+    a0 = a1 = 0
+    for word in RNG_JUMP:
+        for b in range(64):
+            if word >> b & 1:
+                a0 ^= s0
+                a1 ^= s1
+            s0, s1 = _rng_next(s0, s1)
+    return a0 | a1 << 64
+
+
+def _rng_apply(columns, state):
+    out = 0
+    for k in range(128):
+        if state >> k & 1:
+            out ^= columns[k]
+    return out
+
+
+def vectorised_rng_states(states, seed, subsequence_start):
+    """numba.cuda.random.init_xoroshiro128p_states_cpu, vectorised: state i is
+    the seeded state advanced by (subsequence_start + i) jumps of 2**64 steps.
+    The jump is linear over GF(2), so the powers of its 128x128 matrix,
+    applied with byte lookup tables, give every state at once."""
+    n = states.shape[0]
+    if n < 1:
+        return
+    z = (int(seed) + 0x9E3779B97F4A7C15) & RNG_MASK
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & RNG_MASK
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & RNG_MASK
+    z ^= z >> 31
+    base = z | z << 64
+    power = [_rng_jump(1 << k) for k in range(128)]       # columns of J
+    start = int(subsequence_start)
+    while start:
+        if start & 1:
+            base = _rng_apply(power, base)
+        power = [_rng_apply(power, c) for c in power]
+        start >>= 1
+    lo = np.full(n, base & RNG_MASK, dtype=np.uint64)
+    hi = np.full(n, base >> 64, dtype=np.uint64)
+    index = np.arange(n, dtype=np.int64)
+    columns = [_rng_jump(1 << k) for k in range(128)]    # J^(2^bit)
+    for bit in range((n - 1).bit_length()):
+        chosen = (index >> bit) & 1 == 1
+        tables_lo = np.zeros((16, 256), dtype=np.uint64)
+        tables_hi = np.zeros((16, 256), dtype=np.uint64)
+        for p in range(16):
+            for value in range(1, 256):
+                low = value & -value
+                k = p * 8 + low.bit_length() - 1
+                prev = value ^ low
+                tables_lo[p, value] = tables_lo[p, prev] ^ np.uint64(columns[k] & RNG_MASK)
+                tables_hi[p, value] = tables_hi[p, prev] ^ np.uint64(columns[k] >> 64)
+        sub_lo, sub_hi = lo[chosen], hi[chosen]
+        new_lo = np.zeros_like(sub_lo)
+        new_hi = np.zeros_like(sub_hi)
+        for p in range(16):
+            word, shift = (sub_lo, p * 8) if p < 8 else (sub_hi, (p - 8) * 8)
+            byte = ((word >> np.uint64(shift)) & np.uint64(0xff)).astype(np.intp)
+            new_lo ^= tables_lo[p, byte]
+            new_hi ^= tables_hi[p, byte]
+        lo[chosen], hi[chosen] = new_lo, new_hi
+        columns = [_rng_apply(columns, c) for c in columns]
+    states['s0'] = lo
+    states['s1'] = hi
+
+
+cuda_random.init_xoroshiro128p_states_cpu = vectorised_rng_states
+
+# ---------------------------------------------------------------- compiler
+
+_backend = None   # LLVM IR text -> PTX text, set by install()
+
+
+def linked_module(modules):
+    """Merge Numba's IR modules (kernel plus device helpers) into one.
+
+    Numba caches device functions and overload helpers and links the same
+    helper module into later kernels, so their metadata nodes are shared
+    between kernels and may already carry numbers from an earlier link.
+    Collect every node this kernel uses and number them all afresh."""
+    linked, *helpers = modules
+    # The kernel's own nodes, before any earlier call to this function
+    # replaced its list.
+    own = linked.__dict__.setdefault("_lab_own_metadata", list(linked.metadata))
+    merged, unique = {id(linked)}, []
+    for helper in helpers:
+        if id(helper) in merged:  # cuda.reduce brings one module twice
+            continue
+        merged.add(id(helper))
+        unique.append(helper)
+        for name, item in helper.globals.items():
+            existing = linked.globals.get(name)
+            if existing is None or (getattr(existing, "is_declaration", False)
+                                    and not getattr(item, "is_declaration", False)):
+                linked.globals[name] = item
+
+    order, seen = [], set()
+
+    def visit(value):
+        if isinstance(value, tuple):  # debug-info operands are (key, value)
+            for item in value:
+                visit(item)
+        elif isinstance(value, (ir.MDValue, ir.DIValue)) and id(value) not in seen:
+            seen.add(id(value))
+            order.append(value)
+            for operand in value.operands:
+                visit(operand)
+
+    for node in own:
+        visit(node)
+    for helper in unique:
+        for node in helper.metadata:
+            visit(node)
+    for named in linked.namedmetadata.values():
+        for operand in named.operands:
+            visit(operand)
+    attached = []
+    for item in linked.globals.values():
+        for node in getattr(item, "metadata", {}).values():
+            visit(node)
+        for block in getattr(item, "blocks", ()):
+            for instruction in block.instructions:
+                if instruction.metadata:
+                    attached.append(instruction)
+                for node in instruction.metadata.values():
+                    visit(node)
+    for number, node in enumerate(order):
+        # Assign directly: the name setter registers the number in the
+        # node's own module scope, where it may be taken, and appends ".1".
+        node._name = str(number)
+        node._clear_string_cache()
+        node.__dict__.pop("_StringReferenceCaching__cached_refstr", None)
+    # An instruction caches its text, attachments (!prof !N) included.
+    for instruction in attached:
+        instruction._clear_string_cache()
+    linked.metadata = order
+    return linked
+
+
+def nvvm_replace(llvmir):
+    """Numba declares its float atomic min/max/sub and integer inc/dec helpers
+    and relies on compile_ir to substitute their definitions before NVVM sees
+    the module. Apply the same substitutions, without the conversion to
+    NVVM's older IR dialect, which our LLVM does not need."""
+    downgrade = nvvm.llvm140_to_70_ir
+    nvvm.llvm140_to_70_ir = lambda text: text
+    try:
+        return nvvm.llvm_replace(llvmir)
+    finally:
+        nvvm.llvm140_to_70_ir = downgrade
+
+
+RET = re.compile(r"^(\s*)(@!?%p\w+\s+)?ret(\.uni)?;", re.M)
+
+
+def single_exit(ptx):
+    """GPGPU-Sim's reconvergence analysis expects one ret per function."""
+    out, body, depth, n = [], [], 0, 0
+    for line in ptx.splitlines(keepends=True):
+        if depth == 0 and line.startswith("{"):
+            depth, body = 1, [line]
+            continue
+        if depth:
+            if line.startswith("}"):
+                text = "".join(body)
+                if len(RET.findall(text)) > 1:
+                    label = f"$L__single_exit_{n}"
+                    n += 1
+                    text = RET.sub(lambda m: f"{m[1]}{m[2] or ''}bra.uni {label};", text)
+                    text += f"{label}:\n\tret;\n"
+                out.append(text + line)
+                depth = 0
+            else:
+                body.append(line)
+            continue
+        out.append(line)
+    return "".join(out)
+
+
+VECTOR_STORE = re.compile(
+    r"^(\s*)(@!?%p\w+\s+)?(st(?:\.\w+)*?)\.v([24])\.([bsuf])(\d+)\s+\[([^\]]+)\],\s*\{([^}]*)\};$",
+    re.M)
+
+
+def scalar_stores(ptx):
+    """GPGPU-Sim's parser takes only registers in a vector operand."""
+    def split(match):
+        indent, guard, op, _, kind, bits, address, values = match.groups()
+        values = [value.strip() for value in values.split(",")]
+        if all(value.startswith("%") for value in values):
+            return match[0]
+        base, _, offset = address.partition("+")
+        offset = int(offset or 0)
+        size = int(bits) // 8
+        return "\n".join(
+            f"{indent}{guard or ''}{op}.{kind}{bits} \t[{base}+{offset + i * size}], {value};"
+            for i, value in enumerate(values))
+    return VECTOR_STORE.sub(split, ptx)
+
+
+def not_on_model(reason, instead="If you changed the program, go back to the last version that ran and try another way."):
+    """The error for a kernel that is right on a real GPU but not run here."""
+    return NotImplementedError("The model GPU did not run the kernel, so there is no result. "
+                               f"{reason} On a real GPU the kernel can be right. {instead}")
+
+
+FLOAT_TEST = re.compile(r"^(\s*)(@!?%p\w+\s+)?testp\.(\w+)\.f(32|64)\s+(%\w+),\s*(%\w+);$", re.M)
+
+
+def float_tests(ptx):
+    """GPGPU-Sim has no testp. LLVM uses it for the remainder of two floats
+    (Python's % and //), to ask whether a number is infinite or finite."""
+    def compare(match):
+        indent, guard, kind, bits, result, value = match.groups()
+        guard = guard or ""
+        if kind in ("number", "notanumber"):
+            test = "num" if kind == "number" else "nan"
+            return f"{indent}{guard}setp.{test}.f{bits} {result}, {value}, {value};"
+        if kind not in ("infinite", "finite"):
+            raise not_on_model(f"The kernel asks whether a number is {kind} (testp.{kind}), which the model GPU does not support.")
+        infinity = "0f7F800000" if bits == "32" else "0d7FF0000000000000"
+        test = "eq" if kind == "infinite" else "lt"
+        return (f"{indent}{{ .reg .f{bits} magnitude; {guard}abs.f{bits} magnitude, {value}; "
+                f"{guard}setp.{test}.f{bits} {result}, magnitude, {infinity}; }}")
+    return FLOAT_TEST.sub(compare, ptx)
+
+
+# Numba keeps the float16 functions below in a CUDA C++ file, which needs
+# NVIDIA's compiler. Here each one computes in float32 and rounds the result
+# to float16. For /, sqrt and 1/x that is the correctly rounded result.
+HALF_FUNCTIONS = {
+    "hdiv": "%q = fdiv float %x, %y",
+    "hrcp": "%q = fdiv float 1.0, %x",
+    "hsqrt": "%q = call float @__nv_sqrtf(float %x)",
+    "hrsqrt": "%s = call float @__nv_sqrtf(float %x)\n  %q = fdiv float 1.0, %s",
+    "hexp2": "%q = call float @__nv_powf(float 2.0, float %x)",
+    "hexp10": "%q = call float @__nv_powf(float 10.0, float %x)",
+    "hrint": "%q = call float @llvm.rint.f32(float %x)",
+    **{"h" + name: f"%q = call float @__nv_{name}f(float %x)"
+       for name in ("sin", "cos", "log", "log10", "log2", "exp", "floor", "ceil", "trunc")},
+}
+HALF_DECLARATION = re.compile(r'^declare i32 @"?__numba_wrapper_(\w+)"?\(.*$', re.M)
+
+
+def half_functions(ir_text):
+    names = set(HALF_DECLARATION.findall(ir_text))
+    if not names:
+        return ir_text
+    parts, called = [HALF_DECLARATION.sub("", ir_text)], set()
+    for name in sorted(names):
+        if name not in HALF_FUNCTIONS:
+            raise not_on_model(f"The kernel uses cuda.fp16.{name[1:]}, which the model GPU does not support.",
+                               "Turn the value into a np.float32 first, and use the function from math.")
+        body, two = HALF_FUNCTIONS[name], name == "hdiv"
+        called.update(re.findall(r"@([\w.]+)", body))
+        parts.append(
+            f'define linkonce_odr i32 @__numba_wrapper_{name}(i16* %out, i16 %a{", i16 %b" if two else ""}) {{\n'
+            "  %ha = bitcast i16 %a to half\n  %x = fpext half %ha to float\n"
+            + ("  %hb = bitcast i16 %b to half\n  %y = fpext half %hb to float\n" if two else "")
+            + f"  {body}\n  %h = fptrunc float %q to half\n  %r = bitcast half %h to i16\n"
+            "  store i16 %r, i16* %out\n  ret i32 0\n}")
+    for name in sorted(called):
+        if not re.search(rf'^declare [^@\n]*@"?{re.escape(name)}"?\(', ir_text, re.M):
+            parts.append(f"declare float @{name}(float{', float' if name == '__nv_powf' else ''})")
+    return "\n".join(parts) + "\n"
+
+
+def one_of(name, kind, arguments, cases):
+    """A device function that picks one LLVM intrinsic by the number %mode.
+    LLVM keeps only the picked one, because Numba gives a constant."""
+    typed = ", ".join(arguments)
+    text = [f"define linkonce_odr {kind} @{name}({typed}) convergent alwaysinline {{",
+            f"  switch i32 %mode, label %case0 [{' '.join(f'i32 {n}, label %case{n}' for n in range(1, len(cases)))}]"]
+    for n, case in enumerate(cases):
+        text += [f"case{n}:", case]
+    return "\n".join([*text, "}"])
+
+
+def pair(call, result, flag):
+    return (f"  {call}\n  %a{result[-1]} = insertvalue {{ i32, i1 }} undef, i32 {result}, 0\n"
+            f"  %b{result[-1]} = insertvalue {{ i32, i1 }} %a{result[-1]}, i1 {flag}, 1\n  ret {{ i32, i1 }} %b{result[-1]}")
+
+
+# Numba calls these four by the names that NVIDIA's compiler gives them. LLVM
+# has the same instructions under names of its own.
+WARP_FUNCTIONS = {
+    "llvm.nvvm.shfl.sync.i32": ("warp_shuffle", one_of(
+        "warp_shuffle", "{ i32, i1 }", ["i32 %mask", "i32 %mode", "i32 %value", "i32 %lane", "i32 %clamp"],
+        [f"  %r{n} = call {{ i32, i1 }} @llvm.nvvm.shfl.sync.{kind}.i32p(i32 %mask, i32 %value, i32 %lane, i32 %clamp)\n"
+         f"  ret {{ i32, i1 }} %r{n}" for n, kind in enumerate(("idx", "up", "down", "bfly"))]),
+        [f"declare {{ i32, i1 }} @llvm.nvvm.shfl.sync.{kind}.i32p(i32, i32, i32, i32)" for kind in ("idx", "up", "down", "bfly")]),
+    "llvm.nvvm.vote.sync": ("warp_vote", one_of(
+        "warp_vote", "{ i32, i1 }", ["i32 %mask", "i32 %mode", "i1 %test"],
+        [pair(f"%r{n} = call i1 @llvm.nvvm.vote.{kind}.sync(i32 %mask, i1 %test)\n  %z{n} = zext i1 %r{n} to i32", f"%z{n}", f"%r{n}")
+         for n, kind in enumerate(("all", "any", "uni"))]
+        + [pair("%r3 = call i32 @llvm.nvvm.vote.ballot.sync(i32 %mask, i1 %test)\n  %t3 = icmp ne i32 %r3, 0", "%r3", "%t3")]),
+        [f"declare i1 @llvm.nvvm.vote.{kind}.sync(i32, i1)" for kind in ("all", "any", "uni")]
+        + ["declare i32 @llvm.nvvm.vote.ballot.sync(i32, i1)"]),
+}
+
+
+def warp_functions(ir_text):
+    ir_text = re.sub(r'@"?llvm\.nvvm\.match\.all\.sync\.i(32|64)"?\(', r"@llvm.nvvm.match.all.sync.i\1p(", ir_text)
+    for name, (own, definition, declarations) in WARP_FUNCTIONS.items():
+        if f'@"{name}"' in ir_text:
+            ir_text = re.sub(rf'^declare [^@\n]*@"{re.escape(name)}"\(.*$', "", ir_text, flags=re.M).replace(f'@"{name}"', f"@{own}")
+            ir_text += "\n" + definition + "\n" + "\n".join(declarations) + "\n"
+    return ir_text
+
+
+EXTERN = re.compile(r"^\s*\.extern\s+\.func\s+(?:\([^)]*\)\s*)?([\w$.]+)", re.M)
+SIMULATOR_FUNCTIONS = {"vprintf", "cudaCGGetIntrinsicHandle", "cudaCGSynchronize"}
+
+
+def known_functions(ptx):
+    """A call to a function that nobody defines would stop the simulator."""
+    for name in EXTERN.findall(ptx):
+        if name not in SIMULATOR_FUNCTIONS and not re.search(
+                rf"^\s*(?:\.visible\s+|\.weak\s+)?\.func\s+(?:\([^)]*\)\s*)?{re.escape(name)}\b", ptx, re.M):
+            raise not_on_model(f"The kernel calls {name}, a function from a library that is not here.")
+    return ptx
+
+
+# The instruction forms that tests/instructions run on the simulator, compared
+# with values from the PTX manual's definitions. Any other form stops the
+# program: a wrong number that nobody notices would be worse.
+INSTRUCTION_FORMS = r"""
+(add|sub)(\.rn)?\.([su](16|32|64)|f(16|32|64))
+(add\.cc|addc(\.cc)?|sub\.cc|subc(\.cc)?)\.[su](32|64)
+mul\.(lo|hi)\.[su](16|32|64)
+(mul|mad)\.wide\.[su](16|32)
+mul(\.rn)?\.f(16|32|64)
+mad\.(lo\.[su](16|32|64)|hi\.[su](32|64)|rn\.f32)
+fma\.rn\.f(16|32|64)
+(div|rem)\.[su](16|32|64)
+(div|rcp|sqrt)\.rn\.f(32|64)
+div\.(approx|full)(\.ftz)?\.f32
+(rcp|sqrt|rsqrt|sin|cos|lg2|ex2)\.approx(\.ftz)?\.f32
+rsqrt\.approx\.f64
+(abs|neg)\.(s16|s32|s64|f16|f32|f64)
+(min|max)\.([su](16|32|64)|f(16|32|64))
+(and|or|xor|not)\.(b16|b32|b64|pred)
+(cnot|shl)\.b(16|32|64)
+shr\.[su](16|32|64)
+shf\.[lr]\.(wrap|clamp)\.b32
+(popc|clz|brev|bfi)\.b(32|64)
+(bfe|bfind|sad)\.[su](32|64)
+prmt\.b32
+copysign\.f(32|64)
+testp\.(infinite|finite|number|notanumber)\.f(32|64)
+setp\.(eq|ne)\.b(16|32|64)
+setp\.(eq|ne|lt|le|gt|ge)\.[su](16|32|64)
+setp\.(lo|ls|hi|hs)\.u(16|32|64)
+setp\.((eq|ne|lt|le|gt|ge)u?|num|nan)\.f(16|32|64)
+selp\.([bsu](16|32|64)|f(32|64))
+cvt(\.sat)?\.[su](8|16|32|64)\.[su](8|16|32|64)
+cvt\.(rni|rzi|rmi|rpi)\.([su](8|16|32|64)\.f(16|32|64)|f16\.f16|f32\.f32|f64\.f64)
+cvt\.(f64\.f32|f32\.f16|f64\.f16|rn\.f32\.f64|rn\.f16\.f(32|64)|rn\.f(16|32|64)\.[su](8|16|32|64))
+(ld|st)(\.(volatile|nc|relaxed|acquire|release|seq_cst|gpu|sys|cta|global|shared|local|param|const))*(\.v[24])?\.[bsuf](8|16|32|64)
+atom(\.(relaxed|acquire|release|acq_rel|gpu|sys|cta|global|shared))*\.(add\.(s32|u32|u64|f(32|64))|(and|or|xor|exch|cas)\.b(32|64)|(min|max)\.[su](32|64))
+(bra|call|ret)(\.uni)?|exit|nop|bar\.sync|membar\.(cta|gl|sys)|fence\.[\w.]+
+(mov|cvta|mma)\.[\w.]+
+shfl\.sync\.(idx|up|down|bfly)\.b32|vote\.sync\.((all|any|uni)\.pred|ballot\.b32)|match\.(any|all)\.sync\.b(32|64)
+activemask\.b32|nanosleep\.u32
+"""
+INSTRUCTION_FORM = re.compile("|".join(INSTRUCTION_FORMS.split()))
+OPCODE = re.compile(r"\s*(?:\{\s*)?(?:@!?%\w+\s+)?([a-z][\w.]*)(?=[\s;(]|$)")
+
+
+def tested_instructions(ptx):
+    for opcode in dict.fromkeys(match[1] for line in ptx.splitlines() for part in line.split(";")
+                                if (match := OPCODE.match(part))):
+        if INSTRUCTION_FORM.fullmatch(opcode):
+            continue
+        if opcode.startswith("bar.red"):
+            name = next((name for name in ("and", "or") if f".{name}." in opcode), "count")
+            raise not_on_model(f"The kernel uses cuda.syncthreads_{name}, which the model GPU does not support.",
+                               "Write each thread's value to a shared array, call cuda.syncthreads(), and read them there.")
+        raise not_on_model(f"The kernel needs the GPU instruction {opcode}, and nobody has checked yet that the "
+                           "model GPU gives the right result for this instruction.")
+    return ptx
+
+
+def get_asm_str(self, cc=None):
+    cc = self._ensure_cc(cc)
+    if cc not in self._ptx_cache:
+        ptx = _backend(warp_functions(half_functions(nvvm_replace(str(linked_module(list(self.modules)))))))
+        self._ptx_cache[cc] = float_tests(scalar_stores(single_exit(tested_instructions(known_functions(ptx)))))
+        if RUN is not None:
+            RUN.ptx.append(self._ptx_cache[cc])
+    return self._ptx_cache[cc]
+
+
+def get_cubin(self, cc=None):
+    # GPGPU-Sim's cuModuleLoadData takes PTX text: no cubin, no linker.
+    return self.get_asm_str(cc).encode() + b"\0"
+
+
+codegen.CUDACodeLibrary.get_asm_str = get_asm_str
+codegen.CUDACodeLibrary.get_cubin = get_cubin
+
+
+# ------------------------------------------------------- run observations
+
+MAX_BLOCK_THREADS = 1024
+MAX_LAUNCH_THREADS = 1 << 20
+RUN = None   # the observations of the current run
+
+# simulated-gpu.so places device d's memory at HEAP_START + d * HEAP_SPAN.
+HEAP_START = 0xC0000000
+HEAP_SPAN = 0x20000000
+
+
+def pointer_device(pointer):
+    return (int(pointer) - HEAP_START) // HEAP_SPAN
+
+
+class Run:
+    """Launch records, PTX and execution-trace events for one program run."""
+
+    def __init__(self, events, visible, transport, driver_version):
+        self.events = events
+        self.transport = transport   # peer-link model for two-device runs
+        self.visible = visible
+        self.driver_version = driver_version
+        self.device_launches = [0] * len(visible)
+        self.buffers = {}          # device pointer -> buffer id
+        self.arguments = None      # (kernel, arguments, arrays before the launch)
+        self.sizes = {}            # device pointer -> bytes that the program asked for
+        self.next_buffer = 0
+        self.compiles = 0
+        self.launches = []
+        self.launched_kernels = set()
+        self.ptx = []
+        self.kernel = None         # (compile id, grid, block) of the launch in progress
+        self.compile_depth = 0
+        self.unbound = []          # kernels compiled but not yet loaded
+        self.requesting = False    # inside to_device or device_array
+
+    def mark(self, kind, **fields):
+        if self.events is not None:
+            self.events.mark(kind, json.dumps(fields))
+
+    def span(self, kind, call, fields):
+        """Time call() as one trace span; fields may be a function of its result."""
+        if self.events is None:
+            return call()
+        start, outcome = self.events.now(), "failed"
+        result = None
+        try:
+            result = call()
+            outcome = "ok"
+            return result
+        finally:
+            values = fields(result) if callable(fields) else fields
+            self.events.span(kind, start, json.dumps(values), outcome)
+
+    def buffer(self, pointer):
+        return self.buffers.get(int(pointer), 0)
+
+
+def device_pointer(value):
+    return value.value if isinstance(value, ctypes._SimpleCData) else int(value)
+
+
+# A guard band follows every array: GUARD_BYTES bytes that no kernel may
+# change. A real GPU does not report a write past the end of an array, and the
+# program can go on with damaged data. Here the run stops and names the array.
+# Not noticed: a write more than GUARD_BYTES past the end, a write before the
+# start, a write inside another array, a write that puts the same bytes there,
+# any read, and every write outside a shared or local array of a kernel.
+GUARD_BYTES, GUARD_VALUE = 256, 0xCD
+GUARD = bytes([GUARD_VALUE]) * GUARD_BYTES
+UNTRACED = {}   # driver functions by Numba's name, without the trace
+
+
+def set_guard(pointer, size):
+    driver.driver.cuMemcpyHtoD   # Numba binds a driver function at its first use
+    UNTRACED["cuMemcpyHtoD"](pointer + size, GUARD, GUARD_BYTES)
+
+
+def check_guards():
+    """After a launch: stop when the kernel wrote just past the end of an array."""
+    driver.driver.cuMemcpyDtoH
+    band = (ctypes.c_ubyte * GUARD_BYTES)()
+    for pointer, size in RUN.sizes.items():
+        UNTRACED["cuMemcpyDtoH"](band, pointer + size, GUARD_BYTES)
+        if bytes(band) != GUARD:
+            first = next(i for i, value in enumerate(band) if value != GUARD_VALUE)
+            set_guard(pointer, size)
+            raise IndexError(past_the_end(pointer, size, first))
+
+
+def past_the_end(pointer, size, first):
+    kernel, args, before = RUN.arguments
+    copies = iter([address for address in RUN.sizes if address not in before])   # NumPy arguments, in order
+    array, where = "an array", f"The array has {size:,} bytes. "
+    for name, arg in zip(kernel.py_func.__code__.co_varnames, args):
+        if devicearray.is_cuda_ndarray(arg):
+            start = arg.device_ctypes_pointer.value or 0
+        elif isinstance(arg, np.ndarray) and arg.nbytes:
+            start = next(copies, 0)
+        else:
+            continue
+        if pointer <= start < pointer + size:
+            count, place = size // arg.dtype.itemsize, (size + first) // arg.dtype.itemsize
+            array = f"the array {name}" if arg.nbytes == size else f"the array that {name} is a part of"
+            flat = "" if arg.ndim == 1 else ", counted row by row"
+            where = (f"The array has {count:,} elements, so the last index is {count - 1:,}. "
+                     f"The kernel wrote at index {place:,}{flat}. ")
+            break
+    return (f"The kernel {kernel.py_func.__name__} wrote past the end of {array}. {where}"
+            "A real GPU usually gives no message here: the write can damage other data. "
+            "Check the index before you write, for example with: if i < out.size")
+
+
+def observe(name, call):
+    """Wrap one driver function so the run's trace shows the simulator call."""
+    def report_driver_version(pointer):
+        if RUN is None or RUN.driver_version is None:
+            return call(pointer)
+        ctypes.cast(pointer, ctypes.POINTER(ctypes.c_int))[0] = RUN.driver_version
+
+    def alloc(pointer, size):
+        if RUN is None:
+            return call(pointer, size)
+        buffer = RUN.next_buffer
+        result = RUN.span("allocateSim", lambda: call(pointer, size + GUARD_BYTES),
+                          {"buffer": buffer, "bytes": size})
+        RUN.next_buffer += 1
+        address = device_pointer(pointer._obj)
+        RUN.buffers[address] = buffer
+        RUN.sizes[address] = size
+        set_guard(address, size)
+        return result
+
+    def free(pointer):
+        result = call(pointer)
+        if RUN is not None:
+            RUN.buffers.pop(device_pointer(pointer), None)
+            RUN.sizes.pop(device_pointer(pointer), None)
+        return result
+
+    def upload(target, source, size):
+        if RUN is None:
+            return call(target, source, size)
+        return RUN.span("uploadSim", lambda: call(target, source, size),
+                        {"buffer": RUN.buffer(device_pointer(target)), "bytes": size})
+
+    def download(target, source, size):
+        if RUN is None:
+            return call(target, source, size)
+        return RUN.span("downloadSim", lambda: call(target, source, size),
+                        {"buffer": RUN.buffer(device_pointer(source)), "bytes": size})
+
+    def launch(*args):
+        if RUN is None or RUN.kernel is None:
+            return call(*args)
+        compile_id, grid, block = RUN.kernel
+        result = RUN.span("launch", lambda: call(*args),
+                          {"compileId": compile_id, "launch": len(RUN.launches) + 1,
+                           "grid": list(grid), "block": list(block)})
+        check_guards()
+        return result
+
+    def enable_peer(*args):
+        global _peer_enabled
+        result = call(*args)  # raises if the driver refuses
+        _peer_enabled = True
+        return result
+
+    def peer_copy(target, source, size, *stream):
+        result = call(target, source, size, *stream)
+        if RUN is not None and RUN.transport is not None and size:
+            to, source_device = pointer_device(device_pointer(target)), pointer_device(device_pointer(source))
+            if to != source_device:
+                RUN.transport.record(RUN.visible.index(source_device), RUN.visible.index(to), size)
+        return result
+
+    return {"cuDriverGetVersion": report_driver_version,
+            "cuMemAlloc_v2": alloc, "cuMemAlloc": alloc,
+            "cuCtxEnablePeerAccess": enable_peer,
+            "cuMemcpyDtoD_v2": peer_copy, "cuMemcpyDtoD": peer_copy,
+            "cuMemcpyDtoDAsync_v2": peer_copy, "cuMemcpyDtoDAsync": peer_copy,
+            "cuMemcpyHtoD_v2": upload, "cuMemcpyHtoD": upload,
+            "cuMemcpyDtoH_v2": download, "cuMemcpyDtoH": download,
+            "cuMemFree_v2": free, "cuMemFree": free,
+            "cuLaunchKernel": launch, "cuLaunchCooperativeKernel": launch}.get(name, call)
+
+
+# Driver errors a learner can cause, and what to change.
+PEER_HINTS = {
+    720: "A grid that synchronises (cuda.cg.this_grid().sync()) runs all its blocks at once; "
+         "the simulator holds at most 80 (max_cooperative_grid_blocks). Launch fewer blocks.",
+    217: "Peer access is unavailable in this direction.",
+    704: "Peer access is already enabled.",
+    705: "Enable peer access from the destination to the source before copying.",
+}
+
+
+def explained(function):
+    def call(*args):
+        try:
+            return function(*args)
+        except driver.CudaAPIError as error:
+            hint = PEER_HINTS.get(error.code)
+            if hint is None:
+                raise
+            raise driver.CudaAPIError(error.code, f"{error.msg}. {hint}") from None
+    return call
+
+
+WORDS = {"HtoD": "HostToDevice", "DtoH": "DeviceToHost", "DtoD": "DeviceToDevice", "D8": "Bytes"}
+
+
+def own_name(name):
+    """The name that our driver layer gives to the function that Numba calls
+    by this name: cuMemcpyHtoD_v2 is gpu_memcpy_host_to_device_v2."""
+    for short, long in WORDS.items():
+        name = name.replace(short, long)
+    return "gpu_" + re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name[2:]).lower()
+
+
+class OwnNames:
+    """The loaded driver layer, asked for its functions by Numba's names."""
+
+    def __init__(self, library):
+        self.library = library
+
+    def __getattr__(self, name):
+        return getattr(self.library, own_name(name) if name.startswith("cu") else name)
+
+
+driver.driver.lib = OwnNames(driver.driver.lib)
+
+wrap_driver_function = driver.Driver._ctypes_wrap_fn
+
+
+def observed_driver_function(self, fname, libfn=None):
+    # Numba caches the function it wraps on the driver object; cache ours.
+    call = explained(wrap_driver_function(self, fname, libfn))
+    UNTRACED[fname.removesuffix("_v2")] = call
+    function = observe(fname, call)
+    setattr(self, fname, function)
+    return function
+
+
+driver.Driver._ctypes_wrap_fn = observed_driver_function
+
+compile_kernel = dispatcher.CUDADispatcher.compile
+bind_kernel = dispatcher._Kernel.bind
+
+
+def deferred_bind(self):
+    """Numba loads a kernel's module as it compiles it; the trace shows the
+    compile and the module load as separate steps."""
+    if RUN is not None and RUN.compile_depth:
+        RUN.unbound.append(self)
+    else:
+        bind_kernel(self)
+
+
+def observed_compile(self, sig):
+    """Trace each kernel compiled in this run. Device functions compile inside it."""
+    if RUN is None or RUN.compile_depth or RUN.events is None:
+        return compile_kernel(self, sig)
+    before, compile_id = len(self.overloads), RUN.compiles + 1
+    start, compiled, outcome = RUN.events.now(), False, "failed"
+    RUN.compile_depth += 1
+    try:
+        kernel = compile_kernel(self, sig)
+        compiled = len(self.overloads) != before
+        if compiled:
+            kernel._lab_compile_id = compile_id
+        outcome = "ok"
+    except Exception:
+        compiled = True   # a failed compile is part of the run
+        raise
+    finally:
+        RUN.compile_depth -= 1
+        if compiled:
+            RUN.compiles = compile_id
+            RUN.events.span("compile", start, json.dumps({"compileId": compile_id}), outcome)
+    while RUN.unbound:
+        RUN.span("load", lambda: bind_kernel(RUN.unbound.pop(0)), {"compileId": compile_id})
+    return kernel
+
+
+dispatcher._Kernel.bind = deferred_bind
+
+COOPERATIVE_BLOCKS = 80   # blocks GPGPU-Sim keeps resident in a cooperative launch
+cooperative_blocks = dispatcher._Kernel.max_cooperative_grid_blocks
+dispatcher._Kernel.max_cooperative_grid_blocks = lambda self, blockdim, dynsmemsize=0: min(
+    COOPERATIVE_BLOCKS, cooperative_blocks(self, blockdim, dynsmemsize))
+dispatcher.CUDADispatcher.compile = observed_compile
+
+launch_raw = dispatcher._Kernel.launch
+
+
+def launch_kernel(self, args, griddim, blockdim, stream, sharedmem):
+    """Launch, then show what the kernel printed. GPGPU-Sim buffers device
+    printf output; it goes to the program's console like CUDA's does."""
+    try:
+        if RUN is not None:
+            RUN.arguments = (self, args, set(RUN.sizes))
+        return launch_raw(self, args, griddim, blockdim, stream, sharedmem)
+    finally:
+        take = driver.driver.lib.gpgpusim_printf_take
+        take.restype = ctypes.c_char_p
+        text = take()
+        if text:
+            sys.stdout.write(text.decode("utf-8", "replace"))
+
+
+def observed_launch(self, args, griddim, blockdim, stream=0, sharedmem=0):
+    grid, block = tuple(griddim), tuple(blockdim)
+    block_threads = block[0] * block[1] * block[2]
+    if block_threads > MAX_BLOCK_THREADS or block_threads * grid[0] * grid[1] * grid[2] > MAX_LAUNCH_THREADS:
+        raise ValueError("Launch up to 1,024 threads per block and 1,048,576 threads per browser launch.")
+    if RUN is None:
+        return launch_kernel(self, args, griddim, blockdim, stream, sharedmem)
+    device = cuda.get_current_device().id
+    if any(
+            devicearray.is_cuda_ndarray(arg) and arg.device_ctypes_pointer.value
+            and pointer_device(arg.device_ctypes_pointer.value) != RUN.visible[device] for arg in args):
+        raise ValueError("Kernel arguments must belong to the selected device. "
+                         "Copy data into an array on that device before launching.")
+    compile_id = getattr(self, "_lab_compile_id", None) or RUN.compiles
+    if id(self) in RUN.launched_kernels:
+        RUN.mark("compileReuse", compileId=compile_id)
+    RUN.kernel = (compile_id, grid, block)
+    try:
+        result = launch_kernel(self, args, griddim, blockdim, stream, sharedmem)
+    finally:
+        RUN.kernel = None
+    RUN.launched_kernels.add(id(self))
+    RUN.device_launches[device] += 1
+    RUN.launches.append({"ordinal": len(RUN.launches) + 1, "kernel": self.py_func.__name__,
+                         "grid": list(grid), "block": list(block),
+                         "totalThreads": block_threads * grid[0] * grid[1] * grid[2]})
+    return result
+
+
+dispatcher._Kernel.launch = observed_launch
+
+
+def requested(kind, function, nbytes):
+    """Mark the program's own transfer requests ahead of the simulator calls."""
+    def request(*args, **kwargs):
+        if RUN is None or RUN.requesting:
+            return function(*args, **kwargs)
+        RUN.mark(kind, buffer=len(RUN.buffers), bytes=nbytes(*args, **kwargs))
+        RUN.requesting = True
+        try:
+            return function(*args, **kwargs)
+        finally:
+            RUN.requesting = False
+    request.__name__, request.__doc__ = function.__name__, function.__doc__
+    return request
+
+
+def array_bytes(ary, *_args, **_kwargs):
+    return int(np.asarray(ary).nbytes)
+
+
+def allocation_bytes(shape, dtype=np.float64, *_args, **_kwargs):
+    return int(np.prod(shape)) * np.dtype(dtype).itemsize
+
+
+to_device = requested("toDevice", api.to_device, array_bytes)
+device_array = requested("allocate", api.device_array, allocation_bytes)
+for module in (api, cuda):
+    module.to_device, module.device_array = to_device, device_array
+
+copy_to_host = devicearray.DeviceNDArrayBase.copy_to_host
+copy_to_device = devicearray.DeviceNDArrayBase.copy_to_device
+
+
+def observed_copy_to_host(self, ary=None, stream=0):
+    if RUN is not None:
+        RUN.mark("readRequest", buffer=RUN.buffer(self.device_ctypes_pointer.value or 0),
+                 bytes=int(self.nbytes))
+    return copy_to_host(self, ary, stream)
+
+
+def observed_copy_to_device(self, ary, stream=0):
+    if RUN is not None and not RUN.requesting and not devicearray.is_cuda_ndarray(ary):
+        RUN.mark("uploadRequest", buffer=RUN.buffer(self.device_ctypes_pointer.value or 0),
+                 bytes=int(self.nbytes))
+    return copy_to_device(self, ary, stream)
+
+
+devicearray.DeviceNDArrayBase.copy_to_host = observed_copy_to_host
+devicearray.DeviceNDArrayBase.copy_to_device = observed_copy_to_device
+
+check_array_compatibility = devicearray.check_array_compatibility
+
+
+def explained_compatibility(ary1, ary2):
+    try:
+        check_array_compatibility(ary1, ary2)
+    except (TypeError, ValueError) as error:
+        raise type(error)(f"{error}. Copy between arrays with matching shape and dtype.") from None
+
+
+devicearray.check_array_compatibility = explained_compatibility
+
+select_device = api.select_device
+
+
+def checked_select_device(device_id):
+    count = len(cuda.gpus)
+    if type(device_id) is not int or not 0 <= device_id < count:
+        if not count:
+            raise ValueError("This run has no visible CUDA devices.")
+        raise ValueError(f"Select a device in the range 0–{count - 1}.")
+    return select_device(device_id)
+
+
+checked_select_device.__doc__ = select_device.__doc__
+api.select_device = cuda.select_device = checked_select_device
+
+
+_visible_devices = (0,)
+_device_uuids = ()
+_peer_enabled = False
+cuda_is_available = cuda.is_available
+
+
+def configure_devices(visible, transport, uuids):
+    """Apply an ordered visible-device list before the learner program runs."""
+    global _visible_devices, _device_uuids, _peer_enabled
+    # Each run is a fresh program: peer access an earlier run enabled must not
+    # carry over, so a run after one that enabled it starts from new contexts.
+    if visible != _visible_devices or uuids != _device_uuids or _peer_enabled:
+        _peer_enabled = False
+        cuda.close()
+        driver.driver.devices.clear()
+        devices._runtime.gpus.__dict__.pop("lst", None)
+    if uuids != _device_uuids:
+        set_uuid = driver.driver.lib.gpgpusim_set_device_uuid
+        set_uuid.argtypes = (ctypes.c_int, ctypes.c_void_p)
+        for slot, identity in enumerate(uuids):
+            raw = bytes.fromhex(identity[4:].replace("-", ""))
+            if set_uuid(slot, ctypes.create_string_buffer(raw)):
+                raise ValueError("Unable to set the simulated device UUID.")
+        _device_uuids = uuids
+    links = 0
+    if transport is not None and len(visible) == 2:
+        for to, source in ((0, 1), (1, 0)):
+            if transport.canAccess(to, source):
+                links |= 1 << (to * 2 + source)
+    configure = driver.driver.lib.gpgpusim_set_visible_devices
+    configure.argtypes = (ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint)
+    first, second = (visible + (0, 1))[:2]
+    if configure(len(visible), first, second, links):
+        raise ValueError("Expected distinct simulated device indices 0 and 1.")
+    _visible_devices = visible
+    if visible:
+        cuda.current_context()
+
+
+def simulator_is_available():
+    return bool(_visible_devices) and cuda_is_available()
+
+
+cuda.is_available = simulator_is_available
+
+
+# ------------------------------------------------------------- programs
+
+CONSOLE_LIMIT = 16384
+
+class Console(StringIO):
+    truncated = False
+
+    def write(self, text):
+        remaining = max(0, CONSOLE_LIMIT - self.tell())
+        self.truncated |= len(text) > remaining
+        super().write(text[:remaining])
+        return len(text)
+
+    def result(self):
+        return self.getvalue() + ("\n[Output truncated.]\n" if self.truncated else "")
+
+
+UNTYPED_NAME = re.compile(r"Untyped global name '([^']+)'|NameError: name '([^']+)' is not defined")
+
+
+def describe_error(error, filename):
+    """The traceback through the learner's program, without the frames of
+    Numba or this runtime."""
+    frames = [frame for frame in traceback.extract_tb(error.__traceback__) if frame.filename == filename]
+    location = "".join(traceback.format_list(frames[-3:]))
+    message = str(error).strip()
+    hint = ""
+    name = UNTYPED_NAME.search(message) if isinstance(error, errors.NumbaError) else None
+    if name:
+        hint = (f"\n'{name[1] or name[2]}' is not something a kernel can call. Use a supported CUDA, math, "
+                "or Python built-in function in the kernel, or a @cuda.jit(device=True) function.")
+    kind = type(error).__name__
+    text = f"Traceback (most recent call last):\n{location}{kind}: {message}{hint}\n" if location else f"{kind}: {message}{hint}\n"
+    return text[-4500:]
+
+
+def run_program(source, filename, events=None, transport=None, visible_json=None, driver_version=None, inventory_json="[]"):
+    """Execute one program. Returns JSON with the console, launches and PTX.
+    With a transport, the program runs on two simulated GPUs."""
+    global RUN
+    console = Console()
+    visible = tuple(json.loads(visible_json)) if visible_json is not None else ((0,) if transport is None else (0, 1))
+    configure_devices(visible, transport, tuple(json.loads(inventory_json)))
+    RUN = Run(events, visible, transport, driver_version)
+    run = RUN
+    try:
+        tree = compile(source, filename, "exec")
+        scope = {"__name__": "__main__", "__builtins__": builtins}
+        try:
+            with redirect_stdout(console), redirect_stderr(console):
+                exec(tree, scope)
+                if visible:
+                    cuda.synchronize()
+            result = {"stdout": console.result()}
+        except Exception as error:
+            result = {"stdout": console.result(), "error": describe_error(error, filename)}
+    except SyntaxError:
+        result = {"stdout": "", "error": traceback.format_exc(limit=0)[-4500:]}
+    finally:
+        RUN = None
+        scope = None
+    result.update(ptx="\n".join(run.ptx), launched=len(run.launches),
+                  launchReport={"version": 1, "launches": run.launches},
+                  deviceLaunches=run.device_launches)
+    return json.dumps(result)
+
+
+def install(backend, aliases_json="{}"):
+    """Connect the NVPTX compiler and open the simulated device.
+
+    aliases_json maps extra module names a lab's programs import to "numba"
+    or "numba.types" (moduleAliases in device-config.mjs).
+    """
+    global _backend
+    _backend = backend
+    targets = {"numba": numba, "numba.types": numba.types}
+    for alias, target in json.loads(aliases_json).items():
+        sys.modules[alias] = targets[target]
+    os.chdir("/sim")   # GPGPU-Sim reads gpgpusim.config from the working directory
+    # GPGPU-Sim implements the device runtime calls of grid synchronisation
+    # itself; Numba only checks that cudadevrt exists before using it.
+    Path("/sim/libcudadevrt.a").touch()
+    find_library = libs.get_cudalib
+    libs.get_cudalib = lambda lib, static=False: (
+        "/sim/libcudadevrt.a" if lib == "cudadevrt" else find_library(lib, static))
+    cuda.current_context()
