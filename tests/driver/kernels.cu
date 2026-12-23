@@ -2,7 +2,7 @@
 // Written clean-room from docs/clean-room/driver-spec.md (section 12.6 tests).
 //
 // Kernels for T-23 to T-27, compiled to PTX by make-ptx.sh the way
-// the C course's device pass does (CUDA device-only, sm_70, no CUDA headers).
+// a course that compiles CUDA C does (CUDA device-only, sm_70, no CUDA headers).
 #include "cuda-lite.h"
 
 __global__ void vecAdd(float *a, float *b, float *c, int n) {   // T-23, T-24

@@ -1,9 +1,10 @@
+// SPDX-License-Identifier: MIT
 // Unit checks of GPGPU-Sim patches 0001-0003, 0007, 0011, 0012 and 0013,
 // calling the simulator directly rather than through the driver (which does
 // not reach this code: docs/clean-room/patches-spec.md section 0.3). They
 // are the specification's suggested harness tests.
 //
-// Built by tests/sim-units/build.sh against a recipes/gpgpu-sim/build.sh
+// Built by tests/sim-units/build.sh against a runtime/recipes/gpgpu-sim/build.sh
 // work directory, run by tests/sim-units.test.mjs:
 //
 //   node units.js CHECK      (in a directory holding gpgpusim.config)

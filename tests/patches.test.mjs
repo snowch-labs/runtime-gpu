@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Tests of GPGPU-Sim patches 0001-0013, 0017 and 0018 that run through the
 // driver: the standalone module cuda-sim.js/.wasm, as tests/driver.test.mjs
 // does. They are the "suggested new tests" of docs/clean-room/patches-spec.md
@@ -7,8 +8,8 @@
 //
 //   GPGPUSIM_ARTIFACTS=DIR node --test tests/patches.test.mjs
 //
-// DIR holds cuda-sim.js and cuda-sim.wasm (default: ../artifacts, which is
-// WORKDIR/artifacts when scripts/test.sh runs from WORKDIR/stage). Each test
+// DIR holds cuda-sim.js and cuda-sim.wasm (default: build/gpgpu-sim/out, where
+// runtime/build.sh gpgpu-sim puts them). Each test
 // names the patch it checks; PATCHES_TEST_ONLY=0011 runs one patch's tests.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -16,8 +17,10 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { test } from "node:test";
 
-const dir = resolve(process.env.GPGPUSIM_ARTIFACTS ?? "../artifacts");
+const dir = resolve(process.env.GPGPUSIM_ARTIFACTS ?? new URL("../build/gpgpu-sim/out", import.meta.url).pathname);
 const present = existsSync(resolve(dir, "cuda-sim.js"));
+// On a server (CI) nothing may be skipped because the build is missing.
+if (process.env.CI && !present) throw Error(`no cuda-sim.js in ${dir}`);
 
 let factory, wasmModule;
 async function newSim() {
@@ -1256,7 +1259,7 @@ it("0018", "cvt between .f16 and .s32 / .u32, with saturation", async () => {
 });
 
 // Test 7. PTX that LLVM 23.1.0's NVPTX back end (this repository's
-// recipes/nvptx build, nvptx.js) emitted for this CUDA C++ source, which
+// runtime/recipes/nvptx build, nvptx.js) emitted for this CUDA C++ source, which
 // declares the __half functions itself (no CUDA header). The source was
 // first compiled to LLVM IR by clang 18 (-x cuda --cuda-device-only
 // -nocudainc -nocudalib --cuda-gpu-arch=sm_70 -O2 -emit-llvm, with

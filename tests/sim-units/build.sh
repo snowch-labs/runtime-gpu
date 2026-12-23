@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
 # Build the unit-check harness (units.cc) against a GPGPU-Sim build.
 #
 #   tests/sim-units/build.sh RECIPE_WORKDIR OUTDIR
 #
-# RECIPE_WORKDIR is where recipes/gpgpu-sim/build.sh built (for
-# scripts/build.sh, WORKDIR/gpgpu-sim): the patched tree, the static
+# RECIPE_WORKDIR is where runtime/recipes/gpgpu-sim/build.sh built (for
+# runtime/build.sh, build/gpgpu-sim): the patched tree, the static
 # libraries and the emsdk. Writes OUTDIR/units.js and units.wasm, a Node
 # program with the real file system (NODERAWFS). EMSDK_DIR may name the
 # emsdk instead of RECIPE_WORKDIR/emsdk-3.1.58.
@@ -15,7 +16,7 @@ OUT=$(mkdir -p "$2" && cd "$2" && pwd)
 EMSDK_DIR=${EMSDK_DIR:-$WORK/emsdk-3.1.58}
 # shellcheck disable=SC1091
 source "$EMSDK_DIR/emsdk_env.sh" >/dev/null 2>&1
-DRIVER=$(cd "$HERE/../../recipes/gpgpu-sim/driver" && pwd)
+DRIVER=$(cd "$HERE/../../runtime/recipes/gpgpu-sim/driver" && pwd)
 # The same definitions the simulator libraries were compiled with.
 DEFINES=$(sed -n 's/^CXX_DEFINES = //p' "$WORK/build/CMakeFiles/entrypoint.dir/flags.make")
 B=$WORK/build

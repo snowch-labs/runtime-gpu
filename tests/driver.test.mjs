@@ -3,23 +3,25 @@
 //
 // The driver specification's acceptance tests T-1 to T-29, run against the
 // driver directly: the standalone module cuda-sim.js/.wasm, which links the
-// same objects as simulated-gpu.so (recipes/gpgpu-sim/build.sh). Every test gets a
-// fresh simulator, as the C course does. The tests that the specification
-// assigns to the lab (T-2, T-3 and T-9 to T-13 through Numba) also run
-// there, in tests/numba-docs.test.mjs; here they are checked at the driver.
+// same objects as simulated-gpu.so (runtime/recipes/gpgpu-sim/build.sh). Every test gets a
+// fresh simulator, as another course does. The tests that the specification
+// assigns to a browser page (T-2, T-3 and T-9 to T-13 through Numba) also run
+// there, in tests/browser/programs.mjs; here they are checked at the driver.
 //
 //   GPGPUSIM_ARTIFACTS=DIR node --test tests/driver.test.mjs
 //
-// DIR holds cuda-sim.js and cuda-sim.wasm (default: ../artifacts, which is
-// WORKDIR/artifacts when scripts/test.sh runs from WORKDIR/stage).
+// DIR holds cuda-sim.js and cuda-sim.wasm (default: build/gpgpu-sim/out, where
+// runtime/build.sh gpgpu-sim puts them).
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { test } from "node:test";
 
-const dir = resolve(process.env.GPGPUSIM_ARTIFACTS ?? "../artifacts");
+const dir = resolve(process.env.GPGPUSIM_ARTIFACTS ?? new URL("../build/gpgpu-sim/out", import.meta.url).pathname);
 const present = existsSync(resolve(dir, "cuda-sim.js"));
+// On a server (CI) nothing may be skipped because the build is missing.
+if (process.env.CI && !present) throw Error(`no cuda-sim.js in ${dir}`);
 const fixtures = new URL("./driver/", import.meta.url);
 const kernelsPtx = readFileSync(new URL("kernels.ptx", fixtures), "utf8");
 
@@ -35,7 +37,7 @@ async function newSim() {
     wasmModule = await WebAssembly.compile(readFileSync(resolve(dir, "cuda-sim.wasm")));
   }
   const chatter = (lastChatter = []);
-  // As the C course's worker: instantiateWasm, PTX_SIM_MODE_FUNC in preRun.
+  // As that course's worker: instantiateWasm, PTX_SIM_MODE_FUNC in preRun.
   const m = await factory({
     print: (line) => chatter.push(line),
     printErr: (line) => chatter.push(line),
@@ -719,7 +721,7 @@ it("T-22 unsupported paths", async () => {
   assert.equal(s.call("gpu_mem_host_unregister", s.out), 713);
 });
 
-// ------------------------------------------------------- the C course (12.6)
+// ------------------------------------------------------- a course that compiles CUDA C (12.6)
 
 it("T-23 start-up and load", async () => {
   const s = await newSim();
@@ -778,7 +780,7 @@ it("T-27 out-of-bounds store", async () => {
   const s = await newSim();
   s.start();
   const f = s.fn(s.load(kernelsPtx), "_Z12writePastEndPii");
-  // As the C course: 256 guard bytes each side of a 256-element buffer.
+  // 256 guard bytes each side of a 256-element buffer.
   const base = s.alloc(1024 + 512, "gpu_mem_alloc_v2");
   s.ok("gpu_memset_bytes_v2", base, 0xcd, 1024 + 512);
   const user = base + 256;

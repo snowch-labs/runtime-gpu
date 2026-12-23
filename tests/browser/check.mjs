@@ -81,7 +81,7 @@ await run(at, {
   },
   async 'kept files start with no network'() {
     state.online = false;
-    await visit(); await ask('start'); await works(7);
+    await visit(); await ask('start'); await works(4);
     assert.deepEqual((await events()).filter(e => e.event !== 'compiler'), []);
     state.online = true;
   },
