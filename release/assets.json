@@ -2,24 +2,64 @@
   "comment": "The files runtime/build.sh makes. None is in git. A release builds them again and stops when one differs. Written by runtime/tools/assets.mjs.",
   "built": [
     {
-      "file": "rvemu.mjs",
-      "size": 17083,
-      "sha256": "1b42fde0563fb05a75c3b57261545a6d8b32a6496e54f462e75b741cf050d13e"
+      "file": "gpgpusim.config",
+      "size": 3486,
+      "sha256": "81d5b4c31a877eea067c4b7c3adc887542827a60666dfa206554cd20e2497a34"
     },
     {
-      "file": "rvemu.wasm",
-      "size": 104905,
-      "sha256": "cd07827c2db27992c29622d5ded7d6eec8bd1486cb518f985cbe91349d7475cc"
+      "file": "libm-nvptx.json",
+      "size": 3267859,
+      "sha256": "ad62eb77c91762db318fc0d7404d3887a3abb67c777ae4e6790cec6ee0f4b557"
     },
     {
-      "file": "machine.json",
-      "size": 291,
-      "sha256": "ccadf3d1c598be1b1fbce61c859d17999ee443d2902ca34a3d16ace2dd75911f"
+      "file": "llvmlite.zip",
+      "size": 85480,
+      "sha256": "2fa7dcb3f4a37b2f87393b57f099da0e8a7b0c4bf8d838c95170a1a1451ed936"
     },
     {
-      "file": "machine.gz",
-      "size": 3219241,
-      "sha256": "6e953482ee17740e7d9794ee3abd99089c1e95bd441d49600fe51ddf228f96ad"
+      "file": "numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl",
+      "size": 3434779,
+      "sha256": "ac5425712f74275d884ac677435aac5ad6116c1ddb5300c3870770981126aa34"
+    },
+    {
+      "file": "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl",
+      "size": 3154099,
+      "sha256": "a843ce40350989b87888ec9b6dad34605687b92413b7e1be3b0f0dedd812b8f1"
+    },
+    {
+      "file": "nvptx.wasm",
+      "size": 26995558,
+      "sha256": "d242f3fb23b08d3366a1fd6e88ccc0f77c7144a9a5192a2c2ac00e7aca39943d"
+    },
+    {
+      "file": "pyodide-lock.json",
+      "size": 112205,
+      "sha256": "9c45b916001a750f4102fc287494f3eab215909c7535c626a20db80fd6333e2c"
+    },
+    {
+      "file": "pyodide.asm.js",
+      "size": 1255688,
+      "sha256": "6b4c90de5b7172873f04f21884d0e9d2274e305fe32116558fe3e4fbe3618d51"
+    },
+    {
+      "file": "pyodide.asm.wasm",
+      "size": 10105545,
+      "sha256": "a50dd1843f805a0b7c45b61037ee0d7b26dfe85efe0e18ef95a34ad24e401f5f"
+    },
+    {
+      "file": "python_stdlib.zip",
+      "size": 4012835,
+      "sha256": "2238d8f185ba5e4b36b9b619fc6c4739d3190e10ddb4b63daa8433ee3fbf912f"
+    },
+    {
+      "file": "simulated-gpu.so",
+      "size": 2524140,
+      "sha256": "93383e082f3e66fe2d347e3679395ddf7cfe92ab4f638d108f7643346fb5d1da"
+    },
+    {
+      "file": "worker.mjs",
+      "size": 105442,
+      "sha256": "740d08d79181a582cebf73a4919deb0fb23d7601b74bc8ba0e5589fef949374d"
     }
   ]
 }
