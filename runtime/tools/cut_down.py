@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: MIT
 """Make a source archive with files taken out.
 
-    python3 -I cut-down.py gpgpu-sim OUT.tar.gz
-    python3 -I cut-down.py numba UPSTREAM.tar.gz OUT.tar.gz
-    python3 -I cut-down.py check ARCHIVE.tar.gz
+    python3 -I cut_down.py gpgpu-sim OUT.tar.gz
+    python3 -I cut_down.py numba UPSTREAM.tar.gz OUT.tar.gz
+    python3 -I cut_down.py check ARCHIVE.tar.gz
+    python3 -I cut_down.py list ARCHIVE.tar.gz     prints its list
 
 The archive is the original without some files, plus FILES-REMOVED.txt, which
 names each file, the reason and the original. Every other file keeps its bytes.
@@ -139,31 +140,42 @@ def numba(source, target):
     pack(target, n['top'], entries, mtime)
 
 
-def check(archive):
-    """The archive holds its list, and none of the files that the list names."""
+def read_list(archive):
+    """The archive's own list, as text, and the paths in the archive without the top folder."""
     with tarfile.open(archive, 'r:gz') as tar:
         names = tar.getnames()
         tops = {name.split('/', 1)[0] for name in names}
         if len(tops) != 1 or len(names) != len(set(names)):
-            sys.exit(f'{archive}: one folder and no repeated names are expected')
+            raise ValueError(f'{archive}: one folder and no repeated names are expected')
         top = tops.pop()
         inside = {name.removeprefix(top + '/') for name in names}
         if LIST not in inside:
-            sys.exit(f'{archive}: {LIST} is missing')
-        text = tar.extractfile(f'{top}/{LIST}').read().decode()
-    removed = [line.strip() for line in text.splitlines() if line.startswith('    ')]
-    still = [path for path in removed if path in inside]
-    if not removed or still:
-        sys.exit(f'{archive}: still holds {still}' if still else f'{archive}: the list is empty')
-    never = GPGPUSIM['never'] if top == GPGPUSIM['top'] else NUMBA['never'] if top == NUMBA['top'] else sys.exit(f'{archive}: unknown archive')
+            raise ValueError(f'{archive}: {LIST} is missing')
+        return top, inside, tar.extractfile(f'{top}/{LIST}').read()
+
+
+def check(archive, beside=None):
+    """The archive holds its list, and none of the files that the list names.
+
+    beside: a copy of the list outside the archive, which must be the same."""
+    top, inside, text = read_list(archive)
+    if beside is not None and Path(beside).read_bytes() != text:
+        raise ValueError(f'{beside} is not the list inside {archive}')
+    removed = [line.strip() for line in text.decode().splitlines() if line.startswith('    ')]
+    never = {GPGPUSIM['top']: GPGPUSIM['never'], NUMBA['top']: NUMBA['never']}.get(top)
+    if never is None:
+        raise ValueError(f'{archive}: unknown archive')
     if missing := [path for path in never if path not in removed]:
-        sys.exit(f'{archive}: the list does not name {missing}')
-    print(f'{archive}: {len(removed)} files taken out, none of them is inside')
+        raise ValueError(f'{archive}: the list does not name {missing}')
+    if still := [path for path in removed if path in inside]:
+        raise ValueError(f'{archive}: still holds {still}')
+    return len(removed)
 
 
 if __name__ == '__main__':
     match sys.argv[1:]:
         case ['gpgpu-sim', target]: gpgpu_sim(target)
         case ['numba', source, target]: numba(source, target)
-        case ['check', archive]: check(archive)
+        case ['check', archive]: print(f'{archive}: {check(archive)} files taken out, none of them is inside')
+        case ['list', archive]: sys.stdout.buffer.write(read_list(archive)[2])
         case _: sys.exit(__doc__)

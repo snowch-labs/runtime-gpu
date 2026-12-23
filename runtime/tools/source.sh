@@ -4,7 +4,7 @@
 # fetches it first when it is not there. Archives go to downloads/ (or $DOWNLOADS).
 # source.sh all: every archive.
 # An archive with files taken out comes from this project's release. When it is not
-# there, cut-down.py makes it again from the original. Its SHA-256 is pinned too.
+# there, cut_down.py makes it again from the original. Its SHA-256 is pinned too.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
 D=${DOWNLOADS:-$ROOT/downloads}; mkdir -p "$D"; D=$(cd "$D" && pwd)
@@ -22,9 +22,9 @@ while IFS=$'\t' read -r sum file url made from pin; do
     echo "making $file" >&2
     if [ -n "$from" ]; then
       "$HERE/fetch.sh" "$D/$made-original.part.tar.gz" "$pin" "$from"
-      python3 -I "$HERE/cut-down.py" "$made" "$D/$made-original.part.tar.gz" "$D/$file" >&2
+      python3 -I "$HERE/cut_down.py" "$made" "$D/$made-original.part.tar.gz" "$D/$file" >&2
       rm "$D/$made-original.part.tar.gz"
-    else python3 -I "$HERE/cut-down.py" "$made" "$D/$file" >&2; fi
+    else python3 -I "$HERE/cut_down.py" "$made" "$D/$file" >&2; fi
     "$HERE/fetch.sh" "$D/$file" "$sum" || { echo "$file is not the pinned file" >&2; exit 1; }
   fi
   echo "$D/$file"

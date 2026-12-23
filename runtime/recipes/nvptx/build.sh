@@ -27,18 +27,19 @@ unpack "$(archive llvm 23.1.0)" llvm-project llvm cmake third-party libc
 # LLVM's own tests and manual take 1 GB, and the build does not need them.
 rm -rf llvm-project/llvm/{test,docs}
 # Pinned emsdk and toolchain (see ../inputs.sh), checked before anything compiles.
-emsdk_install emsdk "$EMSCRIPTEN" "$EMSCRIPTEN_TREE"
+EMSDK_DIR=${EMSDK_DIR:-$WORK/emsdk}
+emsdk_install "$EMSDK_DIR" "$EMSCRIPTEN" "$EMSCRIPTEN_TREE"
 
 # 1. Native tablegen for the cross build.
 cmake -G Ninja -S llvm-project/llvm -B build-native -DCMAKE_BUILD_TYPE=Release \
   -DLLVM_TARGETS_TO_BUILD=NVPTX -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
   -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF \
-  -DLLVM_ENABLE_LIBXML2=OFF >build-native.log
+  -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_INCLUDE_DOCS=OFF >build-native.log
 cmake --build build-native --target llvm-tblgen -j "$JOBS" >>build-native.log
 
 # 2. LLVM libraries for WebAssembly.
 # shellcheck disable=SC1091
-source emsdk/emsdk_env.sh >/dev/null 2>&1
+source "$EMSDK_DIR/emsdk_env.sh" >/dev/null 2>&1
 FLAGS="-ffile-prefix-map=$WORK=/build"
 emcmake cmake -G Ninja -S llvm-project/llvm -B build-wasm -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_FLAGS="$FLAGS" -DCMAKE_CXX_FLAGS="$FLAGS" \
@@ -47,7 +48,7 @@ emcmake cmake -G Ninja -S llvm-project/llvm -B build-wasm -DCMAKE_BUILD_TYPE=Rel
   -DLLVM_TABLEGEN="$WORK/build-native/bin/llvm-tblgen" \
   -DLLVM_ENABLE_THREADS=OFF -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF \
   -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_PIC=OFF \
-  -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF \
+  -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_DOCS=OFF \
   -DLLVM_FORCE_VC_REVISION=$LLVM_COMMIT -DLLVM_FORCE_VC_REPOSITORY=https://github.com/llvm/llvm-project \
   -DLLVM_INCLUDE_UTILS=OFF -DLLVM_BUILD_TOOLS=OFF -DLLVM_INCLUDE_TOOLS=OFF \
   >build-wasm.log

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-// pages.mjs BUILD NUMPY_WHEEL OUT: puts the served files together (called by pages.sh).
+// pages.mjs BUILD NUMPY_WHEEL OUT: puts the built files together (called by pages.sh).
+// tools/release/make.py adds the page's own files, which are in js/ and python/ as they are.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { basename, join, resolve } from "node:path";
@@ -53,11 +54,7 @@ await build({
   external: ["node:*", "module", "fs", "path", "url", "vm", "crypto", "ws"],
 });
 
-// 4. The page's files, and those that a page can import from here.
-for (const name of ["frame.html", "frame.mjs", "sw.js", "download.mjs", "execution-trace.mjs", "launch-observation.mjs", "peer-transport.mjs"]) copyFileSync(join(js, name), join(OUT, name));
-for (const name of ["numba-runtime.py", "cpu-runner.py"]) copyFileSync(join(py, name), join(OUT, name));
-
-// 5. The simulator, the compiler and the maths library.
+// 4. The simulator, the compiler and the maths library.
 for (const [part, names] of [["gpgpu-sim", ["simulated-gpu.so", "gpgpusim.config"]], ["nvptx", ["nvptx.wasm"]], ["libm", ["libm-nvptx.json"]]]) {
   for (const name of names) copyFileSync(join(BUILD, part, "out", name), join(OUT, name));
 }

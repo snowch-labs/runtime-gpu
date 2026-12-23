@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
-# pages.sh BUILD OUT: puts the served files together in OUT, from what runtime/build.sh made in BUILD.
+# pages.sh BUILD OUT: puts the built files together in OUT, from what runtime/build.sh made in BUILD.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 B=$(cd "$1" && pwd); mkdir -p "$2"; O=$(cd "$2" && pwd)
