@@ -1,10 +1,8 @@
-// Extracted from the Python course tests/execution-timeline.test.mjs (first
-// test, unchanged), plus the processName option of chromeTrace().
+// SPDX-License-Identifier: MIT
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {windowTrace,workerTrace,traceLimit,validateExecutionTrace,traceState,chromeTrace,defaultTraceProcessName} from '../src/execution-trace.mjs';
-import {cudaPythonLab} from '../presets/the Python course.mjs';
+import {windowTrace,workerTrace,traceLimit,validateExecutionTrace,traceState,chromeTrace,defaultTraceProcessName} from '../runtime/js/execution-trace.mjs';
 
 test('bounded, ordered traces have actual measured intervals, identities and terminal status',async()=>{
   let time=1000000;const now=()=>time,main=windowTrace('one','three',now);
@@ -41,7 +39,7 @@ test('bounded, ordered traces have actual measured intervals, identities and ter
   assert.equal(wrong.finish('cancelled').events.length,0);
 });
 
-test('chromeTrace names the process neutrally unless the lab passes its own name',async()=>{
+test('chromeTrace names the process neutrally unless the page passes its own name',async()=>{
   let time=0;const now=()=>time,main=windowTrace('one','case',now);
   const worker=workerTrace('one',main.originUs,r=>main.receive(r),now);
   time+=5;worker.mark('finish',{outcome:'ok'});
@@ -49,10 +47,8 @@ test('chromeTrace names the process neutrally unless the lab passes its own name
   const name=file=>file.traceEvents.find(e=>e.ph==='M'&&e.name==='process_name').args.name;
   assert.equal(defaultTraceProcessName,'GPU device simulator');
   assert.equal(name(await chromeTrace(trace,source)),'GPU device simulator');
-  assert.equal(name(await chromeTrace(trace,source,{processName:'Another lab'})),'Another lab');
-  // the Python course's preset reproduces that course's exported name.
-  const course=await chromeTrace(trace,source,cudaPythonLab.chromeTrace);
-  assert.equal(name(course),'CUDA Python Lab');
+  assert.equal(name(await chromeTrace(trace,source,{processName:'Another page'})),'Another page');
+  const course=await chromeTrace(trace,source,{processName:'A course'});
   const neutral=await chromeTrace(trace,source);
   assert.deepEqual(course.traceEvents.filter(e=>e.name!=='process_name'),neutral.traceEvents.filter(e=>e.name!=='process_name'));
   for(const processName of ['',7,null])await assert.rejects(chromeTrace(trace,source,{processName}),/processName must be a non-empty string/);

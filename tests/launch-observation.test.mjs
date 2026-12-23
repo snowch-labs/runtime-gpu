@@ -1,9 +1,10 @@
+// SPDX-License-Identifier: MIT
 // Extracted from the Python course tests/launch-observation.test.mjs (first
 // test, unchanged). The second test drives that course's Lesson 2 page and
 // stays in the course.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {normalizeDimensions,launchRecord,snapshotLaunches,validateLaunchReport,bindLaunchReport,observationState} from '../src/launch-observation.mjs';
+import {normalizeDimensions,launchRecord,snapshotLaunches,validateLaunchReport,bindLaunchReport,observationState} from '../runtime/js/launch-observation.mjs';
 
 test('dimensions, schema, safe counts, identity, snapshots and terminal states',()=>{
   assert.deepEqual(normalizeDimensions(2),[2,1,1]);

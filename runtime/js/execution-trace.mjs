@@ -125,7 +125,7 @@ export function validateExecutionTrace(value,runId,caseId){
 }
 
 // Page side: the trace to show for the current editor state. `busy`, `result`
-// and `attempt` are the lab's run state; a result belongs to `source` and
+// and `attempt` are the page's run state; a result belongs to `source` and
 // `caseId` only if it was run from exactly them.
 export function traceState({busy,result,attempt},source,caseId){
   if(busy)return {state:'pending'};
@@ -139,7 +139,7 @@ export function traceState({busy,result,attempt},source,caseId){
 
 // Page side: a validated trace as Chrome trace-event JSON (chrome://tracing,
 // Perfetto). The program text is identified by its SHA-256, not included.
-// processName labels the process row; labs pass their own product name.
+// processName labels the process row; courses pass their own product name.
 export const defaultTraceProcessName='GPU device simulator';
 export async function chromeTrace(trace,source,{processName=defaultTraceProcessName}={}){
   if(typeof processName!=='string'||!processName)throw new Error('processName must be a non-empty string.');

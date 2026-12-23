@@ -1,6 +1,7 @@
+// SPDX-License-Identifier: MIT
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createPeerTransport,transportProfiles,bindPeerReport} from '../src/peer-transport.mjs';
+import {createPeerTransport,transportProfiles,bindPeerReport} from '../runtime/js/peer-transport.mjs';
 test('directed links and sequential model time',()=>{
  const model=createPeerTransport({links:{'0:1':{latencyUs:2,bandwidthGBps:10}}});
  assert.equal(model.canAccess(1,0),true);assert.equal(model.canAccess(0,1),false);
