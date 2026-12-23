@@ -1,0 +1,3 @@
+# Versions pip may install into the isolated environment that builds the Numba
+# sdist (PIP_CONSTRAINT in build.sh, which also checks the wheel's Generator).
+setuptools==84.2.1
