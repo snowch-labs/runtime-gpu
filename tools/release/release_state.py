@@ -16,7 +16,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = 'runtime-gpu'
-# As shared's pipeline.py and C Foundry's release.py: ASCII digits, no leading zeros.
+# As the shared pipeline.py: ASCII digits, no leading zeros.
 NUMBER = '(?:0|[1-9][0-9]*)'
 VERSION = re.compile(fr'v{NUMBER}\.{NUMBER}\.{NUMBER}(?:-rc\.{NUMBER})?')
 TAG_LIMIT = 64
