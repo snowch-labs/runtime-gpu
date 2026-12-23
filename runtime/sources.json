@@ -1,5 +1,5 @@
 {
-  "comment": "The pinned source archives of everything in the served files. The build refuses a file whose SHA-256 differs. \"made\": an archive with files taken out, made by runtime/tools/cut-down.py. Its address is on this project's own release, and the build makes it again when it is not there yet. \"verified\": git (every file against the commit), checksum (somebody who builds from it pins the same bytes) or no.",
+  "comment": "The pinned source archives of everything in the served files. The build refuses a file whose SHA-256 differs. \"made\": an archive with files taken out, made by runtime/tools/cut_down.py. Its address is on this project's own release, and the build makes it again when it is not there yet. \"removed\": the list of these files, as a file of its own on the release. \"verified\": git (every file against the commit), checksum (somebody who builds from it pins the same bytes) or no.",
   "sources": [
     {
       "name": "gpgpu-sim",
@@ -14,10 +14,11 @@
         "gpgpu-sim.txt"
       ],
       "verified": "git",
-      "confirmed": "Made by runtime/tools/cut-down.py from the project's git repository, https://github.com/gpgpu-sim/gpgpu-sim_distribution. Git checks every file against the commit c3eeb6d19016960ab66789efdd8a3200cc30222a.",
+      "confirmed": "Made by runtime/tools/cut_down.py from the project's git repository, https://github.com/gpgpu-sim/gpgpu-sim_distribution. Git checks every file against the commit c3eeb6d19016960ab66789efdd8a3200cc30222a.",
       "made": [
         "gpgpu-sim"
       ],
+      "removed": "gpgpu-sim-files-removed.txt",
       "original": "https://github.com/gpgpu-sim/gpgpu-sim_distribution/tree/c3eeb6d19016960ab66789efdd8a3200cc30222a"
     },
     {
@@ -45,7 +46,8 @@
       "sha256": "ab1f0e3ec52448c33e8782eaf0422504b87c7b016b22514653ee0d8fcee479ff",
       "part": "Compiler for GPU code, and most of the device maths library",
       "licences": [
-        "llvm.txt"
+        "llvm.txt",
+        "libm.txt"
       ],
       "verified": "no",
       "confirmed": "The archive of the project's own GitHub release. Its attestation was not checked."
@@ -60,7 +62,8 @@
       "sha256": "3626c0c970ffa003ced5bc2ae4a3a26b70e3b6fd7442b7a0201460d3950cf05b",
       "part": "Support code in the compiler, and musl for the device maths library",
       "licences": [
-        "emscripten.txt"
+        "emscripten-4.0.20.txt",
+        "libm.txt"
       ],
       "verified": "no",
       "confirmed": "The project publishes no checksum or signature. Pinned to the file that GitHub served for this tag on 2026-12-23."
@@ -75,7 +78,7 @@
       "sha256": "45a6536b25df8f3bf62e0f415e389671108b02a49b33bd91134b2da7e87bab65",
       "part": "Support code in the simulator, Pyodide, NumPy and Numba. Pyodide's changes to it are in the Pyodide archive",
       "licences": [
-        "emscripten.txt"
+        "emscripten-3.1.58.txt"
       ],
       "verified": "no",
       "confirmed": "The project publishes no checksum or signature. Pinned to the file that GitHub served for this tag on 2026-12-23."
@@ -90,7 +93,8 @@
       "sha256": "2e693dd10fd7558e158ea204b174eb2e207b2754aaa1844eece3cd790541d0a4",
       "part": "Python in the browser. Holds its changes to CPython and Emscripten, and the libraries inside its JavaScript",
       "licences": [
-        "MPL-2.0.txt"
+        "MPL-2.0.txt",
+        "pyodide-javascript.txt"
       ],
       "verified": "no",
       "confirmed": "The project publishes no checksum or signature. Pinned to the file that GitHub served for this tag on 2026-12-23."
@@ -198,7 +202,8 @@
         "numba.txt"
       ],
       "verified": "checksum",
-      "confirmed": "Made by runtime/tools/cut-down.py from numba-0.68.1.tar.gz of the Python Package Index, SHA-256 9de461812470173a14eeb7e0bbd27c897dffe835402a33861166842fc5f6ea57.",
+      "confirmed": "Made by runtime/tools/cut_down.py from numba-0.68.1.tar.gz of the Python Package Index, SHA-256 9de461812470173a14eeb7e0bbd27c897dffe835402a33861166842fc5f6ea57.",
+      "removed": "numba-files-removed.txt",
       "made": [
         "numba",
         "https://files.pythonhosted.org/packages/0f/a4/a60b14d955b898ce00d815dfe14435ae3b30c1dd2587aa0a172e92310cf8/numba-0.68.1.tar.gz",
