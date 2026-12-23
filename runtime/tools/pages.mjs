@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: MIT
+// pages.mjs BUILD NUMPY_WHEEL OUT: puts the served files together (called by pages.sh).
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { basename, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { unzipSync, zipSync } from "fflate";
+import { precompile } from "./precompile.mjs";
+
+const [, , BUILD, NUMPY, OUT] = process.argv.map(p => resolve(p));
+const here = fileURLToPath(new URL(".", import.meta.url)), runtime = resolve(here, "..");
+const js = join(runtime, "js"), py = join(runtime, "python"), pyodide = join(here, "node_modules/pyodide");
+const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+const put = (name, bytes) => writeFileSync(join(OUT, name), bytes);
+
+// 1. Pyodide. Its own files are served as npm has them, but for the start file (step 3) and
+// the standard library (step 2).
+for (const name of ["pyodide.asm.js", "pyodide.asm.wasm", "pyodide-lock.json"]) copyFileSync(join(pyodide, name), join(OUT, name));
+const lock = JSON.parse(readFileSync(join(pyodide, "pyodide-lock.json"), "utf8"));
+const numpy = readFileSync(NUMPY);
+if (sha256(numpy) !== lock.packages.numpy.sha256) throw Error("Pyodide's list names another NumPy.");
+
+// 2. The Python packages, compiled.
+const wheels = join(BUILD, "python-packages/out"), numba = readdirSync(wheels).find(name => name.startsWith("numba-"));
+const packed = await precompile(pyodide + "/", {
+  "python_stdlib.zip": readFileSync(join(pyodide, "python_stdlib.zip")),
+  [basename(NUMPY)]: numpy,
+  [numba]: readFileSync(join(wheels, numba)),
+});
+for (const [name, bytes] of Object.entries(packed)) put(name, bytes);
+// llvmlite's own files, and our module in place of its compiled part.
+put("llvmlite.zip", zipSync({
+  ...unzipSync(readFileSync(join(wheels, "llvmlite-ir.zip"))),
+  "llvmlite/binding/__init__.py": readFileSync(join(py, "wasm-llvm-binding.py")),
+}, { mtime: new Date(1980, 0, 1) }));
+
+// 3. The start file: our worker, Pyodide's start file and the compiler's, in one file.
+const src = join(BUILD, "pages");
+rmSync(src, { recursive: true, force: true });
+mkdirSync(src, { recursive: true });
+for (const name of readdirSync(js).filter(name => name.endsWith(".mjs"))) copyFileSync(join(js, name), join(src, name));
+writeFileSync(join(src, "nvptx.mjs"), readFileSync(join(BUILD, "nvptx/out/nvptx.js"), "utf8") + "\nexport default createNvptxCompiler;\n");
+// Pyodide asks another site for packages that it does not find. Here it must not.
+const loader = readFileSync(join(pyodide, "pyodide.mjs"), "utf8"), other = "n.setCdnUrl(`https://cdn.jsdelivr.net/pyodide/v${d.version}/full/`)";
+if (loader.split(other).length !== 2) throw Error("Pyodide's start file has changed. Look again for the address of its other site.");
+writeFileSync(join(src, "pyodide.mjs"), loader.replace(other, "n.setCdnUrl(r.indexURL)"));
+await build({
+  absWorkingDir: src, entryPoints: ["worker.mjs"], outfile: join(OUT, "worker.mjs"), bundle: true, format: "esm",
+  minifyWhitespace: true, minifySyntax: true, legalComments: "inline", logLevel: "error",
+  external: ["node:*", "module", "fs", "path", "url", "vm", "crypto", "ws"],
+});
+
+// 4. The page's files, and those that a page can import from here.
+for (const name of ["frame.html", "frame.mjs", "sw.js", "download.mjs", "execution-trace.mjs", "launch-observation.mjs", "peer-transport.mjs"]) copyFileSync(join(js, name), join(OUT, name));
+for (const name of ["numba-runtime.py", "cpu-runner.py"]) copyFileSync(join(py, name), join(OUT, name));
+
+// 5. The simulator, the compiler and the maths library.
+for (const [part, names] of [["gpgpu-sim", ["simulated-gpu.so", "gpgpusim.config"]], ["nvptx", ["nvptx.wasm"]], ["libm", ["libm-nvptx.json"]]]) {
+  for (const name of names) copyFileSync(join(BUILD, part, "out", name), join(OUT, name));
+}
+for (const name of readdirSync(OUT).sort()) {
+  const bytes = readFileSync(join(OUT, name));
+  console.log(sha256(bytes), String(bytes.length).padStart(9), name);
+}

@@ -18,13 +18,13 @@ where or by whom they were built:
   the pinned CPython). Another zlib may compress differently, so the script
   stops unless it runs with that one.
 
-`wheel` rewrites the Numba wheel after remove_nvidia_headers.py: every entry
+`wheel` rewrites the Numba wheel: every entry
 keeps its content, and RECORD is checked against the result. It does not
 open NVIDIA's headers; it stops if they are still in the input.
 
 `llvmlite` takes MEMBERS (below) from the llvmlite sdist, unchanged, and
 stores them under llvmlite/. MEMBERS is the set the runtime needs
-(recipes/python-packages/README.md explains each one); any other member
+(runtime/recipes/python-packages/README.md explains each one); any other member
 count, or a member missing from the sdist, stops the script.
 """
 import base64
@@ -59,7 +59,7 @@ MEMBERS = (  # path in the sdist (under LLVMLITE_TOP) -> path in the zip
 def check_zlib():
     if zlib.ZLIB_RUNTIME_VERSION != ZLIB_VERSION:
         sys.exit(f"zlib {zlib.ZLIB_RUNTIME_VERSION} found, {ZLIB_VERSION} pinned: "
-                 "run with the pinned CPython (recipes/python-packages/build.sh)")
+                 "run with the pinned CPython (runtime/recipes/python-packages/build.sh)")
 
 
 def wheel_order(name):
@@ -96,7 +96,7 @@ def wheel(source, target):
     if len(set(names)) != len(names):
         sys.exit(f"{source}: duplicate entries")
     if any(name in NVIDIA_HEADERS for name in names):
-        sys.exit(f"{source}: still holds NVIDIA's headers; run remove_nvidia_headers.py first")
+        sys.exit(f"{source}: still holds NVIDIA's headers")
     if any(e.is_dir() for e in infos):
         sys.exit(f"{source}: directory entries are not expected in a wheel")
     records = [n for n in names if n.endswith(".dist-info/RECORD") and n.count("/") == 1]

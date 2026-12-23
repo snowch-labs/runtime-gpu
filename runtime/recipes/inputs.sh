@@ -1,8 +1,6 @@
 # Input checks shared by the recipes (sourced, not run). Each recipe pins
 # what it fetches and calls these before compiling anything, so a build from
 # an input other than the pinned one stops instead of producing other bytes.
-# The same values are recorded in manifest.json; tests/manifest.test.mjs
-# checks that the two agree.
 
 # expect_head DIR COMMIT: stop unless the git checkout in DIR is at COMMIT.
 expect_head() {

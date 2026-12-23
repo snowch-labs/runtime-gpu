@@ -24,6 +24,8 @@ source "$HERE/../inputs.sh"
 # The archive holds no git data, so the build is told the commit that a checkout
 # would find. LLVM can put it into its version text.
 unpack "$(archive llvm 23.1.0)" llvm-project llvm cmake third-party libc
+# LLVM's own tests and manual take 1 GB, and the build does not need them.
+rm -rf llvm-project/llvm/{test,docs}
 # Pinned emsdk and toolchain (see ../inputs.sh), checked before anything compiles.
 emsdk_install emsdk "$EMSCRIPTEN" "$EMSCRIPTEN_TREE"
 

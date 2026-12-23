@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Reproducible build of the prebuilt Python inputs of the runtime.
+# SPDX-License-Identifier: MIT
+# Reproducible build of the Python packages of the runtime.
 #
-#   recipes/python-packages/build.sh WORKDIR
+#   runtime/recipes/python-packages/build.sh WORKDIR
 #
 # Outputs in WORKDIR/out:
 #   numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl
-#                    Pyodide build of the Numba 0.68.1 sdist, without NVIDIA's
-#                    numba/cuda/cuda_fp16.h and cuda_fp16.hpp;
-#   llvmlite-ir.zip  the 13 llvmlite 0.50.0 files the runtime uses, from the
-#                    llvmlite sdist.
+#                    Pyodide build of Numba 0.68.1, from the pinned archive
+#                    without NVIDIA's numba/cuda/cuda_fp16.h and cuda_fp16.hpp;
+#   llvmlite-ir.zip  the 13 files of llvmlite 0.50.0 that the runtime uses.
 #
-# Every input is pinned and checked before use: the two sdists and the
-# Pyodide cross-build environment by sha256, emsdk by commit and the
-# Emscripten install by tree hash (../inputs.sh), the build tools by
-# --require-hashes (build-tools.txt), setuptools in the isolated build
+# Every input is pinned and checked before use: the archives by SHA-256
+# (../../sources.json), the Pyodide cross-build environment by SHA-256, emsdk
+# by commit and the Emscripten install by tree hash (../inputs.sh), the build
+# tools by --require-hashes (build-tools.txt), setuptools in the isolated build
 # environment by build-constraints.txt (and the wheel's Generator line). The
 # archives are then rewritten by normalize_zip.py, which fixes file order,
 # timestamps, attributes and compression, so the build time, the umask and
@@ -21,16 +21,9 @@
 #
 # EMSDK_DIR may name an existing emsdk directory to install into (it is
 # checked against the same pins); the default is WORKDIR/emsdk-3.1.58.
-# XBUILDENV_DIR may name an empty or new directory, outside WORKDIR, for the
-# cross-build environment (extracted from the checked tarball, with its host
-# NumPy and SciPy, about 220 MB); the default is inside the Numba source tree.
 # Network: PyPI (files.pythonhosted.org), GitHub, and uv's CPython download.
 set -euo pipefail
 
-NUMBA_SDIST_URL=https://files.pythonhosted.org/packages/0f/a4/a60b14d955b898ce00d815dfe14435ae3b30c1dd2587aa0a172e92310cf8/numba-0.68.1.tar.gz
-NUMBA_SDIST_HASH=9de461812470173a14eeb7e0bbd27c897dffe835402a33861166842fc5f6ea57
-LLVMLITE_SDIST_URL=https://files.pythonhosted.org/packages/11/c5/907cec40688a34eb489cded74d555e1ee4af8cf49d83e03dba2c2d4cfe27/llvmlite-0.50.0.tar.gz
-LLVMLITE_SDIST_HASH=f2a2cd6ec9ffcc1b7147dea0d7a49efebf17a2b434e0c2844fe175999d571eb4
 XBUILDENV_URL=https://github.com/pyodide/pyodide/releases/download/0.27.7/xbuildenv-0.27.7.tar.gz
 XBUILDENV_HASH=dec5c6945b398076f3d31b79ec285e83491257fafe32b05912bd1bc40051c8a8
 PYTHON=cpython-3.12.13-linux-x86_64-gnu   # uv-managed, python-build-standalone 20260718
@@ -49,25 +42,12 @@ cd "$WORK"
 # shellcheck source=../inputs.sh
 source "$HERE/../inputs.sh"
 
-# expect_sha256 FILE SHA256: stop unless FILE has the pinned content.
-expect_sha256() {
-  local got
-  got=$(sha256sum "$1" | cut -c1-64)
-  if [ "$got" != "$2" ]; then
-    echo "error: $1 has sha256 $got, expected the pinned $2" >&2
-    exit 1
-  fi
-}
-
 # 1. Sources, checked before anything reads them.
-mkdir -p dl
-for pin in "$NUMBA_SDIST_URL $NUMBA_SDIST_HASH" "$LLVMLITE_SDIST_URL $LLVMLITE_SDIST_HASH" \
-           "$XBUILDENV_URL $XBUILDENV_HASH"; do
-  read -r url sha <<<"$pin"
-  file="dl/${url##*/}"
-  [ -f "$file" ] || { curl -fsSL --retry 3 -o "$file.part" "$url" && mv "$file.part" "$file"; }
-  expect_sha256 "$file" "$sha"
-done
+numba=$(archive numba 0.68.1)
+llvmlite=$(archive llvmlite 0.50.0)
+xbuildenv=${DOWNLOADS:-$HERE/../../../downloads}/${XBUILDENV_URL##*/}
+"$HERE/../../tools/fetch.sh" "$xbuildenv" "$XBUILDENV_HASH" "$XBUILDENV_URL"
+xbuildenv=$(realpath "$xbuildenv")
 
 # 2. Toolchain: emsdk and Emscripten (../inputs.sh), the pinned CPython, and
 #    the build tools from build-tools.txt.
@@ -89,7 +69,7 @@ uv pip install -q --python "$TOOLS_PY" --require-hashes --no-deps --only-binary 
 #    only make the intermediate wheel steadier; normalize_zip.py fixes both.
 rm -rf numba-0.68.1 out
 mkdir out
-tar --no-same-owner -xzf dl/numba-0.68.1.tar.gz
+unpack "$numba" numba-0.68.1
 (
   # shellcheck disable=SC1091
   source "$EMSDK_DIR/emsdk_env.sh" >/dev/null 2>&1
@@ -98,11 +78,7 @@ tar --no-same-owner -xzf dl/numba-0.68.1.tar.gz
          PIP_NO_CACHE_DIR=1 NUMBA_DISABLE_OPENMP=1 NUMBA_DISABLE_TBB=1
   umask 022
   cd numba-0.68.1
-  if [ -n "${XBUILDENV_DIR:-}" ]; then
-    mkdir -p "$XBUILDENV_DIR"
-    ln -s "$XBUILDENV_DIR" .pyodide-xbuildenv-0.27.3   # where pyodide-build looks
-  fi
-  pyodide xbuildenv install --url "file://$WORK/dl/xbuildenv-0.27.7.tar.gz"
+  pyodide xbuildenv install --url "file://$xbuildenv"
   pyodide build .
 )
 built="numba-0.68.1/dist/$NUMBA_WHEEL"
@@ -114,9 +90,8 @@ if [ "$generator" != "$want_generator" ]; then
   exit 1
 fi
 
-# 4. Remove NVIDIA's headers by path (skipped by offset, never decompressed),
-#    then write both archives deterministically.
-"$TOOLS_PY" -I "$HERE/remove_nvidia_headers.py" "$built" "numba-0.68.1/dist/stripped.whl"
-"$TOOLS_PY" -I "$HERE/normalize_zip.py" wheel "numba-0.68.1/dist/stripped.whl" "out/$NUMBA_WHEEL"
-"$TOOLS_PY" -I "$HERE/normalize_zip.py" llvmlite dl/llvmlite-0.50.0.tar.gz out/llvmlite-ir.zip
+# 4. Write both archives deterministically. normalize_zip.py stops if one of
+#    NVIDIA's headers is in the wheel.
+"$TOOLS_PY" -I "$HERE/normalize_zip.py" wheel "$built" "out/$NUMBA_WHEEL"
+"$TOOLS_PY" -I "$HERE/normalize_zip.py" llvmlite "$llvmlite" out/llvmlite-ir.zip
 (cd out && sha256sum "$NUMBA_WHEEL" llvmlite-ir.zip)
