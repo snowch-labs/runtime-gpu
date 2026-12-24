@@ -10,10 +10,8 @@ pinned sources, and links the same objects twice:
 | `gpgpusim.config` | the SM80_A100 configuration without its comment lines | the worker, which places it at `/sim` |
 
 ```sh
-scripts/build.sh gpgpu-sim WORKDIR   # from the component root
-# runs recipes/gpgpu-sim/build.sh WORKDIR/gpgpu-sim, copies out/ to
-# WORKDIR/artifacts and checks the files against manifest.json
-scripts/provenance-check.sh WORKDIR/gpgpu-sim
+runtime/build.sh gpgpu-sim           # from the root of the repository
+runtime/tools/provenance-check.sh build/gpgpu-sim
 ```
 
 It needs git, cmake, make, flex and bison, and network access to GitHub
@@ -33,12 +31,12 @@ directories, give identical bytes.
 | Driver layer | `driver/` in this directory | the component's own driver API, interface headers, math helpers and build glue |
 
 **No NVIDIA files are used in the build.** No CUDA toolkit, CUDA header or
-NVIDIA package is fetched. Straight after checkout, `build.sh` deletes
-GPGPU-Sim's three NVIDIA-derived files (`libcuda/cuda_api.h`,
-`libcuda/cuda_runtime_api.cc`, `src/cuda-sim/cuda-math.h`) and the rest of
-`libcuda/` and `libopencl/`, then places `driver/include/gpgpu_context.h` at
+NVIDIA package is fetched. The source archive that `build.sh` unpacks never
+holds GPGPU-Sim's three NVIDIA-derived files (`libcuda/cuda_api.h`,
+`libcuda/cuda_runtime_api.cc`, `src/cuda-sim/cuda-math.h`), the rest of
+`libcuda/` or `libopencl/`. `build.sh` stops if it does. It then places `driver/include/gpgpu_context.h` at
 `libcuda/gpgpu_context.h`, the one path there the simulator's sources
-include. `scripts/provenance-check.sh` checks a build: no output contains
+include. `runtime/tools/provenance-check.sh` checks a build: no output contains
 `nvidia`, `proprietary`, `confidential`, `cuda_api` or `cuda_runtime_api`,
 the three files are absent, and every compiler dependency file lists only
 files of the patched GPGPU-Sim tree, zlib, `driver/` and Emscripten.
@@ -104,8 +102,8 @@ from numba import cuda
 d_a = cuda.to_device(a)                            # cuMemAlloc_v2 + cuMemcpyHtoD_v2
 ```
 
-`src/numba-runtime.py` does this, plus the Numba patches the browser needs.
-a CUDA C course creates a fresh `createCudaSim` instance per run, calls
+`runtime/python/numba-runtime.py` does this, plus the Numba patches the browser needs.
+A CUDA C course creates a fresh `createCudaSim` instance per run, calls
 `FS.chdir('/sim')` and the `_cu*` exports directly.
 
 ## What the patches change
@@ -114,11 +112,11 @@ a CUDA C course creates a fresh `createCudaSim` instance per run, calls
 own BSD files.
 
 - **0001-0013** were written clean-room from
-  [`docs/clean-room/patches-spec.md`](../../docs/clean-room/patches-spec.md),
+  [`docs/clean-room/patches-spec.md`](../../../docs/clean-room/patches-spec.md),
   a behavioural specification of the changes, and GPGPU-Sim's BSD sources,
-  one commit per section of the specification, by an implementer who did
-  not see the earlier patches;
-  [`docs/clean-room/patches-implementation-notes.md`](../../docs/clean-room/patches-implementation-notes.md)
+  one commit per section of the specification, by an implementer who
+  states that they did not see the earlier patches;
+  [`docs/clean-room/patches-implementation-notes.md`](../../../docs/clean-room/patches-implementation-notes.md)
   records what was read and how they were checked. They:
   1. run stream work on the calling thread (`GPGPUSIM_NO_THREADS`): browsers
      only allow threads with cross-origin isolation (0001, 0003);
@@ -151,8 +149,8 @@ own BSD files.
   - 0016 lets the lexer read negative decimal floating-point literals, as in
     `.const .f32 c[2] = {1.5, -2.0}`.
 - **0017** was written clean-room from
-  [`docs/clean-room/patch-0017-spec.md`](../../docs/clean-room/patch-0017-spec.md)
-  ([`docs/clean-room/patch-0017-implementation-notes.md`](../../docs/clean-room/patch-0017-implementation-notes.md)
+  [`docs/clean-room/patch-0017-spec.md`](../../../docs/clean-room/patch-0017-spec.md)
+  ([`docs/clean-room/patch-0017-implementation-notes.md`](../../../docs/clean-room/patch-0017-implementation-notes.md)
   records what was read): `wmma.mma` decodes the FP16 elements of its
   fragments from their bits (it read memory at the address the bits
   formed), forms products and sums in FP32, and `wmma.load` packs FP16
@@ -183,5 +181,4 @@ The files in `driver/` are the component's own, under the repository's MIT
 licence. The patches modify only GPGPU-Sim's own files; none touches an
 NVIDIA-derived file, and those files are not compiled. The notices for what
 `simulated-gpu.so` and `cuda-sim.wasm` contain are in
-`licenses/gpgpu-sim-LICENSE.txt`, which `scripts/assemble.mjs` places next to
-`simulated-gpu.so` in `runtime/`.
+`licences/gpgpu-sim.txt`, which every release serves beside the program.
