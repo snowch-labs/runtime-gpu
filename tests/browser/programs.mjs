@@ -83,9 +83,7 @@ for (const [name, {skipped = 0}] of Object.entries(modules)) {
 }
 // Programs that the runtime refuses, with the reason. When an instruction is tested and allowed,
 // take its line out: the program must then pass. The README's list of limits changes too.
-const refused = {
-  'reduction.py': /needs the GPU instruction bar\.warp\.sync/,        // cuda.reduce
-};
+const refused = {};
 const folder = new URL('../numba-docs/', import.meta.url);
 for (const file of fs.readdirSync(folder).filter(name => name.endsWith('.py')).sort()) {
   if (slow.has(file) && !all) continue;

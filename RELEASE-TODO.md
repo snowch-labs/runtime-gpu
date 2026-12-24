@@ -29,4 +29,3 @@ There is no release yet. Remove a line in the pull request that does it.
 - Check python.org's own archive of Python 3.12.7 against the one from GitHub that we publish. python.org was not reachable from the build
   machine.
 - Pyodide itself is not built from source here. The release publishes its source, and takes the built files of Pyodide's own release.
-- Test more GPU instructions, `bar.warp.sync` first: `cuda.reduce` needs it.

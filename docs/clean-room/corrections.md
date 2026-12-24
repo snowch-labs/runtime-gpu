@@ -12,15 +12,15 @@
 
 **Names without a source.** Section 5 of the specification says that its type names are used in GPGPU-Sim's `src/` folder. Seven are not: `cudaChannelFormatKind`, `cudaChannelFormatKindFloat`, `cudaChannelFormatKindNone`, `cudaTextureAddressMode`, `cudaAddressModeMirror`, `cudaAddressModeBorder` and `cudaTextureFilterMode`. We do not know where the author took them from. They are public names; CuPy (MIT) also has them. On 2026-12-23 we removed them, because nothing needs them.
 
-**The comparison.** On 2026-12-23 a separate session, which wrote none of our files, compared our driver files, patches and the two maths files with the three NVIDIA-derived files of GPGPU-Sim. It did so twice: with the first version, and again with the files in this repository after the changes that this page describes.
+**The comparison.** On 2026-12-23 a separate session, which wrote none of our files, compared our driver files, patches and the two maths files with the three NVIDIA-derived files of GPGPU-Sim. It did so with the first version, and again with the files in this repository after the changes that this page describes. On 2026-12-24 it repeated the comparison, because the driver had changed and patches 0020 and 0021 were new. Neither the driver's change nor the two patches brought a run above 25 tokens. The table has the numbers of that last comparison.
 
 | | First version | These files |
 |---|---|---|
-| Our tokens compared | 21,751 | 26,530 |
+| Our tokens compared | 21,751 | 27,870 |
 | Shared fingerprints, names kept | 0.1 % | 0.1 % |
 | Longest common run, names kept (`#include` lines) | 34 tokens | 34 tokens |
 | Runs above 25 tokens, names kept | 1 | 1 |
-| Shared fingerprints, names replaced | 1.9 % | 1.7 % |
+| Shared fingerprints, names replaced | 1.9 % | 1.6 % |
 | Longest common run, names replaced | 73 tokens | 73 tokens |
 | Runs that the fixed rules do not explain | 4 | 6 |
 | The same, after one AI session had read our side of each | 0 | 0 |

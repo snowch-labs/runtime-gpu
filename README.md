@@ -56,8 +56,8 @@ same result or to be as fast on a real GPU.
 What is refused, with a message that says so:
 
 - **Python types that Numba's CUDA support does not know,** such as lists and dictionaries in a kernel.
-- **GPU instructions that nobody has tested in this simulator.** One case is `cuda.reduce`: it needs
-  the instruction `bar.warp.sync`. `cuda.syncthreads_count`, `_and` and `_or` are refused too.
+- **GPU instructions that nobody has tested in this simulator.** `cuda.syncthreads_count`, `_and` and
+  `_or` are refused too.
 - **Device functions without a version here,** such as `j0f`.
 - **More than 1,024 threads in a block,** and more than 1,048,576 threads in one launch.
 - **More than 64 MiB of memory on one simulated GPU.** Each array takes 256 bytes more than its size.
