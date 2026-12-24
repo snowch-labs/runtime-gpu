@@ -1,1 +1,3 @@
-{"consumers": []}
+{"consumers": [
+  {"name": "GPU Programming in Python", "repository": "snowch-labs/gpu-python-lab", "site": "https://snowch-labs.github.io/gpu-python-lab/"}
+]}

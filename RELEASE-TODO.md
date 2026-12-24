@@ -2,14 +2,15 @@
 
 Remove a line in the pull request that does it.
 
-## Before the first prerelease, v0.1.0-rc.1
+## With the next version
 
-- Settings on GitHub: Pages from Actions, with the environment `github-pages` for `main` only; rules that protect `main` and
-  the tags; `preflight` and `build` as required checks. The setup script of the shared project sets them.
+- `licences/numpy.txt`: add the notice of `mem_overlap.c`, copyright 2015 Pauli Virtanen.
+- `runtime/tools/cut_down.py`: Numba's two files taken out are NVIDIA's own files, not made from them.
+- The notices page says "what the course teaches". A reader there may not know of a course.
 
-## At the first prerelease: things that only GitHub can show
+## Things that only GitHub can show
 
-- The attestation, the anonymous download of every file, the Pages site and its status page, and a real takedown.
+- The Pages site and its status page, and a real takedown.
 - Whether Pages compresses the `.so` and `.whl` files. If not, the first download is larger than 15 MB.
 - Whether files that are already stored start the runtime on a phone with a bad network.
 
