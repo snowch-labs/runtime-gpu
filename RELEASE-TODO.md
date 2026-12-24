@@ -1,6 +1,6 @@
 # What is still open
 
-There is no release yet. Remove a line in the pull request that does it.
+Remove a line in the pull request that does it.
 
 ## Before the first prerelease, v0.1.0-rc.1
 

@@ -605,3 +605,124 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+==============================================================================
+Notices in single files of Numba
+From numba-0.68.1-files-removed.tar.gz, numba/*
+SPDX-License-Identifier: BSD-2-Clause means the BSD 2-Clause licence. Its conditions and its disclaimer are those of Numba's own licence, at the top of this file.
+==============================================================================
+
+From numba/_hashtable.cpp:
+
+The implementation of the hash table (_Numba_hashtable_t) is based on the cfuhash
+project:
+http://sourceforge.net/projects/libcfu
+
+Copyright of cfuhash:
+----------------------------------
+Creation date: 2005-06-24 21:22:40
+Authors: Don
+Change log:
+
+Copyright (c) 2005 Don Owens
+All rights reserved.
+
+This code is released under the BSD license:
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following
+disclaimer in the documentation and/or other materials provided
+with the distribution.
+
+Neither the name of the author nor the names of its
+contributors may be used to endorse or promote products derived
+from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
+STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED
+OF THE POSSIBILITY OF SUCH DAMAGE.
+----------------------------------
+
+----------------------------------------
+From numba/core/ir_utils.py:
+
+Copyright (c) 2017 Intel Corporation
+SPDX-License-Identifier: BSD-2-Clause
+
+----------------------------------------
+From numba/cpython/hashing.py:
+
+This is a translation of CPython's siphash24 function:
+https://github.com/python/cpython/blob/d1dd6be613381b996b9071443ef081de8e5f3aff/Python/pyhash.c#L287-L413    # noqa: E501
+and also, since Py 3.11, a translation of CPython's siphash13 function:
+https://github.com/python/cpython/blob/9dda9020abcf0d51d59b283a89c58c8e1fb0f574/Python/pyhash.c#L376-L424
+the only differences are in the use of SINGLE_ROUND in siphash13 vs.
+DOUBLE_ROUND in siphash24, and that siphash13 has an extra "ROUND" applied
+just before the final XORing of components to create the return value.
+
+<MIT License>
+Copyright (c) 2013  Marek Majkowski <marek@popcount.org>
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+</MIT License>
+
+Original location:
+https://github.com/majek/csiphash
+
+Solution inspired by code from:
+Samuel Neves (supercop/crypto_auth/siphash24/little)
+djb (supercop/crypto_auth/siphash24/little2)
+Jean-Philippe Aumasson (https://131002.net/siphash/siphash24.c)
+
+Modified for Python by Christian Heimes:
+- C89 / MSVC compatibility
+- _rotl64() on Windows
+- letoh64() fallback
+
+----------------------------------------
+From numba/pythoncapi_compat.h:
+
+Header file providing new C API functions to old Python versions.
+
+File distributed under the Zero Clause BSD (0BSD) license.
+Copyright Contributors to the pythoncapi_compat project.
+
+Homepage:
+https://github.com/python/pythoncapi_compat
+
+Latest version:
+https://raw.githubusercontent.com/python/pythoncapi-compat/0041177c4f348c8952b4c8980b2c90856e61c7c7/pythoncapi_compat.h
+
+SPDX-License-Identifier: 0BSD

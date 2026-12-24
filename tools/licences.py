@@ -26,7 +26,8 @@ PINS = json.loads((ROOT/'runtime'/'sources.json').read_text())['sources']
 LINE = '=' * 78
 GRANT = re.compile(r'Redistribution and use|Permission to use|Permission is|freely granted|public domain', re.I)
 COPYRIGHT = re.compile(r'copyright', re.I)
-COMMENT = re.compile(r'/\*.*?\*/|(?:^[ \t]*//[^\n]*\n)+|(?:^[ \t]*#[^\n]*\n)+', re.S | re.M)
+COMMENT = re.compile(r'/\*.*?\*/|(?:^[ \t]*//[^\n]*\n)+|(?:^[ \t]*#[^\n]*\n(?:[ \t]*\n(?=[ \t]*#))?)+', re.S | re.M)
+TAG = 'SPDX-License-Identifier'
 
 SIM, LLVM, EM3, EM4 = 'gpgpu-sim-c3eeb6d', 'llvm-project', 'emscripten-3.1.58', 'emscripten-4.0.20'
 PYODIDE, PYTHON, NUMPY = 'pyodide-', 'cpython-', 'numpy-'
@@ -36,10 +37,11 @@ def whole(heading, archive, path, note=''):
     return dict(heading=heading, archive=archive, path=path, note=note, kind='whole')
 
 
-def blocks(heading, archive, *patterns, note='', copyrights=False):
+def blocks(heading, archive, *patterns, note='', copyrights=False, tags=False):
     """Each different notice in the comments of these files, once. With copyrights: each wording once,
-    with every copyright line of the files that use it."""
-    return dict(heading=heading, archive=archive, patterns=patterns, note=note, kind='blocks', copyrights=copyrights)
+    with every copyright line of the files that use it. With tags: also a comment that only names its
+    licence."""
+    return dict(heading=heading, archive=archive, patterns=patterns, note=note, kind='blocks', copyrights=copyrights, tags=tags)
 
 
 def part(heading, archive, path, start, end=None, note=''):
@@ -98,7 +100,10 @@ TEXTS = {
              note="This is Python's own list. Pyodide leaves out some of the parts, such as OpenSSL."),
         whole('expat', PYTHON, 'Modules/expat/COPYING'),
         blocks('Notices in single files of Python', PYTHON, 'Include/*', 'Lib/*', 'Modules/*', 'Objects/*', 'Parser/*', 'Python/*')]),
-    'libffi.txt': ('libffi, inside pyodide.asm.wasm', [whole('libffi', 'libffi-', 'LICENSE')]),
+    'libffi.txt': ('libffi, inside pyodide.asm.wasm', [
+        whole('libffi', 'libffi-', 'LICENSE'),
+        blocks('Notices in single files of libffi', 'libffi-', 'src/closures.c', 'src/prep_cif.c', 'src/types.c',
+               'src/raw_api.c', 'src/java_raw_api.c', 'src/wasm32/*', copyrights=True)]),
     'bzip2.txt': ('bzip2 1.0.6, inside pyodide.asm.wasm', [whole('bzip2', 'bzip2-', 'LICENSE')]),
     'numpy.txt': ('NumPy 2.0.2', [
         whole('NumPy', NUMPY, 'LICENSE.txt'),
@@ -115,7 +120,10 @@ TEXTS = {
         whole('Numba', 'numba-0.68.1', 'LICENSE'),
         whole("Numba's list of parts with a licence of their own", 'numba-0.68.1', 'LICENSES.third-party',
               "This is Numba's own list, unchanged. Two files that it names are not in our copy of Numba: "
-              'cuda_fp16.h and cuda_fp16.hpp. We took them out before the build.')]),
+              'cuda_fp16.h and cuda_fp16.hpp. We took them out before the build.'),
+        blocks('Notices in single files of Numba', 'numba-0.68.1', 'numba/*', tags=True,
+               note='SPDX-License-Identifier: BSD-2-Clause means the BSD 2-Clause licence. Its conditions and its disclaimer are '
+                    "those of Numba's own licence, at the top of this file.")]),
     'llvmlite.txt': ('llvmlite 0.50.0, llvmlite.zip', [
         whole('llvmlite', 'llvmlite-', 'LICENSE'),
         whole("llvmlite's list of parts with a licence of their own", 'llvmlite-', 'LICENSE.thirdparty')]),
@@ -167,9 +175,11 @@ def bare(comment):
     return re.sub(r'\n{3,}', '\n\n', text)
 
 
-def notices(text):
+def notices(text, tags=False):
     for m in COMMENT.finditer(text):
-        if GRANT.search(m[0]) and COPYRIGHT.search(m[0]) or 'public domain' in m[0].lower() and len(m[0]) < 4000:
+        # Some notices are set with more than one space between words.
+        flat = ' '.join(m[0].split())
+        if (GRANT.search(flat) or tags and TAG in flat) and COPYRIGHT.search(m[0]) or 'public domain' in m[0].lower() and len(m[0]) < 4000:
             yield bare(m[0])
 
 
@@ -188,7 +198,7 @@ def section(p, files):
         found = {}
         for path in sorted(files):
             if any(fnmatch.fnmatchcase(path, q) for q in p['patterns']):
-                for text in notices(files[path]):
+                for text in notices(files[path], p['tags']):
                     who, terms = split(text) if p['copyrights'] else (None, text)
                     row = found.setdefault(' '.join(terms.split()), (terms, {}))
                     row[1].setdefault(who, path)

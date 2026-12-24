@@ -18,8 +18,8 @@ and what is not known: [`docs/clean-room/`](docs/clean-room/corrections.md).
 direction.** [corrections.md](docs/clean-room/corrections.md) says what their authors read, what a
 comparison with other files found, and what nobody knows.
 
-**There is no release yet.** This repository holds source only. Whoever builds the runtime fetches
-GPGPU-Sim and the other parts from their own makers.
+This repository holds source only. The built runtime, with the complete source of every part, is on the
+[releases page](https://github.com/snowch-labs/runtime-gpu/releases).
 
 ## What happens when a program runs
 
@@ -128,8 +128,8 @@ runtime/build.sh
 ```
 
 The result is in `out/runtime/`. The compiler takes half an hour to a few hours, everything else about ten minutes.
-Until the first release the two shortened archives are not on the web. The build then makes them from
-GPGPU-Sim's git repository and from Numba's archive, and checks their SHA-256.
+Two of the source archives are shortened. The build makes them from GPGPU-Sim's git repository and from Numba's
+archive, and checks their SHA-256. The same two files are on the release that `runtime/sources.json` names.
 
 The same tools give the same bytes each time. `runtime/tools/versions.txt` lists them, and the build stops when one
 differs. For a test only, `ALLOW_OTHER_TOOLS=1` turns the stop into a warning.
@@ -173,7 +173,7 @@ files of GPGPU-Sim, by a session that did not write the change. The one who writ
 ## Licence
 
 The original work here is under the MIT licence, in `LICENSE`. Every other part keeps its own licence. Each release
-will carry the complete source of every part, and a list of what was taken out of GPGPU-Sim and Numba.
+carries the complete source of every part, and a list of what was taken out of GPGPU-Sim and Numba.
 
 `frame.html`, `frame.mjs`, `sw.js`, `download.mjs`, the frame's tests and the tools in `tools/release/` began as files of
 `snowch-labs/runtime-linux` and `snowch-labs/runtime-riscv`, which are MIT too. Each one says so. The programs in

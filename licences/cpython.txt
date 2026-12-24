@@ -1255,6 +1255,8 @@ Major enhancements and refactoring by:
     Jim Fulton
     Edward Loper
 
+Provided as-is; use at your own risk; no warranty; no promises; enjoy!
+
 ----------------------------------------
 From Lib/http/cookies.py:
 
@@ -1415,8 +1417,45 @@ From Lib/tabnanny.py:
 
 Released to the public domain, by Tim Peters, 15 April 1998.
 
+XXX Note: this is now a standard library module.
+XXX The API needs to undergo changes however; the current code is too
+XXX script-like.  This will be addressed later.
+
+----------------------------------------
+From Lib/tarfile.py:
+
+!/usr/bin/env python3
+-------------------------------------------------------------------
+tarfile.py
+-------------------------------------------------------------------
+Copyright (C) 2002 Lars Gustaebel <lars@gustaebel.de>
+All rights reserved.
+
+Permission  is  hereby granted,  free  of charge,  to  any person
+obtaining a  copy of  this software  and associated documentation
+files  (the  "Software"),  to   deal  in  the  Software   without
+restriction,  including  without limitation  the  rights to  use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies  of  the  Software,  and to  permit  persons  to  whom the
+Software  is  furnished  to  do  so,  subject  to  the  following
+conditions:
+
+The above copyright  notice and this  permission notice shall  be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS  IS", WITHOUT WARRANTY OF ANY  KIND,
+EXPRESS OR IMPLIED, INCLUDING  BUT NOT LIMITED TO  THE WARRANTIES
+OF  MERCHANTABILITY,  FITNESS   FOR  A  PARTICULAR   PURPOSE  AND
+NONINFRINGEMENT.  IN  NO  EVENT SHALL  THE  AUTHORS  OR COPYRIGHT
+HOLDERS  BE LIABLE  FOR ANY  CLAIM, DAMAGES  OR OTHER  LIABILITY,
+WHETHER  IN AN  ACTION OF  CONTRACT, TORT  OR OTHERWISE,  ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
 ----------------------------------------
 From Lib/trace.py:
+
+!/usr/bin/env python3
 
 portions copyright 2001, Autonomous Zones Industries, Inc., all rights...
 err...  reserved and offered to the public under the terms of the
@@ -1471,6 +1510,8 @@ freely, subject to the following restrictions:
 
 ----------------------------------------
 From Lib/uu.py:
+
+! /usr/bin/env python3
 
 Copyright 1994 by Lance Ellinghouse
 Cathedral City, California Republic, United States of America.
@@ -1541,6 +1582,11 @@ ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE
 OF THIS SOFTWARE.
 --------------------------------------------------------------------
 
+Licensed to PSF under a Contributor Agreement.
+See https://www.python.org/psf/license for licensing details.
+
+Limited XInclude support for the ElementTree package.
+
 ----------------------------------------
 From Lib/xml/etree/ElementPath.py:
 
@@ -1592,6 +1638,13 @@ ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE
 OF THIS SOFTWARE.
 --------------------------------------------------------------------
 
+Licensed to PSF under a Contributor Agreement.
+See https://www.python.org/psf/license for licensing details.
+
+Implementation module for XPath support.  There's usually no reason
+to import this module directly; the <b>ElementTree</b> does this for
+you, if needed.
+
 ----------------------------------------
 From Lib/xml/etree/ElementTree.py:
 
@@ -1635,6 +1688,9 @@ OF THIS SOFTWARE.
 ----------------------------------------
 From Lib/xml/etree/__init__.py:
 
+$Id: __init__.py 3375 2008-02-13 08:05:08Z fredrik $
+elementtree package
+
 --------------------------------------------------------------------
 The ElementTree toolkit is
 
@@ -1662,6 +1718,9 @@ WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS
 ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE
 OF THIS SOFTWARE.
 --------------------------------------------------------------------
+
+Licensed to PSF under a Contributor Agreement.
+See https://www.python.org/psf/license for licensing details.
 
 ----------------------------------------
 From Lib/xmlrpc/client.py:
