@@ -27,7 +27,7 @@ permissions: {}
 jobs:
   plan:
     if: >-
-      github.repository_id == '0' && github.ref == 'refs/heads/main' &&
+      github.repository_id == '1509599048' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_sha == github.sha &&

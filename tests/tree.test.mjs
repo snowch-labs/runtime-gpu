@@ -165,7 +165,7 @@ test('the checks hand out no built file, and a release tests what it publishes',
 test('a job of a workflow runs only when it may', () => {
   // The number of this repository on GitHub goes into five places: the three workflows, tools/release/pipeline.py and its test.
   // It is 0 until the repository exists, and then no release job runs.
-  const main = "github.repository_id == '0' && github.ref == 'refs/heads/main'";
+  const main = "github.repository_id == '1509599048' && github.ref == 'refs/heads/main'";
   const after = "github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha && github.event.workflow_run.head_repository.full_name == github.repository))";
   const jobs = {
     'release.yml': {

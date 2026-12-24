@@ -34,8 +34,8 @@ import release_state
 ROOT = common.ROOT
 SITE = common.site()
 REPO = SITE['repository']
-# GitHub's number of the repository. '0' until the repository exists: the workflows then do nothing.
-REPOSITORY_ID = '0'
+# GitHub's number of the repository. A copy of it under another account has another number, and its workflows do nothing.
+REPOSITORY_ID = '1509599048'
 WORKFLOW = '.github/workflows/release.yml'
 CHECKS = '.github/workflows/checks.yml'
 # The exact certificate identity a consumer pins (contract section 1).

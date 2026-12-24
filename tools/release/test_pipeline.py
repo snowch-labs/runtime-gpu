@@ -993,9 +993,11 @@ class Watch(unittest.TestCase):
         self.assertTrue(watch.gate('workflow_dispatch', [], now, now + hour))
 
     def test_the_last_check_that_was_done(self):
-        def row(at, branch='main', name='checked', source=0):
+        own = int(pipeline.REPOSITORY_ID)
+
+        def row(at, branch='main', name='checked', source=own):
             return {'name': name, 'created_at': at, 'workflow_run': {
-                'head_branch': branch, 'repository_id': 0, 'head_repository_id': source}}
+                'head_branch': branch, 'repository_id': own, 'head_repository_id': source}}
         asked = []
 
         def read(rows):
