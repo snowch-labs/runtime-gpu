@@ -927,8 +927,10 @@ int launch(sim_function function, unsigned gx, unsigned gy, unsigned gz,
   g_gpu->functional_launch(kernel);
   g_ctx->func_sim->gpgpu_opencl_ptx_sim_main_func(kernel);
   g_gpu->finish_functional_sim(kernel);
+  // Patch 0021: threads of a warp should have waited for each other.
+  const bool split_warp = kernel->m_split_warp;
   delete kernel;
-  return SIM_SUCCESS;  // O-18
+  return split_warp ? SIM_NOT_SUPPORTED : SIM_SUCCESS;  // O-18
 }
 
 // --------------------------------------------------------------- copies

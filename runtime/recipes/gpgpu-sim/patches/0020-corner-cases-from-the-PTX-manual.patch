@@ -1,0 +1,399 @@
+From: runtime-gpu <noreply@github.com>
+Date: Wed, 23 Dec 2026 18:24:11 +0000
+Subject: [0020] Corner cases as the PTX manual gives them
+
+Checked against the PTX ISA manual 9.5:
+- cvt from a NaN to an integer: from .f64 or to 64 bits, 1 << (width - 1);
+- cvt of a subnormal .f32 without .ftz: the subnormal counts;
+- shl and shr: the amount is a .u32 also for 16 and 64-bit types;
+- rsqrt.approx.f32 of -0.0 is -infinity;
+- atom.add.f32 flushes subnormals on global memory, not on shared memory;
+- div.approx.f32 by a number beyond 2^126;
+- .ftz of the .f32 forms of cvt, div, rcp, sqrt, rsqrt, sin, cos, lg2, ex2.
+---
+diff --git a/src/cuda-sim/instructions.cc b/src/cuda-sim/instructions.cc
+index 2becb16..6a4e662 100644
+--- a/src/cuda-sim/instructions.cc
++++ b/src/cuda-sim/instructions.cc
+@@ -44,6 +44,7 @@ class ptx_recognizer;
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <cfloat>
+ #include <cmath>
+ #include <map>
+ #include <sstream>
+@@ -861,6 +862,19 @@ static bool f16_is_nan(unsigned h) { return (h & 0x7fff) > 0x7c00; }
+ static unsigned f16_flush(unsigned h) {
+   return ((h & 0x7c00) == 0) ? (h & 0x8000) : h;
+ }
++static float f32_flush(float x) {
++  return fabsf(x) < FLT_MIN ? copysignf(0.0f, x) : x;
++}
++// An .f32 input or result of an instruction that may have .ftz.
++static float f32_ftz(const ptx_instruction *pI, float x) {
++  return pI->is_ftz() ? f32_flush(x) : x;
++}
++
++// What cvt gives for a NaN (PTX ISA, cvt, Integer Notes): zero, but from an
++// .f64 or to 64 bits only the highest bit of the new type is set.
++static unsigned long long nan_to_integer(bool from_f64, unsigned to_width) {
++  return from_f64 || to_width == 64 ? 1ull << (to_width - 1) : 0;
++}
+ 
+ // The exact value of the binary16 bits h.
+ static double f16_to_double(unsigned h) {
+@@ -1622,7 +1636,12 @@ void atom_callback(const inst_t *inst, ptx_thread_info *thread) {
+           data_ready = true;
+           break;
+         case F32_TYPE:
+-          op_result.f32 = data.f32 + src2_data.f32;
++          // On global memory atom.add.f32 flushes subnormal inputs and
++          // results, on shared memory it does not (PTX ISA, atom).
++          op_result.f32 =
++              space == global_space
++                  ? f32_flush(f32_flush(data.f32) + f32_flush(src2_data.f32))
++                  : data.f32 + src2_data.f32;
+           data_ready = true;
+           break;
+         case F64_TYPE:
+@@ -2564,7 +2583,7 @@ void cos_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+ 
+   switch (i_type) {
+     case F32_TYPE:
+-      d.f32 = cos(a.f32);
++      d.f32 = f32_ftz(pI, cos(f32_ftz(pI, a.f32)));
+       break;
+     default:
+       printf("Execution error: type mismatch with instruction\n");
+@@ -2737,7 +2756,6 @@ ptx_reg_t f2x(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+   ptx_reg_t y;
+   if (to_sign == 1) {  // convert to 64-bit number first?
+     int tmp = cuda_math::float2int(x.f32, mode);
+-    if ((x.u32 & 0x7f800000) == 0) tmp = 0;  // round denorm. FP to 0
+     if (to_width < 32) tmp = (int)clamp_signed(tmp, to_width);
+     switch (to_width) {
+       case 8:
+@@ -2750,7 +2768,9 @@ ptx_reg_t f2x(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+         y.s32 = (int)tmp;
+         break;
+       case 64:
+-        y.s64 = clamp_signed(round_to_integer(x.f32, rounding_mode), 64);
++        y.s64 = std::isnan(x.f32)
++                    ? (long long)nan_to_integer(false, 64)
++                    : clamp_signed(round_to_integer(x.f32, rounding_mode), 64);
+         break;
+       default:
+         assert(0);
+@@ -2758,7 +2778,6 @@ ptx_reg_t f2x(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+     }
+   } else if (to_sign == 0) {
+     unsigned int tmp = cuda_math::float2uint(x.f32, mode);
+-    if ((x.u32 & 0x7f800000) == 0) tmp = 0;  // round denorm. FP to 0
+     if (to_width < 32) tmp = (unsigned)clamp_unsigned(tmp, to_width);
+     switch (to_width) {
+       case 8:
+@@ -2771,7 +2790,10 @@ ptx_reg_t f2x(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+         y.u32 = (unsigned int)tmp;
+         break;
+       case 64:
+-        y.u64 = clamp_unsigned(round_to_integer(x.f32, rounding_mode), 64);
++        y.u64 = std::isnan(x.f32)
++                    ? nan_to_integer(false, 64)
++                    : clamp_unsigned(round_to_integer(x.f32, rounding_mode),
++                                     64);
+         break;
+       default:
+         assert(0);
+@@ -2830,7 +2852,9 @@ ptx_reg_t d2x(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+   }
+ 
+   ptx_reg_t y;
+-  if (to_sign == 1) {
++  if (to_sign >= 0 && std::isnan(tmp)) {
++    y.u64 = nan_to_integer(true, to_width);
++  } else if (to_sign == 1) {
+     y.s64 = clamp_signed(tmp, to_width);
+   } else if (to_sign == 0) {
+     y.u64 = clamp_unsigned(tmp, to_width);
+@@ -3024,25 +3048,13 @@ ptx_reg_t f2f(ptx_reg_t x, unsigned from_width, unsigned to_width, int to_sign,
+ #endif
+         break;
+       case RMI_OPTION:
+-        if ((x.u32 & 0x7f800000) == 0) {
+-          y.u32 = x.u32 & 0x80000000;  // round denorm. FP to 0, keeping sign
+-        } else {
+-          y.f32 = floorf(x.f32);
+-        }
++        y.f32 = floorf(x.f32);
+         break;
+       case RPI_OPTION:
+-        if ((x.u32 & 0x7f800000) == 0) {
+-          y.u32 = x.u32 & 0x80000000;  // round denorm. FP to 0, keeping sign
+-        } else {
+-          y.f32 = ceilf(x.f32);
+-        }
++        y.f32 = ceilf(x.f32);
+         break;
+       default:
+-        if ((x.u32 & 0x7f800000) == 0) {
+-          y.u32 = x.u32 & 0x80000000;  // round denorm. FP to 0, keeping sign
+-        } else {
+-          y.f32 = x.f32;
+-        }
++        y.f32 = x.f32;
+         break;
+     }
+ #if CUDART_VERSION >= 3000
+@@ -3369,7 +3381,11 @@ static ptx_reg_t cvt_f16(const ptx_instruction *pI, const ptx_reg_t &x,
+     return y;
+   }
+   // To an integer: rounded as the modifier says (no modifier: toward zero),
+-  // then clamped to the destination's range; a NaN gives 0.
++  // then clamped to the destination's range.
++  if (std::isnan(value)) {
++    y.u64 = nan_to_integer(false, to_width);
++    return y;
++  }
+   switch (rounding_mode) {
+     case RNI_OPTION:
+       value = nearbyint(value);
+@@ -3388,9 +3404,7 @@ static ptx_reg_t cvt_f16(const ptx_instruction *pI, const ptx_reg_t &x,
+     long long high = (long long)((1ull << (to_width - 1)) - 1);
+     long long low = -high - 1;
+     long long i;
+-    if (std::isnan(value))
+-      i = 0;
+-    else if (value <= (double)low)
++    if (value <= (double)low)
+       i = low;
+     else if (value >= (double)high)
+       i = high;
+@@ -3414,7 +3428,7 @@ static ptx_reg_t cvt_f16(const ptx_instruction *pI, const ptx_reg_t &x,
+     unsigned long long high =
+         (to_width == 64) ? ~0ull : (1ull << to_width) - 1;
+     unsigned long long u;
+-    if (std::isnan(value) || value <= 0)
++    if (value <= 0)
+       u = 0;
+     else if (value >= (double)high)
+       u = high;
+@@ -3523,9 +3537,11 @@ void cvt_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   } else if (saturation_mode && from_sign >= 0 && to_sign >= 0) {
+     data = saturate_integer(data, from_width, from_sign, to_width, to_sign);
+   } else if (g_cvt_fn[src_fmt][dst_fmt] != NULL) {
++    if (from_type == F32_TYPE) data.f32 = f32_ftz(pI, data.f32);
+     ptx_reg_t result = g_cvt_fn[src_fmt][dst_fmt](
+         data, from_width, to_width, to_sign, rounding_mode, saturation_mode);
+     data = result;
++    if (to_type == F32_TYPE) data.f32 = f32_ftz(pI, data.f32);
+   }
+ 
+   thread->set_operand_value(dst, data, to_type, thread, pI);
+@@ -3656,8 +3672,15 @@ void div_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       data.f16 = src1_data.f16 / src2_data.f16;
+       break;  // assert(0); break;
+     case F32_TYPE: {
++      float a = f32_ftz(pI, src1_data.f32), b = f32_ftz(pI, src2_data.f32);
++      if (pI->is_approx() && fabsf(b) > 0x1p126f && !std::isinf(b)) {
++        // div.approx is a * (1/b), and this 1/b is subnormal: a zero
++        // instead, so infinity / b is a NaN (PTX ISA, div).
++        data.f32 = a * copysignf(0.0f, b);
++        break;
++      }
+       int orig_rm = set_rounding_mode(pI);
+-      data.f32 = src1_data.f32 / src2_data.f32;
++      data.f32 = f32_ftz(pI, a / b);
+       fesetround(orig_rm);
+       break;
+     }
+@@ -3691,7 +3714,8 @@ void ex2_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+ 
+   switch (i_type) {
+     case F32_TYPE:
+-      data.f32 = cuda_math::__powf(2.0, src1_data.f32);
++      data.f32 = f32_ftz(
++          pI, cuda_math::__powf(2.0, f32_ftz(pI, src1_data.f32)));
+       break;
+     default:
+       printf("Execution error: type mismatch with instruction\n");
+@@ -4254,7 +4278,7 @@ void lg2_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+ 
+   switch (i_type) {
+     case F32_TYPE:
+-      d.f32 = log(a.f32) / log(2);
++      d.f32 = f32_ftz(pI, log(f32_ftz(pI, a.f32)) / log(2));
+       break;
+     default:
+       printf("Execution error: type mismatch with instruction\n");
+@@ -5284,7 +5308,7 @@ void rcp_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+ 
+   switch (i_type) {
+     case F32_TYPE:
+-      data.f32 = 1.0f / src1_data.f32;
++      data.f32 = f32_ftz(pI, 1.0f / f32_ftz(pI, src1_data.f32));
+       break;
+     case F64_TYPE:
+     case FF64_TYPE:
+@@ -5370,12 +5394,13 @@ void rsqrt_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+ 
+   switch (i_type) {
+     case F32_TYPE:
++      a.f32 = f32_ftz(pI, a.f32);
+       if (a.f32 < 0) {
+         d.u64 = 0;
+         d.u64 = 0x7fc00000;  // NaN
+       } else if (a.f32 == 0) {
+         d.u64 = 0;
+-        d.u32 = 0x7f800000;  // Inf
++        d.f32 = 1.0f / a.f32;  // Inf with the sign of the zero (PTX ISA)
+       } else
+         d.f32 = cuda_math::__internal_accurate_fdividef(1.0f, sqrtf(a.f32));
+       break;
+@@ -6083,13 +6108,14 @@ void shl_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   a = thread->get_operand_value(src1, dst, i_type, thread, 1);
+   b = thread->get_operand_value(src2, dst, i_type, thread, 1);
+ 
++  // The amount is a .u32 for every type; from the width on, all bits go.
+   switch (i_type) {
+     case B16_TYPE:
+     case U16_TYPE:
+-      if (b.u16 >= 16)
++      if (b.u32 >= 16)
+         d.u16 = 0;
+       else
+-        d.u16 = (unsigned short)((a.u16 << b.u16) & 0xFFFF);
++        d.u16 = (unsigned short)((a.u16 << b.u32) & 0xFFFF);
+       break;
+     case B32_TYPE:
+     case U32_TYPE:
+@@ -6103,7 +6129,7 @@ void shl_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       if (b.u32 >= 64)
+         d.u64 = 0;
+       else
+-        d.u64 = (a.u64 << b.u64);
++        d.u64 = (a.u64 << b.u32);
+       break;
+     default:
+       printf("Execution error: type mismatch with instruction\n");
+@@ -6124,11 +6150,12 @@ void shr_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   a = thread->get_operand_value(src1, dst, i_type, thread, 1);
+   b = thread->get_operand_value(src2, dst, i_type, thread, 1);
+ 
++  // The amount is a .u32 for every type; from the width on, all bits go.
+   switch (i_type) {
+     case U16_TYPE:
+     case B16_TYPE:
+-      if (b.u16 < 16)
+-        d.u16 = (unsigned short)((a.u16 >> b.u16) & 0xFFFF);
++      if (b.u32 < 16)
++        d.u16 = (unsigned short)((a.u16 >> b.u32) & 0xFFFF);
+       else
+         d.u16 = 0;
+       break;
+@@ -6142,13 +6169,13 @@ void shr_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+     case U64_TYPE:
+     case B64_TYPE:
+       if (b.u32 < 64)
+-        d.u64 = (a.u64 >> b.u64);
++        d.u64 = (a.u64 >> b.u32);
+       else
+         d.u64 = 0;
+       break;
+     case S16_TYPE:
+-      if (b.u16 < 16)
+-        d.s64 = (a.s16 >> b.s16);
++      if (b.u32 < 16)
++        d.s64 = (a.s16 >> b.u32);
+       else {
+         if (a.s16 < 0) {
+           d.s64 = -1;
+@@ -6159,7 +6186,7 @@ void shr_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       break;
+     case S32_TYPE:
+       if (b.u32 < 32)
+-        d.s64 = (a.s32 >> b.s32);
++        d.s64 = (a.s32 >> b.u32);
+       else {
+         if (a.s32 < 0) {
+           d.s64 = -1;
+@@ -6169,16 +6196,11 @@ void shr_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+       }
+       break;
+     case S64_TYPE:
+-      if (b.u64 < 64)
+-        d.s64 = (a.s64 >> b.u64);
++      if (b.u32 < 64)
++        d.s64 = (a.s64 >> b.u32);
+       else {
+         if (a.s64 < 0) {
+-          if (b.s32 < 0) {
+-            d.u64 = -1;
+-            d.s32 = 0;
+-          } else {
+-            d.s64 = -1;
+-          }
++          d.s64 = -1;
+         } else {
+           d.s64 = 0;
+         }
+@@ -6203,7 +6225,7 @@ void sin_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+ 
+   switch (i_type) {
+     case F32_TYPE:
+-      d.f32 = sin(a.f32);
++      d.f32 = f32_ftz(pI, sin(f32_ftz(pI, a.f32)));
+       break;
+     default:
+       printf("Execution error: type mismatch with instruction\n");
+@@ -6277,6 +6299,7 @@ void sqrt_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   int orig_rm = set_rounding_mode(pI);
+   switch (i_type) {
+     case F32_TYPE:
++      a.f32 = f32_ftz(pI, a.f32);
+       if (a.f32 < 0)
+         d.f32 = nanf("");
+       else
+diff --git a/src/cuda-sim/ptx_ir.cc b/src/cuda-sim/ptx_ir.cc
+index 890e460..924ac60 100644
+--- a/src/cuda-sim/ptx_ir.cc
++++ b/src/cuda-sim/ptx_ir.cc
+@@ -1241,6 +1241,7 @@ ptx_instruction::ptx_instruction(
+   m_neg = false;
+   m_to_option = false;
+   m_ftz = false;
++  m_approx = false;
+   m_f16x2 = false;
+   m_sets_carry = false;
+   m_cache_option = 0;
+@@ -1382,6 +1383,7 @@ ptx_instruction::ptx_instruction(
+         m_atomic_spec = last_ptx_inst_option;
+         break;
+       case APPROX_OPTION:
++        m_approx = true;
+         break;
+       case FULL_OPTION:
+         break;
+diff --git a/src/cuda-sim/ptx_ir.h b/src/cuda-sim/ptx_ir.h
+index de0f747..2dfd169 100644
+--- a/src/cuda-sim/ptx_ir.h
++++ b/src/cuda-sim/ptx_ir.h
+@@ -1087,8 +1087,9 @@ class ptx_instruction : public warp_inst_t {
+   bool is_neg() const { return m_neg; }
+   bool is_to() const { return m_to_option; }
+   // .ftz: subnormal inputs and results flushed to sign-preserving zero (used
+-  // by the .f16 instructions).
++  // by the .f16 instructions, cvt, div, rcp, sqrt, rsqrt, sin, cos, lg2, ex2).
+   bool is_ftz() const { return m_ftz; }
++  bool is_approx() const { return m_approx; }
+   // .f16x2: the instruction computes on two .f16 lanes of 32-bit operands.
+   bool is_f16x2() const { return m_f16x2; }
+   // .cc: the instruction writes the thread's carry flag
+@@ -1167,6 +1168,7 @@ class ptx_instruction : public warp_inst_t {
+                // branches (ie jumps)
+   bool m_to_option;
+   bool m_ftz;
++  bool m_approx;
+   bool m_f16x2;
+   bool m_sets_carry;
+   unsigned m_cache_option;

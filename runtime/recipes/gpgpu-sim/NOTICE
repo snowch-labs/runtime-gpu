@@ -26,7 +26,8 @@ patches/
   and GPGPU-Sim's BSD sources (without the three NVIDIA-derived files),
   the PTX ISA and IEEE 754 binary16.
   docs/clean-room/patch-0018-implementation-notes.md records what was read.
-  What the author of patch 0019 read is in docs/clean-room/corrections.md.
+  What the authors of patches 0019 to 0021 read is in
+  docs/clean-room/corrections.md.
 
 driver/
   Written for this component under the repository's MIT licence

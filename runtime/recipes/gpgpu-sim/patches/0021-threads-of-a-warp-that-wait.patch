@@ -1,0 +1,250 @@
+From: runtime-gpu <noreply@github.com>
+Date: Wed, 23 Dec 2026 19:30:00 +0000
+Subject: [0021] Threads of a warp that wait for each other
+
+Checked against the PTX ISA manual 9.5:
+- bar.warp.sync has its own instruction (it was a nop). Nothing waits: that is
+  right when all threads of the mask that have not exited come together;
+- vote.sync asks only the threads of its membermask;
+- a kernel is marked when threads that should have met at a bar.warp.sync,
+  shfl.sync, vote.sync or match.sync came on different paths, so that the
+  driver can refuse its results.
+---
+diff --git a/src/abstract_hardware_model.h b/src/abstract_hardware_model.h
+index 2266037..6386dfd 100644
+--- a/src/abstract_hardware_model.h
++++ b/src/abstract_hardware_model.h
+@@ -620,6 +620,10 @@ class kernel_info_t {
+   // Launched with cuLaunchCooperativeKernel (set by the driver): the
+   // functional simulator then honours grid-wide barriers.
+   bool m_cooperative = false;
++  // Threads of a warp came on different paths to an instruction where they
++  // should wait for each other (meet_warp in instructions.cc):
++  // the results of this kernel are not to be used.
++  bool m_split_warp = false;
+ 
+  private:
+   kernel_info_t(const kernel_info_t &);   // disable copy constructor
+diff --git a/src/cuda-sim/cuda-sim.cc b/src/cuda-sim/cuda-sim.cc
+index 5d29a94..a9b7c4b 100644
+--- a/src/cuda-sim/cuda-sim.cc
++++ b/src/cuda-sim/cuda-sim.cc
+@@ -579,7 +579,7 @@ void ptx_instruction::set_fp_or_int_archop() {
+   if ((m_opcode == MEMBAR_OP) || (m_opcode == SSY_OP) || (m_opcode == BRA_OP) ||
+       (m_opcode == BAR_OP) || (m_opcode == RET_OP) || (m_opcode == RETP_OP) ||
+       (m_opcode == NOP_OP) || (m_opcode == EXIT_OP) || (m_opcode == CALLP_OP) ||
+-      (m_opcode == CALL_OP)) {
++      (m_opcode == CALL_OP) || (m_opcode == BAR_WARP_OP)) {
+     // do nothing
+   } else if ((m_opcode == CVT_OP || m_opcode == SET_OP ||
+               m_opcode == SLCT_OP)) {
+@@ -603,7 +603,7 @@ void ptx_instruction::set_mul_div_or_other_archop() {
+   if ((m_opcode != MEMBAR_OP) && (m_opcode != SSY_OP) && (m_opcode != BRA_OP) &&
+       (m_opcode != BAR_OP) && (m_opcode != EXIT_OP) && (m_opcode != NOP_OP) &&
+       (m_opcode != RETP_OP) && (m_opcode != RET_OP) && (m_opcode != CALLP_OP) &&
+-      (m_opcode != CALL_OP)) {
++      (m_opcode != CALL_OP) && (m_opcode != BAR_WARP_OP)) {
+     if (get_type() == F64_TYPE || get_type() == FF64_TYPE) {
+       switch (get_opcode()) {
+         case MUL_OP:
+@@ -1847,7 +1847,8 @@ void ptx_thread_info::ptx_exec_inst(warp_inst_t &inst, unsigned lane_id) {
+     } else {
+       const ptx_instruction *pI_saved = pI;
+       ptx_instruction *pJ = NULL;
+-      if (pI->get_opcode() == VOTE_OP || pI->get_opcode() == ACTIVEMASK_OP) {
++      if (pI->get_opcode() == VOTE_OP || pI->get_opcode() == ACTIVEMASK_OP ||
++          pI->get_opcode() == BAR_WARP_OP) {
+         pJ = new ptx_instruction(*pI);
+         *((warp_inst_t *)pJ) = inst;  // copy active mask information
+         pI = pJ;
+diff --git a/src/cuda-sim/instructions.cc b/src/cuda-sim/instructions.cc
+index 6a4e662..c9a1d13 100644
+--- a/src/cuda-sim/instructions.cc
++++ b/src/cuda-sim/instructions.cc
+@@ -5972,6 +5972,35 @@ void set_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   thread->set_operand_value(dst, data, pI->get_type(), thread, pI);
+ }
+ 
++// In bar.warp.sync, shfl.sync, vote.sync and match.sync a thread waits for all
++// threads of membermask that have not exited. The active lanes of a warp
++// execute each instruction together, so nobody has to wait when all of them
++// are active. When one is on another path, this simulator cannot wait for it.
++// That does no harm if that thread never comes to such an instruction. If it
++// does, the threads should have met: mark the kernel, and the launch reports it.
++static void meet_warp(const ptx_instruction *pI, const warp_inst_t &inst,
++                      ptx_thread_info *thread, unsigned membermask) {
++  core_t *core = thread->get_core();
++  unsigned warp_size = core->get_warp_size();
++  unsigned lane = thread->get_hw_tid() % warp_size;
++  ptx_thread_info **threads =
++      core->get_thread_info() + (thread->get_hw_tid() - lane);
++  if (thread->m_awaited) core->get_kernel_info()->m_split_warp = true;
++  for (unsigned l = 0; l < warp_size; l++) {
++    if (!(membermask & (1u << l)) || !threads[l] || threads[l]->is_done())
++      continue;
++    // A lane whose guard turns it off leaves the active mask at its own turn.
++    if (!inst.active(l) || (l > lane && threads[l]->guard_skips(pI)))
++      threads[l]->m_awaited = true;
++  }
++}
++
++void bar_warp_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
++  const operand_info &mask = pI->dst();
++  meet_warp(pI, *pI, thread,
++            thread->get_operand_value(mask, mask, U32_TYPE, thread, 1).u32);
++}
++
+ void shfl_impl(const ptx_instruction *pI, core_t *core, warp_inst_t inst) {
+   unsigned i_type = pI->get_type();
+   int tid;
+@@ -5993,6 +6022,9 @@ void shfl_impl(const ptx_instruction *pI, core_t *core, warp_inst_t inst) {
+   int bval = (thread->get_operand_value(src2, dst, i_type, thread, 1)).u32;
+   int cval = (thread->get_operand_value(src3, dst, i_type, thread, 1)).u32;
+   int mask = cval >> 8;
++  if (pI->get_num_operands() > 4)  // shfl.sync
++    meet_warp(pI, inst, thread,
++              thread->get_operand_value(pI->src4(), dst, U32_TYPE, thread, 1).u32);
+   bval &= 0x1F;
+   cval &= 0x1F;
+ 
+@@ -7073,6 +7105,7 @@ void match_impl(const ptx_instruction *pI, core_t *core, warp_inst_t inst) {
+   unsigned i_type = pI->get_type();
+   unsigned membermask =
+       thread->get_operand_value(src2, dst, U32_TYPE, thread, 1).u32;
++  meet_warp(pI, inst, thread, membermask);
+ 
+   // As in shfl: the first lane to execute reads every lane's value before
+   // any lane writes its destination. A lane whose guard turns it off has not
+@@ -7121,10 +7154,15 @@ void match_impl(const ptx_instruction *pI, core_t *core, warp_inst_t inst) {
+   }
+ }
+ 
++// The membermask of vote.sync; the older vote has none.
++static unsigned vote_mask(const ptx_instruction *pI, ptx_thread_info *thread) {
++  if (pI->get_num_operands() < 3) return 0xffffffff;
++  return thread->get_operand_value(pI->src2(), pI->dst(), U32_TYPE, thread, 1).u32;
++}
++
+ void vote_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   static bool first_in_warp = true;
+-  static bool and_all;
+-  static bool or_all;
++  static unsigned int voters;
+   static unsigned int ballot_result;
+   static std::list<ptx_thread_info *> threads_in_warp;
+   static unsigned last_tid;
+@@ -7132,8 +7170,7 @@ void vote_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   if (first_in_warp) {
+     first_in_warp = false;
+     threads_in_warp.clear();
+-    and_all = true;
+-    or_all = false;
++    voters = 0;
+     ballot_result = 0;
+     int offset = 31;
+     while ((offset >= 0) && !pI->active(offset)) offset--;
+@@ -7154,8 +7191,9 @@ void vote_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+   bool invert = src1.is_neg_pred();
+ 
+   threads_in_warp.push_back(thread);
+-  and_all &= (invert ^ pred_value);
+-  or_all |= (invert ^ pred_value);
++  voters |= 1u << (thread->get_hw_tid() % pI->warp_size());
++  if (pI->get_num_operands() >= 3)
++    meet_warp(pI, *pI, thread, vote_mask(pI, thread));
+ 
+   // vote.ballot
+   if (invert ^ pred_value) {
+@@ -7165,34 +7203,36 @@ void vote_impl(const ptx_instruction *pI, ptx_thread_info *thread) {
+ 
+   if (thread->get_hw_tid() == last_tid) {
+     if (pI->vote_mode() == ptx_instruction::vote_ballot) {
+-      ptx_reg_t data = ballot_result;
+       for (std::list<ptx_thread_info *>::iterator t = threads_in_warp.begin();
+            t != threads_in_warp.end(); ++t) {
+         const operand_info &dst = pI->dst();
++        ptx_reg_t data = ballot_result & vote_mask(pI, *t);
+         (*t)->set_operand_value(dst, data, pI->get_type(), (*t), pI);
+       }
+     } else {
+-      bool pred_value = false;
+-
+-      switch (pI->vote_mode()) {
+-        case ptx_instruction::vote_any:
+-          pred_value = or_all;
+-          break;
+-        case ptx_instruction::vote_all:
+-          pred_value = and_all;
+-          break;
+-        case ptx_instruction::vote_uni:
+-          pred_value = or_all == and_all;  // the same in every lane
+-          break;
+-        default:
+-          abort();
+-      }
+-      ptx_reg_t data;
+-      data.pred = pred_value ? 0 : 1;  // the way ptxplus handles the zero flag,
+-                                       // 1 = false and 0 = true
+-
+       for (std::list<ptx_thread_info *>::iterator t = threads_in_warp.begin();
+            t != threads_in_warp.end(); ++t) {
++        // Each thread asks about the threads of its own membermask.
++        unsigned mask = vote_mask(pI, *t);
++        bool any = (ballot_result & mask) != 0;
++        bool all = (ballot_result & mask) == (voters & mask);
++        bool pred_value = false;
++        switch (pI->vote_mode()) {
++          case ptx_instruction::vote_any:
++            pred_value = any;
++            break;
++          case ptx_instruction::vote_all:
++            pred_value = all;
++            break;
++          case ptx_instruction::vote_uni:
++            pred_value = all || !any;  // the same in every lane
++            break;
++          default:
++            abort();
++        }
++        ptx_reg_t data;
++        data.pred = pred_value ? 0 : 1;  // the way ptxplus handles the zero
++                                         // flag, 1 = false and 0 = true
+         const operand_info &dst = pI->dst();
+         (*t)->set_operand_value(dst, data, PRED_TYPE, (*t), pI);
+       }
+diff --git a/src/cuda-sim/opcodes.def b/src/cuda-sim/opcodes.def
+index 9248547..e212cd9 100644
+--- a/src/cuda-sim/opcodes.def
++++ b/src/cuda-sim/opcodes.def
+@@ -138,3 +138,4 @@ OP_DEF(BREAK_OP,break_impl,"break",0,3)
+ OP_DEF(BREAKADDR_OP,breakaddr_impl,"breakaddr",0,3)
+ OP_DEF(NANOSLEEP_PTX_OP,nanosleep_impl,"nanosleep",0,7)
+ OP_W_DEF(MATCH_OP,match_impl,"match",1,10)
++OP_DEF(BAR_WARP_OP,bar_warp_impl,"bar.warp",0,3)
+diff --git a/src/cuda-sim/ptx.l b/src/cuda-sim/ptx.l
+index 10f6c75..dc950e9 100644
+--- a/src/cuda-sim/ptx.l
++++ b/src/cuda-sim/ptx.l
+@@ -70,7 +70,7 @@ addc    TC; yylval->int_value = ADDC_OP; return OPCODE;
+ and	TC; yylval->int_value = AND_OP; return OPCODE;
+ andn	TC; yylval->int_value = ANDN_OP; return OPCODE;
+ atom	TC; yylval->int_value = ATOM_OP; return OPCODE;
+-bar.warp 	TC; yylval->int_value = NOP_OP; return OPCODE;
++bar.warp 	TC; yylval->int_value = BAR_WARP_OP; return OPCODE;
+ bar 	TC; yylval->int_value = BAR_OP; return OPCODE;
+ barrier	TC; yylval->int_value = BAR_OP; return OPCODE;
+ bfe     TC; yylval->int_value = BFE_OP; return OPCODE;
+diff --git a/src/cuda-sim/ptx_sim.h b/src/cuda-sim/ptx_sim.h
+index ab207d8..c1ff73b 100644
+--- a/src/cuda-sim/ptx_sim.h
++++ b/src/cuda-sim/ptx_sim.h
+@@ -325,6 +325,9 @@ class ptx_thread_info {
+   // True when the instruction's guard predicate turns it off in this thread.
+   bool guard_skips(const ptx_instruction *pI);
+ 
++  // Other threads of the warp should have waited for this one (meet_warp).
++  bool m_awaited = false;
++
+   const ptx_version &get_ptx_version() const;
+   void set_reg(const symbol *reg, const ptx_reg_t &value);
+   void print_reg_thread(char *fname);

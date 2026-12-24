@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Tests of GPGPU-Sim patches 0001-0013, 0017 and 0018 that run through the
+// Tests of GPGPU-Sim patches 0001-0013, 0017, 0018, 0020 and 0021 that run through the
 // driver: the standalone module cuda-sim.js/.wasm, as tests/driver.test.mjs
 // does. They are the "suggested new tests" of docs/clean-room/patches-spec.md
 // that need a kernel (tests/sim-units.test.mjs holds the ones that call the
@@ -1402,4 +1402,220 @@ it("0018", "the LLVM kernel for __hadd, __hmul, __hfma, __hlt, __hmin and __floa
     });
   });
   assert.deepEqual(bad.slice(0, 10), [], `${bad.length} wrong`);
+});
+
+// ---------------------------------------------------------------- 0020
+// Corner cases, with the values that the PTX ISA manual 9.5 gives for them.
+// Each test names the page of the manual.
+
+const NAN64 = 0x7ff8000000000000n, TINY = 1;   // TINY: the bits of the smallest subnormal .f32, 2^-149
+const minus = (bits) => (bits | 0x80000000) >>> 0;
+const kinds = {
+  s8: [".s16", "s8", Int8Array], u8: [".u16", "u8", Uint8Array], s16: [".s16", "s16", Int16Array], u16: [".u16", "u16", Uint16Array],
+  s32: [".s32", "s32", Int32Array], u32: [".u32", "u32", Uint32Array], s64: [".s64", "s64", BigInt64Array], u64: [".u64", "u64", BigUint64Array],
+  f32: [".f32", "f32", Uint32Array],
+};
+const sources = { f16: [".b16", "b16"], f32: [".f32", "f32"], f64: [".f64", "f64"] };
+async function one(instr, to, from, bits) {
+  const [dstDecl, stType, OutType] = kinds[to], [srcDecl, ldType] = sources[from];
+  return (await runCvt(instr, { srcDecl, ldType, dstDecl, stType, OutType }, BigUint64Array.from([].concat(bits).map(BigInt))));
+}
+
+it("0020", "cvt of a NaN to an integer (cvt, Integer Notes)", async () => {
+  const quiet = { f16: 0x7e00, f32: 0x7fc00000, f64: NAN64 };
+  for (const from of ["f16", "f32", "f64"]) for (const to of ["s8", "u8", "s16", "u16", "s32", "u32", "s64", "u64"]) {
+    const width = Number(to.slice(1));
+    const top = from === "f64" || width === 64 ? 1n << BigInt(width - 1) : 0n;
+    const [got] = await one(`cvt.rzi.${to}.${from}`, to, from, quiet[from]);
+    assert.equal(BigInt(got), to[0] === "s" ? BigInt.asIntN(width, top) : top, `cvt.rzi.${to}.${from}`);
+  }
+});
+
+it("0020", "cvt of a subnormal .f32 (cvt, Subnormal numbers)", async () => {
+  const inputs = [TINY, minus(TINY)];
+  for (const [mode, up, down] of [["rpi", 1, 0], ["rmi", 0, -1], ["rni", 0, 0], ["rzi", 0, 0]]) {
+    for (const to of ["s8", "s32", "s64"]) {
+      assert.deepEqual([...await one(`cvt.${mode}.${to}.f32`, to, "f32", inputs)].map(Number), [up, down], `cvt.${mode}.${to}.f32`);
+      assert.deepEqual([...await one(`cvt.${mode}.ftz.${to}.f32`, to, "f32", inputs)].map(Number), [0, 0], `cvt.${mode}.ftz.${to}.f32`);
+    }
+    assert.deepEqual([...await one(`cvt.${mode}.u32.f32`, "u32", "f32", inputs)], [up, 0], `cvt.${mode}.u32.f32`);
+    const signed = (v, sign) => bitsOfF32(v === 0 ? sign * 0 : v);
+    assert.deepEqual([...await one(`cvt.${mode}.f32.f32`, "f32", "f32", inputs)], [signed(up, 1), signed(down, -1)], `cvt.${mode}.f32.f32`);
+    assert.deepEqual([...await one(`cvt.${mode}.ftz.f32.f32`, "f32", "f32", inputs)], [0, minus(0)], `cvt.${mode}.ftz.f32.f32`);
+  }
+});
+
+it("0020", "special values of rcp, sqrt, rsqrt, sin, cos, lg2 and ex2 (their tables, and .ftz)", async () => {
+  const INF = 0x7f800000, ONE = 0x3f800000, NAN32 = "NaN";
+  //              -inf        -1          -0          +0   +inf  NaN
+  const inputs = [minus(INF), minus(ONE), minus(0), 0, INF, 0x7fc00000];
+  const table = {
+    "rcp.approx": [minus(0), minus(ONE), minus(INF), INF, 0, NAN32],
+    "sqrt.approx": [NAN32, NAN32, minus(0), 0, INF, NAN32],
+    "rsqrt.approx": [NAN32, NAN32, minus(INF), INF, 0, NAN32],
+    "sin.approx": [NAN32, undefined, minus(0), 0, NAN32, NAN32],
+    "cos.approx": [NAN32, undefined, ONE, ONE, NAN32, NAN32],
+    "lg2.approx": [NAN32, NAN32, minus(INF), minus(INF), INF, NAN32],
+    "ex2.approx": [0, 0x3f000000, ONE, ONE, INF, NAN32],
+  };
+  const same = (got, want) => want === undefined || (want === NAN32 ? (got & 0x7fffffff) > INF : got === want);
+  for (const [op, want] of Object.entries(table)) {
+    for (const ftz of ["", ".ftz"]) {
+      const got = await one(`${op}${ftz}.f32`, "f32", "f32", inputs);
+      want.forEach((w, i) => assert.ok(same(got[i], w), `${op}${ftz}.f32 of ${inputs[i].toString(16)}: ${got[i].toString(16)}`));
+    }
+    // With .ftz a subnormal input counts as the zero of its sign.
+    const flushed = await one(`${op}.ftz.f32`, "f32", "f32", [minus(TINY), TINY]);
+    [want[2], want[3]].forEach((w, i) => assert.ok(same(flushed[i], w), `${op}.ftz.f32 of a subnormal: ${flushed[i].toString(16)}`));
+  }
+  assert.equal((await one("sqrt.approx.f32", "f32", "f32", TINY))[0], bitsOfF32(Math.sqrt(2 ** -149)));
+  const big = bitsOfF32(2 ** 127);   // its reciprocal, 2^-127, is subnormal
+  assert.equal((await one("rcp.approx.f32", "f32", "f32", big))[0], bitsOfF32(2 ** -127));
+  assert.equal((await one("rcp.approx.ftz.f32", "f32", "f32", big))[0], 0);
+});
+
+it("0020", "shl and shr take the amount as a .u32 (shl, shr, Notes)", async () => {
+  const amounts = [15, 16, 63, 64, 65536, 65537, 0x80000000, 0xffffffff];
+  const clamp = (n, width) => BigInt(Math.min(n, width));
+  for (const n of amounts) {
+    const { s, out } = await runSingle(single("shifts", `
+  mov.u32 %r1, ${n};
+  mov.b64 %rd3, 0xC000000000000001;
+  mov.b16 %rs1, 0x8001;
+  shl.b64 %rd4, %rd3, %r1;  st.global.b64 [%rd2], %rd4;
+  shr.u64 %rd4, %rd3, %r1;  st.global.b64 [%rd2+8], %rd4;
+  shr.s64 %rd4, %rd3, %r1;  st.global.b64 [%rd2+16], %rd4;
+  shl.b16 %rs2, %rs1, %r1;  st.global.b16 [%rd2+24], %rs2;
+  shr.u16 %rs2, %rs1, %r1;  st.global.b16 [%rd2+26], %rs2;
+  shr.s16 %rs2, %rs1, %r1;  st.global.b16 [%rd2+28], %rs2;`), "shifts");
+    const wide = s.dtoh(BigUint64Array, out, 3), narrow = s.dtoh(Uint16Array, out + 24, 3);
+    const a = 0xC000000000000001n, b = 0x8001n, u = BigInt.asUintN;
+    assert.deepEqual([...wide], [u(64, a << clamp(n, 64)), a >> clamp(n, 64), u(64, BigInt.asIntN(64, a) >> clamp(n, 64))], `64 bits by ${n}`);
+    assert.deepEqual([...narrow], [u(16, b << clamp(n, 16)), b >> clamp(n, 16), u(16, BigInt.asIntN(16, b) >> clamp(n, 16))].map(Number), `16 bits by ${n}`);
+  }
+});
+
+it("0020", "atom.add.f32 flushes subnormals on global memory only (atom, Floating-point operations)", async () => {
+  const run = async (space, address, first, second) => {
+    const { s, out } = await runSingle(header + `
+.visible .entry sum_up(.param .u64 out_param)
+{
+  .reg .b64 %rd<4>;
+  .reg .f32 %f<4>;
+  .shared .align 4 .b8 cell[4];
+  ld.param.u64 %rd1, [out_param];
+  mov.u64 %rd2, ${address};
+  mov.b32 %f1, ${first};
+  mov.b32 %f2, ${second};
+  st.${space}.f32 [%rd2], %f1;
+  atom.${space}.add.f32 %f3, [%rd2], %f2;
+  ld.${space}.f32 %f3, [%rd2];
+  st.global.f32 [%rd1+4], %f3;
+  ret;
+}
+`, "sum_up");
+    return s.dtoh(Uint32Array, out, 2)[1];
+  };
+  const normal = 0x00800000, half = 0x80400000;   // 2^-126, and minus half of it
+  assert.equal(await run("shared", "cell", 3, 4), 7);
+  assert.equal(await run("global", "%rd1", 3, 4), 0);                 // both inputs
+  assert.equal(await run("global", "%rd1", normal, 4), normal);       // one input
+  assert.equal(await run("shared", "cell", normal, half), 0x00400000);
+  assert.equal(await run("global", "%rd1", normal + 1, minus(normal)), 0);   // the result
+});
+
+it("0020", "div.approx.f32 by a number beyond 2^126 (div, Notes)", async () => {
+  const run = async (op, a, b) => {
+    const { s, out } = await runSingle(single("quotient", `
+  mov.b32 %f1, ${bitsOfF32(a)};
+  mov.b32 %f2, ${bitsOfF32(b)};
+  ${op} %f3, %f1, %f2;
+  st.global.f32 [%rd2], %f3;`), "quotient");
+    return s.dtoh(Float32Array, out, 1)[0];
+  };
+  const big = 2 ** 127, small = 2 ** -127;
+  assert.ok(Object.is(await run("div.approx.f32", 2 ** 100, big), 0));
+  assert.ok(Object.is(await run("div.approx.f32", 2 ** 100, -big), -0));
+  assert.ok(Number.isNaN(await run("div.approx.f32", Infinity, big)));
+  assert.equal(await run("div.approx.f32", 2 ** 100, 2 ** 126), 2 ** -26);
+  assert.equal(await run("div.full.f32", 2 ** 100, big), 2 ** -27);
+  assert.equal(await run("div.rn.f32", Infinity, big), Infinity);
+  assert.equal(await run("div.full.f32", small, 1), small);
+  assert.equal(await run("div.full.ftz.f32", small, 1), 0);
+});
+
+it("0021", "threads of a warp that wait: together, ended or on different paths (bar.warp.sync, shfl.sync, vote.sync, match.sync)", async () => {
+  // %r1 is the lane, %p1 is lane < 2, %p2 is lane >= 16.
+  const cases = {
+    full: ["bar.warp.sync -1;", 0],
+    halves: ["mov.b32 %r2, 65535;\n  shl.b32 %r3, %r2, 16;\n  selp.b32 %r2, %r3, %r2, %p2;\n  bar.warp.sync %r2;", 0],
+    // The others never come: they end, as in Numba's cuda.reduce.
+    alone: ["@!%p1 bra last;\n  bar.warp.sync -1;\nlast:", 0],
+    ended: ["@%p2 ret;\n  bar.warp.sync -1;", 0],
+    ownMask: ["@!%p1 bra other;\n  bar.warp.sync 3;\n  bra.uni last;\nother:\n  bar.warp.sync -4;\nlast:", 0],
+    branches: ["@!%p1 bra other;\n  bar.warp.sync -1;\n  bra.uni last;\nother:\n  bar.warp.sync -1;\nlast:", 801],
+    later: ["@!%p1 bra last;\n  bar.warp.sync -1;\nlast:\n  bar.warp.sync -1;", 801],
+    guard: ["@%p1 bar.warp.sync -1;\n  bar.warp.sync -1;", 801],
+    shfl: ["@!%p1 bra last;\n  shfl.sync.idx.b32 %r2, %r1, 0, 31, -1;\nlast:\n  shfl.sync.idx.b32 %r2, %r1, 0, 31, -1;", 801],
+    vote: ["@!%p1 bra last;\n  vote.sync.ballot.b32 %r2, %p2, -1;\nlast:\n  vote.sync.ballot.b32 %r2, %p2, -1;", 801],
+    match: ["@!%p1 bra last;\n  match.any.sync.b32 %r2, %r1, -1;\nlast:\n  match.any.sync.b32 %r2, %r1, -1;", 801],
+  };
+  for (const [name, [body, want]] of Object.entries(cases)) {
+    const s = await newSim();
+    const f = s.fn(s.load(header + `
+.visible .entry meet(.param .u64 out_param)
+{
+  .reg .b64 %rd<4>;
+  .reg .b32 %r<8>;
+  .reg .pred %p<4>;
+  mov.u32 %r1, %tid.x;
+  and.b32 %r1, %r1, 31;
+  setp.lt.u32 %p1, %r1, 2;
+  setp.ge.u32 %p2, %r1, 16;
+  ${body}
+  ret;
+}
+`), "meet");
+    const out = s.alloc(64);
+    // Two blocks of 40 threads: the second warp of each has only 8 lanes.
+    assert.equal(s.launch(f, 2, 40, [["u64", out]]), want, name);
+    if (want) assert.equal(s.launch(f, 1, 1, [["u64", out]]), 0, `${name}: one thread, afterwards`);
+  }
+});
+
+it("0021", "vote.sync asks only the threads of its membermask (vote.sync)", async () => {
+  const s = await newSim();
+  const f = s.fn(s.load(header + `
+.visible .entry votes(.param .u64 out_param)
+{
+  .reg .b64 %rd<4>;
+  .reg .b32 %r<16>;
+  .reg .pred %p<8>;
+  ld.param.u64 %rd1, [out_param];
+  mov.u32 %r1, %tid.x;
+  mul.wide.u32 %rd2, %r1, 16;
+  add.s64 %rd1, %rd1, %rd2;
+  setp.lt.u32 %p1, %r1, 16;
+  mov.b32 %r2, -65536;
+  selp.b32 %r2, 65535, %r2, %p1;        // the threads of the own half
+  setp.lt.u32 %p2, %r1, 20;             // all of the first half, 4 of the second
+  vote.sync.ballot.b32 %r3, %p2, %r2;
+  st.global.u32 [%rd1], %r3;
+  vote.sync.all.pred %p3, %p2, %r2;
+  selp.b32 %r4, 1, 0, %p3;
+  st.global.u32 [%rd1+4], %r4;
+  setp.lt.u32 %p4, %r1, 3;
+  vote.sync.any.pred %p5, %p4, %r2;
+  selp.b32 %r5, 1, 0, %p5;
+  st.global.u32 [%rd1+8], %r5;
+  vote.sync.uni.pred %p6, %p2, %r2;
+  selp.b32 %r6, 1, 0, %p6;
+  st.global.u32 [%rd1+12], %r6;
+  ret;
+}
+`), "votes");
+  const out = s.alloc(32 * 16);
+  assert.equal(s.launch(f, 1, 32, [["u64", out]]), 0);
+  const got = [...s.dtoh(Uint32Array, out, 128)];
+  assert.deepEqual(got, Array.from({ length: 32 }, (_, lane) => lane < 16 ? [0xffff, 1, 1, 1] : [0xf0000, 0, 0, 0]).flat());
 });

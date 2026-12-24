@@ -158,6 +158,22 @@ own BSD files.
   formed), forms products and sums in FP32, and `wmma.load` packs FP16
   elements in the order `wmma.mma` and `wmma.store` use.
   `tests/patches.test.mjs` checks it.
+- **0018** computes FP16 numbers from their bits
+  ([`docs/clean-room/patch-0018-spec.md`](../../../docs/clean-room/patch-0018-spec.md)).
+- **0019** mends integer, half and double values: loads of 8, 16 and 64 bits,
+  bit fields, division at the limits, signed zeros, conversions that
+  saturate, carry, `rsqrt.approx.f64` and `vote.uni`.
+- **0020** mends the corner cases that differed from the PTX ISA manual 9.5
+  when somebody compared them: NaN to an integer, subnormals in `cvt`, large
+  shift amounts, `rsqrt` of -0.0, `atom.add.f32` and `div.approx.f32`, and
+  `.ftz` of the approximate instructions.
+- **0021** gives `bar.warp.sync` its own instruction, and `vote.sync` its
+  mask. The threads of a warp do not wait for each other: that is right when
+  all threads of the mask come together. If threads that should have met at
+  `bar.warp.sync`, `shfl.sync`, `vote.sync` or `match.sync` come on different
+  paths, the launch returns 801.
+  `tests/patches.test.mjs` checks 0018, 0020 and 0021; `tests/instructions` checks
+  0019 and all instructions that Numba programs may use.
 
 ## Licences
 

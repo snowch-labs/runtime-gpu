@@ -405,44 +405,62 @@ def float_tests(ptx):
     return FLOAT_TEST.sub(compare, ptx)
 
 
-# Numba keeps the float16 functions below in a CUDA C++ file, which needs
-# NVIDIA's compiler. Here each one computes in float32 and rounds the result
-# to float16. For /, sqrt and 1/x that is the correctly rounded result.
-HALF_FUNCTIONS = {
-    "hdiv": "%q = fdiv float %x, %y",
-    "hrcp": "%q = fdiv float 1.0, %x",
-    "hsqrt": "%q = call float @__nv_sqrtf(float %x)",
-    "hrsqrt": "%s = call float @__nv_sqrtf(float %x)\n  %q = fdiv float 1.0, %s",
-    "hexp2": "%q = call float @__nv_powf(float 2.0, float %x)",
-    "hexp10": "%q = call float @__nv_powf(float 10.0, float %x)",
-    "hrint": "%q = call float @llvm.rint.f32(float %x)",
-    **{"h" + name: f"%q = call float @__nv_{name}f(float %x)"
-       for name in ("sin", "cos", "log", "log10", "log2", "exp", "floor", "ceil", "trunc")},
+# Numba declares the functions of cuda.fp16 as i32 @__numba_wrapper_<name>(ptr
+# result, i16 ...) and leaves the bodies to a file for NVIDIA's compiler. These
+# bodies were written from Numba's Python files and the PTX manual. An i16 holds
+# the bits of a float16, and 0 is Numba's "no error".
+# Rounding to a whole number is one instruction, cvt with .rmi, .rpi, .rzi or
+# .rni from .f16 to .f16 (PTX ISA, cvt). All others compute in float32 and round
+# the result to float16, as NumPy does. Of /, 1/x, sqrt and 1/sqrt that is
+# always the nearest float16.
+HALF_ROUND = {"hfloor": "rmi", "hceil": "rpi", "htrunc": "rzi", "hrint": "rni"}
+HALF_WIDE = {
+    "hdiv": "fdiv float %a, %b",
+    "hrcp": "fdiv float 1.0, %a",
+    "hsqrt": "call float @llvm.sqrt.f32(float %a)",
+    "hrsqrt": "call float @llvm.nvvm.rsqrt.approx.f(float %a)",
+    "hexp2": "call float @llvm.nvvm.ex2.approx.f(float %a)",
+    "hexp10": "call float @__nv_powf(float 10.0, float %a)",
+    "hsin": "call float @__nv_sinf(float %a)",
+    "hcos": "call float @__nv_cosf(float %a)",
+    "hexp": "call float @__nv_expf(float %a)",
+    "hlog": "call float @__nv_logf(float %a)",
+    "hlog2": "call float @__nv_log2f(float %a)",
+    "hlog10": "call float @__nv_log10f(float %a)",
 }
-HALF_DECLARATION = re.compile(r'^declare i32 @"?__numba_wrapper_(\w+)"?\(.*$', re.M)
+
+
+def half_function(name):
+    """The LLVM text that defines __numba_wrapper_<name>."""
+    names = "ab" if name == "hdiv" else "a"
+    if name in HALF_ROUND:
+        body = [f'%r = call i16 asm "cvt.{HALF_ROUND[name]}.f16.f16 $0, $1;", "=h,h"(i16 %a.bits)']
+    else:
+        body = [line for x in names for line in (
+            f"%{x}.half = bitcast i16 %{x}.bits to half", f"%{x} = fpext half %{x}.half to float")]
+        body += [f"%wide = {HALF_WIDE[name]}", "%half = fptrunc float %wide to half", "%r = bitcast half %half to i16"]
+    parameters = "".join(f", i16 %{x}.bits" for x in names)
+    return "\n  ".join([f"define linkonce_odr i32 @__numba_wrapper_{name}(ptr %result{parameters}) {{",
+                        *body, "store i16 %r, ptr %result", "ret i32 0"]) + "\n}\n"
 
 
 def half_functions(ir_text):
-    names = set(HALF_DECLARATION.findall(ir_text))
-    if not names:
-        return ir_text
-    parts, called = [HALF_DECLARATION.sub("", ir_text)], set()
-    for name in sorted(names):
-        if name not in HALF_FUNCTIONS:
+    """Put the bodies in the place of Numba's declarations."""
+    called = {}   # function that a body calls -> its declaration
+
+    def define(declaration):
+        name = declaration[1]
+        if name not in HALF_ROUND and name not in HALF_WIDE:
             raise not_on_model(f"The kernel uses cuda.fp16.{name[1:]}, which the model GPU does not support.",
                                "Turn the value into a np.float32 first, and use the function from math.")
-        body, two = HALF_FUNCTIONS[name], name == "hdiv"
-        called.update(re.findall(r"@([\w.]+)", body))
-        parts.append(
-            f'define linkonce_odr i32 @__numba_wrapper_{name}(i16* %out, i16 %a{", i16 %b" if two else ""}) {{\n'
-            "  %ha = bitcast i16 %a to half\n  %x = fpext half %ha to float\n"
-            + ("  %hb = bitcast i16 %b to half\n  %y = fpext half %hb to float\n" if two else "")
-            + f"  {body}\n  %h = fptrunc float %q to half\n  %r = bitcast half %h to i16\n"
-            "  store i16 %r, i16* %out\n  ret i32 0\n}")
-    for name in sorted(called):
-        if not re.search(rf'^declare [^@\n]*@"?{re.escape(name)}"?\(', ir_text, re.M):
-            parts.append(f"declare float @{name}(float{', float' if name == '__nv_powf' else ''})")
-    return "\n".join(parts) + "\n"
+        text = half_function(name)
+        for function, arguments in re.findall(r"call float @([\w.]+)\((.*?)\)", text):
+            called[function] = f"declare float @{function}({', '.join(['float'] * len(arguments.split(',')))})"
+        return text
+
+    ir_text = re.sub(r'^declare i32 @"?__numba_wrapper_(\w+)"?\(.*\n?', define, ir_text, flags=re.M)
+    declared = set(re.findall(r'^declare .*@"?([\w.]+)"?\(', ir_text, re.M))
+    return "\n".join([ir_text, *(line for function, line in sorted(called.items()) if function not in declared)]) + "\n"
 
 
 def one_of(name, kind, arguments, cases):
@@ -501,9 +519,10 @@ def known_functions(ptx):
     return ptx
 
 
-# The instruction forms that tests/instructions run on the simulator, compared
-# with values from the PTX manual's definitions. Any other form stops the
-# program: a wrong number that nobody notices would be worse.
+# The instruction forms whose results are checked: tests/instructions runs them
+# on the simulator and compares the numbers with the rules of the PTX ISA
+# manual 9.5. (testp never runs: float_tests replaces it.) Any other form stops
+# the program: a wrong number that nobody notices would be worse.
 INSTRUCTION_FORMS = r"""
 (add|sub)(\.rn)?\.([su](16|32|64)|f(16|32|64))
 (add\.cc|addc(\.cc)?|sub\.cc|subc(\.cc)?)\.[su](32|64)
@@ -538,7 +557,7 @@ cvt\.(rni|rzi|rmi|rpi)\.([su](8|16|32|64)\.f(16|32|64)|f16\.f16|f32\.f32|f64\.f6
 cvt\.(f64\.f32|f32\.f16|f64\.f16|rn\.f32\.f64|rn\.f16\.f(32|64)|rn\.f(16|32|64)\.[su](8|16|32|64))
 (ld|st)(\.(volatile|nc|relaxed|acquire|release|seq_cst|gpu|sys|cta|global|shared|local|param|const))*(\.v[24])?\.[bsuf](8|16|32|64)
 atom(\.(relaxed|acquire|release|acq_rel|gpu|sys|cta|global|shared))*\.(add\.(s32|u32|u64|f(32|64))|(and|or|xor|exch|cas)\.b(32|64)|(min|max)\.[su](32|64))
-(bra|call|ret)(\.uni)?|exit|nop|bar\.sync|membar\.(cta|gl|sys)|fence\.[\w.]+
+(bra|call|ret)(\.uni)?|exit|nop|bar\.sync|bar\.warp\.sync|membar\.(cta|gl|sys)|fence\.[\w.]+
 (mov|cvta|mma)\.[\w.]+
 shfl\.sync\.(idx|up|down|bfly)\.b32|vote\.sync\.((all|any|uni)\.pred|ballot\.b32)|match\.(any|all)\.sync\.b(32|64)
 activemask\.b32|nanosleep\.u32
@@ -649,8 +668,15 @@ def device_pointer(value):
 # Not noticed: a write more than GUARD_BYTES past the end, a write before the
 # start, a write inside another array, a write that puts the same bytes there,
 # any read, and every write outside a shared or local array of a kernel.
-GUARD_BYTES, GUARD_VALUE = 256, 0xCD
-GUARD = bytes([GUARD_VALUE]) * GUARD_BYTES
+#
+# 256 bytes: the driver gives out memory in units of 256 bytes, so a shorter
+# band saves no memory behind an array of whole units. One warp, 32 threads
+# that each write an 8-byte number, also fills it.
+# The bytes differ from each other, so a kernel that writes one number again
+# and again cannot match them. They go from 129 to 254 in steps of 37, so that
+# they are not 0, 1, -1, text, small numbers or a sequence like 5, 6, 7.
+GUARD_BYTES = 256
+GUARD = bytes(129 + 37 * i % 126 for i in range(GUARD_BYTES))
 UNTRACED = {}   # driver functions by Numba's name, without the trace
 
 
@@ -666,7 +692,7 @@ def check_guards():
     for pointer, size in RUN.sizes.items():
         UNTRACED["cuMemcpyDtoH"](band, pointer + size, GUARD_BYTES)
         if bytes(band) != GUARD:
-            first = next(i for i, value in enumerate(band) if value != GUARD_VALUE)
+            first = next(i for i, value in enumerate(band) if value != GUARD[i])
             set_guard(pointer, size)
             raise IndexError(past_the_end(pointer, size, first))
 
@@ -737,9 +763,17 @@ def observe(name, call):
         if RUN is None or RUN.kernel is None:
             return call(*args)
         compile_id, grid, block = RUN.kernel
-        result = RUN.span("launch", lambda: call(*args),
-                          {"compileId": compile_id, "launch": len(RUN.launches) + 1,
-                           "grid": list(grid), "block": list(block)})
+        try:
+            result = RUN.span("launch", lambda: call(*args),
+                              {"compileId": compile_id, "launch": len(RUN.launches) + 1,
+                               "grid": list(grid), "block": list(block)})
+        except driver.CudaAPIError as error:
+            if error.code != SPLIT_WARP:
+                raise
+            raise not_on_model("Threads of one warp come on different paths of the program to a function where they "
+                               "wait for each other, such as cuda.syncwarp(), and the model GPU cannot do that.",
+                               "Call the function outside the if or the loop, where all threads of the warp come, "
+                               "or give it a mask of only the threads that come together.") from None
         check_guards()
         return result
 
@@ -776,6 +810,7 @@ PEER_HINTS = {
     704: "Peer access is already enabled.",
     705: "Enable peer access from the destination to the source before copying.",
 }
+SPLIT_WARP = 801   # what launch in driver.cc returns for it, and for nothing else that Numba asks
 
 
 def explained(function):
