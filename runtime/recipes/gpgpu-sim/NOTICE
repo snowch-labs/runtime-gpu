@@ -11,6 +11,8 @@ patches/
   author states that they did not see the earlier patches or the tool that
   generated them.
   docs/clean-room/patches-implementation-notes.md records what was read.
+  Patches 0014 to 0016 were written by the author of the driver. What that
+  author read is under driver/ below.
   Patch 0017 was written clean-room from docs/clean-room/patch-0017-spec.md
   and GPGPU-Sim's BSD sources (without the three NVIDIA-derived files),
   the PTX ISA and IEEE 754 binary16. The PTX rules came from the author's

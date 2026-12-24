@@ -1,13 +1,11 @@
 # What is still open
 
-There is no release yet. Remove a line in the pull request that does it.
+Remove a line in the pull request that does it.
 
 ## Before the first prerelease, v0.1.0-rc.1
 
 - Settings on GitHub: Pages from Actions, with the environment `github-pages` for `main` only; rules that protect `main` and
-  the tags; `preflight` and `build` as required checks; immutable releases.
-- See `checks.yml` pass. Nobody has run the build on GitHub's computers yet. The compiler alone may need hours, and a job ends
-  after 350 minutes.
+  the tags; `preflight` and `build` as required checks. The setup script of the shared project sets them.
 
 ## At the first prerelease: things that only GitHub can show
 

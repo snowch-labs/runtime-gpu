@@ -175,8 +175,8 @@ own BSD files.
 
 ## Licences
 
-GPGPU-Sim is BSD-licensed (UBC), with AccelWattch under BSD-2-Clause and
-further third-party parts listed in `NOTICE`. zlib is under the zlib licence.
+GPGPU-Sim is BSD-licensed (UBC), with AccelWattch, which is not
+compiled, under BSD-2-Clause and further third-party parts listed in `NOTICE`. zlib is under the zlib licence.
 The files in `driver/` are the component's own, under the repository's MIT
 licence. The patches modify only GPGPU-Sim's own files; none touches an
 NVIDIA-derived file, and those files are not compiled. The notices for what
