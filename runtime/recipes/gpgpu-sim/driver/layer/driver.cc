@@ -873,6 +873,54 @@ unsigned occupancy(const Function *f, unsigned block_threads, size_t dynamic_sme
                  g_gpu->max_cta_per_core());
 }
 
+// ------------------------------------------------- timing (trial 2)
+// A launch in GPGPU-Sim's timing model: the kernel goes to the model GPU and
+// the driver calls cycle() until it is done, or until the limit of cycles.
+// The model is the one in gpgpusim.config. Its cycles are cycles of this
+// model GPU, not times of a real GPU.
+bool g_timing = false;
+unsigned long long g_timing_limit = 0;
+bool g_timing_broken = false;  // a launch was stopped at the limit
+std::string g_timing_report;   // JSON records since the last take
+
+int timed_launch(kernel_info_t *kernel) {
+  if (g_timing_broken) { delete kernel; return SIM_LAUNCH_FAILED; }
+  // The functional launch finds the reconvergence points (and so decodes the
+  // instructions) itself; the timing model expects them done.
+  function_info *entry = kernel->entry();
+  if (!entry->is_pdom_set()) {
+    entry->do_pdom();
+    entry->set_pdom();
+  }
+  g_gpu->init();
+  g_gpu->launch(kernel);
+  bool stopped = false;
+  while (g_gpu->active()) {
+    if (g_timing_limit && g_gpu->gpu_sim_cycle >= g_timing_limit) { stopped = true; break; }
+    g_gpu->cycle();
+  }
+  const bool finished = kernel->done();
+  const unsigned long long cycles = g_gpu->gpu_sim_cycle, insn = g_gpu->gpu_sim_insn;
+  while (g_gpu->finished_kernel()) {
+  }
+  g_gpu->update_stats();
+  char record[256];
+  snprintf(record, sizeof record,
+           "{\"kernel\":\"%s\",\"cycles\":%llu,\"instructions\":%llu,\"finished\":%s}",
+           kernel->name().c_str(), cycles, insn, finished ? "true" : "false");
+  if (!g_timing_report.empty()) g_timing_report += ",";
+  g_timing_report += record;
+  if (!finished) {
+    // The model still holds the kernel's blocks: keep the kernel, refuse
+    // every later timed launch.
+    g_timing_broken = true;
+    return stopped ? SIM_LAUNCH_FAILED : SIM_UNKNOWN;
+  }
+  const bool split_warp = kernel->m_split_warp;
+  delete kernel;
+  return split_warp ? SIM_NOT_SUPPORTED : SIM_SUCCESS;
+}
+
 int launch(sim_function function, unsigned gx, unsigned gy, unsigned gz,
            unsigned bx, unsigned by, unsigned bz, unsigned shared_bytes,
            sim_stream stream, void **params, void **extra, bool cooperative) {
@@ -924,6 +972,7 @@ int launch(sim_function function, unsigned gx, unsigned gy, unsigned gz,
   // path does (gpgpu_sim::functional_launch): instructions such as shfl and
   // the mma family read the warp from the instruction differently in that
   // mode, and assert otherwise.
+  if (g_timing && !cooperative) return timed_launch(kernel);
   g_gpu->functional_launch(kernel);
   g_ctx->func_sim->gpgpu_opencl_ptx_sim_main_func(kernel);
   g_gpu->finish_functional_sim(kernel);
@@ -994,6 +1043,22 @@ void register_ptx_function(const char *name, function_info *impl) {
 }
 
 extern "C" {
+
+// Trial 2: mode 1 runs the launches that follow in the timing model, at most
+// limit cycles each (0: no limit); mode 0 goes back to functional runs.
+int gpgpusim_timing_mode(int mode, unsigned int limit) {
+  if (mode != 0 && mode != 1) return SIM_INVALID_VALUE;
+  g_timing = mode == 1;
+  g_timing_limit = limit;
+  return SIM_SUCCESS;
+}
+
+const char *gpgpusim_timing_take(void) {
+  static std::string out;
+  out = "[" + g_timing_report + "]";
+  g_timing_report.clear();
+  return out.c_str();
+}
 
 // ------------------------------------------------------ initialisation
 
