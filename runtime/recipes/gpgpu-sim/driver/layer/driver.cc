@@ -25,6 +25,7 @@
 
 #include "gpgpu_context.h"
 #include "sim_driver.h"
+#include "gpgpu-sim/timing_record.h"
 
 // Defined in GPGPU-Sim's cuda-sim.cc; no header declares it.
 unsigned max_cta(const struct gpgpu_ptx_sim_info *kernel_info,
@@ -139,6 +140,7 @@ struct Function {
   function_info *info;
   gpgpu_ptx_sim_info kinfo;  // what was passed to set_kernel_info (4.2)
   unsigned max_threads;      // 1024, or the .maxntid product
+  unsigned live_regs;        // registers by liveness, for timed launches
 };
 
 struct Module {
@@ -674,6 +676,214 @@ std::map<std::string, unsigned> register_counts(const std::string &ptx) {
   return counts;
 }
 
+// For timed launches: the registers each .entry needs, by liveness. The
+// declared count (register_counts) is what the compiler named, often far
+// more than are alive at once; the timing model would then fit fewer
+// blocks on an SM than a real compiler's allocation allows. Here: split the
+// entry into instructions, find the values that are alive after each one
+// (from uses back to definitions, until nothing changes) and take the
+// largest number alive at one time. A 64-bit register counts 2, predicates
+// are not counted. An entry with a call keeps its declared count, because
+// the callee's registers are not seen here. An estimate of this model GPU,
+// not a real compiler's allocation.
+namespace live {
+
+struct Insn {
+  std::vector<std::string> defs, uses;
+  std::string target;  // of a branch
+  bool guarded = false, ends = false, branch = false;
+};
+
+std::string trim(const std::string &text) {
+  size_t a = text.find_first_not_of(" \t\r"), b = text.find_last_not_of(" \t\r");
+  return a == std::string::npos ? std::string() : text.substr(a, b - a + 1);
+}
+
+std::string prefix(const std::string &reg) {  // "%rd12" -> "rd"
+  size_t end = reg.size();
+  while (end > 1 && isdigit((unsigned char)reg[end - 1])) end--;
+  return reg.substr(1, end - 1);
+}
+
+bool starts(const std::string &text, const char *word) {
+  return text.compare(0, strlen(word), word) == 0;
+}
+
+bool no_destination(const std::string &op) {
+  static const char *ops[] = {"st", "bra", "ret", "exit", "bar", "barrier", "membar", "fence",
+                              "red", "call", "trap", "brkpt", "prefetch", "nanosleep", nullptr};
+  std::string base = op.substr(0, op.find('.'));
+  for (int i = 0; ops[i]; i++)
+    if (base == ops[i]) return true;
+  return starts(op, "cp.async.wait");
+}
+
+// Register names in the text, in order: "%" then a letter or "_" then word characters.
+std::vector<std::string> registers(const std::string &text) {
+  std::vector<std::string> out;
+  for (size_t i = 0; i < text.size(); i++) {
+    if (text[i] != '%' || i + 1 >= text.size()) continue;
+    if (!isalpha((unsigned char)text[i + 1]) && text[i + 1] != '_') continue;
+    size_t j = i + 1;
+    while (j < text.size() && (isalnum((unsigned char)text[j]) || text[j] == '_')) j++;
+    out.push_back(text.substr(i, j - i));
+    i = j - 1;
+  }
+  return out;
+}
+
+unsigned count_entry(const std::vector<std::string> &body, bool &calls) {
+  std::map<std::string, int> width;  // register prefix -> 1, 2, or 0 for a predicate
+  std::vector<Insn> insns;
+  std::map<std::string, size_t> labels;
+  calls = false;
+  for (const std::string &raw : body) {
+    std::string line = raw.substr(0, raw.find("//"));
+    line = trim(line);
+    if (line.empty()) continue;
+    if (starts(line, ".reg")) {
+      // ".reg .b64 %rd<12>;" possibly several on one line
+      size_t at = 0;
+      while ((at = line.find(".reg", at)) != std::string::npos) {
+        size_t type = line.find('.', at + 4);
+        size_t name = line.find('%', at);
+        if (type == std::string::npos || name == std::string::npos) break;
+        size_t type_end = line.find_first_of(" \t", type);
+        std::string t = line.substr(type + 1, type_end - type - 1);
+        size_t name_end = name + 1;
+        while (name_end < line.size() && (isalnum((unsigned char)line[name_end]) || line[name_end] == '_'))
+          name_end++;
+        std::string n = line.substr(name, name_end - name);
+        if (line.compare(name_end, 1, "<") == 0) n = "%" + prefix(n + "0");
+        width[n.substr(1)] = t == "pred" ? 0 : (t.size() >= 2 && t.compare(t.size() - 2, 2, "64") == 0 ? 2 : 1);
+        at = name_end;
+      }
+      continue;
+    }
+    if (line[0] == '.' || line[0] == '{' || line[0] == '}') continue;
+    std::stringstream statements(line);
+    std::string statement;
+    while (std::getline(statements, statement, ';')) {
+      std::string text = trim(statement);
+      if (text.empty()) continue;
+      size_t colon = text.find(':');
+      if (colon != std::string::npos && text.find_first_of(" \t") > colon) {
+        labels[text.substr(0, colon)] = insns.size();
+        text = trim(text.substr(colon + 1));
+        if (text.empty()) continue;
+      }
+      Insn insn;
+      std::string guard;
+      if (text[0] == '@') {
+        size_t space = text.find_first_of(" \t");
+        guard = text.substr(text[1] == '!' ? 2 : 1, space - (text[1] == '!' ? 2 : 1));
+        text = trim(text.substr(space));
+        insn.guarded = true;
+      }
+      size_t space = text.find_first_of(" \t");
+      std::string op = text.substr(0, space);
+      std::string rest = space == std::string::npos ? std::string() : text.substr(space);
+      if (starts(op, "call")) calls = true;
+      std::vector<std::string> regs;
+      for (const std::string &r : registers(rest))
+        if (width.count(prefix(r))) regs.push_back(r);
+      if (!no_destination(op) && !regs.empty()) {
+        std::string first = trim(rest);
+        if (!first.empty() && first[0] == '{') {
+          for (const std::string &r : registers(first.substr(0, first.find('}'))))
+            if (width.count(prefix(r))) insn.defs.push_back(r);
+        } else {
+          insn.defs.push_back(regs[0]);
+          size_t bar = first.find('|');
+          size_t comma = first.find(',');
+          if (bar != std::string::npos && bar < comma) {  // setp ... %p|%q
+            std::vector<std::string> pair = registers(first.substr(bar));
+            if (!pair.empty()) insn.defs.push_back(pair[0]);
+          }
+        }
+      }
+      std::set<std::string> uses(regs.begin(), regs.end());
+      for (const std::string &d : insn.defs)
+        if (std::count(regs.begin(), regs.end(), d) == 1) uses.erase(d);
+      if (!guard.empty()) uses.insert(guard);
+      insn.uses.assign(uses.begin(), uses.end());
+      insn.branch = starts(op, "bra");
+      if (insn.branch) {
+        std::string target = trim(rest);
+        size_t start = target.find_last_of(" \t,");
+        insn.target = start == std::string::npos ? target : target.substr(start + 1);
+      }
+      insn.ends = insn.branch || op == "ret" || op == "exit";
+      insns.push_back(insn);
+    }
+  }
+  const size_t n = insns.size();
+  std::vector<std::vector<size_t>> next(n);
+  for (size_t i = 0; i < n; i++) {
+    if (insns[i].branch && labels.count(insns[i].target)) next[i].push_back(labels[insns[i].target]);
+    if ((!insns[i].ends || insns[i].guarded) && i + 1 < n &&
+        std::find(next[i].begin(), next[i].end(), i + 1) == next[i].end())
+      next[i].push_back(i + 1);
+  }
+  std::vector<std::set<std::string>> live_in(n);
+  for (bool changed = true; changed;) {
+    changed = false;
+    for (size_t k = n; k-- > 0;) {
+      std::set<std::string> in;
+      for (size_t j : next[k]) in.insert(live_in[j].begin(), live_in[j].end());
+      for (const std::string &d : insns[k].defs) in.erase(d);
+      in.insert(insns[k].uses.begin(), insns[k].uses.end());
+      if (in.size() != live_in[k].size()) {
+        live_in[k].swap(in);
+        changed = true;
+      }
+    }
+  }
+  unsigned most = 0;
+  for (size_t i = 0; i < n; i++) {
+    std::set<std::string> at(live_in[i]);
+    for (size_t j : next[i]) at.insert(live_in[j].begin(), live_in[j].end());
+    at.insert(insns[i].defs.begin(), insns[i].defs.end());  // written here, alive here
+    unsigned w = 0;
+    for (const std::string &r : at) w += width[prefix(r)];
+    most = std::max(most, w);
+  }
+  return most;
+}
+
+}  // namespace live
+
+std::map<std::string, unsigned> live_register_counts(const std::string &ptx) {
+  static const std::regex entry("\\.entry\\s+([A-Za-z_$%][A-Za-z0-9_$]*)");
+  std::map<std::string, unsigned> counts;
+  std::string function;
+  std::vector<std::string> body;
+  bool in_body = false;
+  for (const std::string &line : split_lines(ptx)) {
+    std::smatch m;
+    if (std::regex_search(line, m, entry)) {
+      function = m[1].str();
+      body.clear();
+      in_body = false;
+      continue;
+    }
+    if (function.empty()) continue;
+    if (!in_body) {
+      if (!line.empty() && line[0] == '{') in_body = true;
+      continue;
+    }
+    if (!line.empty() && line[0] == '}') {
+      bool calls = false;
+      unsigned n = live::count_entry(body, calls);
+      if (!calls) counts[function] = std::min(255u, n);
+      function.clear();
+      continue;
+    }
+    body.push_back(line);
+  }
+  return counts;
+}
+
 // Write each initialised global and const variable's literal values into
 // global memory (4.3). Elements are the symbol's scalar type in size.
 void initialise_statics(symbol_table *table) {
@@ -830,6 +1040,7 @@ int load_module(sim_module *out, const void *image, unsigned num_options,
 
   // Kernel resources (4.2 step 6).
   std::map<std::string, unsigned> regs = register_counts(ptx);
+  std::map<std::string, unsigned> live_regs = live_register_counts(ptx);
   int cmem = 0;
   for (auto it = table->const_iterator_begin(); it != table->const_iterator_end(); ++it)
     cmem += (*it)->get_size_in_bytes();
@@ -851,6 +1062,7 @@ int load_module(sim_module *out, const void *image, unsigned num_options,
     f->info = info;
     f->kinfo = *info->get_kernel_info();
     f->max_threads = info->get_maxnt_id() ? info->get_maxnt_id() : kMaxBlockThreads;
+    f->live_regs = live_regs.count(d.first) ? std::min(live_regs[d.first], (unsigned)k.regs) : (unsigned)k.regs;
     m->entries[d.first] = f;
     g_functions.insert(f);
   }
@@ -864,13 +1076,73 @@ int load_module(sim_module *out, const void *image, unsigned num_options,
 
 // ------------------------------------------------------------ launches
 
-unsigned occupancy(const Function *f, unsigned block_threads, size_t dynamic_smem) {
+unsigned occupancy(const Function *f, unsigned block_threads, size_t dynamic_smem,
+                   bool live = false) {
   gpgpu_ptx_sim_info k = f->kinfo;
+  if (live) k.regs = f->live_regs;
   k.smem += dynamic_smem;
   if ((size_t)k.smem > (size_t)g_gpu->shared_mem_per_block()) return 0;
   return max_cta(&k, block_threads, g_gpu->wrp_size(), g_gpu->threads_per_core(),
                  g_gpu->shared_mem_size(), g_gpu->num_registers_per_core(),
                  g_gpu->max_cta_per_core());
+}
+
+// ------------------------------------------------------------- timing
+// A launch in GPGPU-Sim's timing model: the kernel goes to the model GPU and
+// the driver calls cycle() until it is done, or until the limit of cycles.
+// The model is the one in gpgpusim.config. Its cycles are cycles of this
+// model GPU, not times of a real GPU. Patch 0023 records which block ran on
+// which SM, what each warp did in each cycle, and the caches.
+bool g_timing = false;
+unsigned long long g_timing_limit = 0;
+bool g_timing_broken = false;  // a launch was stopped at the limit
+std::string g_timing_report;   // JSON records since the last take
+
+int timed_launch(kernel_info_t *kernel, unsigned registers, unsigned blocks_per_sm) {
+  if (g_timing_broken) { delete kernel; return SIM_LAUNCH_FAILED; }
+  // The functional launch finds the reconvergence points (and so decodes the
+  // instructions) itself; the timing model expects them done.
+  function_info *entry = kernel->entry();
+  if (!entry->is_pdom_set()) {
+    entry->do_pdom();
+    entry->set_pdom();
+  }
+  g_gpu->init();
+  g_timing_record.begin(g_gpu->get_config().num_shader());
+  g_timing_record.on = true;
+  g_gpu->record_caches();
+  g_gpu->launch(kernel);
+  bool stopped = false;
+  while (g_gpu->active()) {
+    if (g_timing_limit && g_gpu->gpu_sim_cycle >= g_timing_limit) { stopped = true; break; }
+    g_gpu->cycle();
+  }
+  const bool finished = kernel->done();
+  const unsigned long long cycles = g_gpu->gpu_sim_cycle, insn = g_gpu->gpu_sim_insn;
+  g_gpu->record_caches();
+  g_timing_record.on = false;
+  while (g_gpu->finished_kernel()) {
+  }
+  g_gpu->update_stats();
+  char record[320];
+  snprintf(record, sizeof record,
+           "{\"kernel\":\"%s\",\"cycles\":%llu,\"threadInstructions\":%llu,\"finished\":%s,"
+           "\"registers\":%u,\"blocksPerSM\":%u,\"sms\":%u,",
+           kernel->name().c_str(), cycles, insn, finished ? "true" : "false", registers,
+           blocks_per_sm, g_gpu->get_config().num_shader());
+  if (!g_timing_report.empty()) g_timing_report += ",";
+  g_timing_report += record;
+  g_timing_report += g_timing_record.json();
+  g_timing_report += "}";
+  if (!finished) {
+    // The model still holds the kernel's blocks: keep the kernel, refuse
+    // every later timed launch.
+    g_timing_broken = true;
+    return stopped ? SIM_LAUNCH_FAILED : SIM_UNKNOWN;
+  }
+  const bool split_warp = kernel->m_split_warp;
+  delete kernel;
+  return split_warp ? SIM_NOT_SUPPORTED : SIM_SUCCESS;
 }
 
 int launch(sim_function function, unsigned gx, unsigned gy, unsigned gz,
@@ -924,6 +1196,23 @@ int launch(sim_function function, unsigned gx, unsigned gy, unsigned gz,
   // path does (gpgpu_sim::functional_launch): instructions such as shfl and
   // the mma family read the warp from the instruction differently in that
   // mode, and assert otherwise.
+  if (g_timing && !cooperative) {
+    // The timing model stops the whole simulator when no block fits on an
+    // SM (with the registers the driver counts): refuse the launch instead.
+    const unsigned blocks_per_sm = occupancy(f, bx * by * bz, shared_bytes, true);
+    if (!blocks_per_sm) {
+      delete kernel;
+      return SIM_LAUNCH_OUT_OF_RESOURCES;
+    }
+    // The timing model reads the kernel's registers from the entry: the
+    // live count while the launch runs, the declared count again after.
+    gpgpu_ptx_sim_info k = f->kinfo;
+    k.regs = f->live_regs;
+    f->info->set_kernel_info(k);
+    const int result = timed_launch(kernel, f->live_regs, blocks_per_sm);
+    f->info->set_kernel_info(f->kinfo);
+    return result;
+  }
   g_gpu->functional_launch(kernel);
   g_ctx->func_sim->gpgpu_opencl_ptx_sim_main_func(kernel);
   g_gpu->finish_functional_sim(kernel);
@@ -994,6 +1283,22 @@ void register_ptx_function(const char *name, function_info *impl) {
 }
 
 extern "C" {
+
+// Trial 2: mode 1 runs the launches that follow in the timing model, at most
+// limit cycles each (0: no limit); mode 0 goes back to functional runs.
+int gpgpusim_timing_mode(int mode, unsigned int limit) {
+  if (mode != 0 && mode != 1) return SIM_INVALID_VALUE;
+  g_timing = mode == 1;
+  g_timing_limit = limit;
+  return SIM_SUCCESS;
+}
+
+const char *gpgpusim_timing_take(void) {
+  static std::string out;
+  out = "[" + g_timing_report + "]";
+  g_timing_report.clear();
+  return out.c_str();
+}
 
 // ------------------------------------------------------ initialisation
 
