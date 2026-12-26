@@ -293,6 +293,16 @@ From numpy-2.0.2.tar.gz, numpy/ma/LICENSE
 * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
+Overlap of memory
+From numpy-2.0.2.tar.gz, numpy/_core/src/common/mem_overlap.c
+This file's notice names the licence of NumPy, at the top of this file.
+==============================================================================
+
+Copyright (c) 2015 Pauli Virtanen
+  All rights reserved.
+  Licensed under 3-clause BSD license, see LICENSE.txt.
+
+==============================================================================
 Notices in single files of NumPy, dragon4 included
 From numpy-2.0.2.tar.gz, numpy/_core/src/multiarray/*, numpy/_core/src/npymath/*, numpy/_core/src/common/*, numpy/_core/src/umath/*.[ch]*, numpy/fft/*, numpy/random/src/*, numpy/_utils/*
 ==============================================================================

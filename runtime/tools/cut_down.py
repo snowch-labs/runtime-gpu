@@ -25,6 +25,7 @@ import tempfile
 
 LIST = 'FILES-REMOVED.txt'
 OTHER_TERMS = 'Made from files of NVIDIA, which have terms of their own. We do not hand it on.'
+NVIDIA_OWN = "NVIDIA's own files, not made from them. They have terms of their own. We do not hand them on."
 UNUSED = 'The build does not use it.'
 CACTI = 'The power model. The build does not use it, and some of its files have terms of their own.'
 
@@ -136,7 +137,7 @@ def numba(source, target):
     if sorted(gone) != sorted(n['never']):
         sys.exit('The original does not hold the files of the list. Look at the list again.')
     original = f"{n['original']}, SHA-256 {n['sha256']}"
-    entries.append((LIST, listing('Numba 0.68.1', original, [(path, OTHER_TERMS) for path in sorted(gone)]), None, False))
+    entries.append((LIST, listing('Numba 0.68.1', original, [(path, NVIDIA_OWN) for path in sorted(gone)]), None, False))
     pack(target, n['top'], entries, mtime)
 
 
