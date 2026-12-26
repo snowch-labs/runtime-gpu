@@ -170,7 +170,15 @@ own BSD files.
   all threads of the mask come together. If threads that should have met at
   `bar.warp.sync`, `shfl.sync`, `vote.sync` or `match.sync` come on different
   paths, the launch returns 801.
-  `tests/patches.test.mjs` checks 0018, 0020 and 0021; `tests/instructions` checks
+- **0022** counts, for each PTX instruction of a launch, how often a warp
+  executed it, the threads that executed it, the live threads of the warp
+  that waited meanwhile, the threads that its guard switched off, and for
+  global and constant memory the different 32-byte pieces and 128-byte
+  lines that the threads of one step touched. It is off until
+  `gpgpusim_counts_mode(1)`; `gpgpusim_counts_take()` gives the counts as
+  JSON. They are counts in this model GPU, not times. Loads and stores in
+  generic memory are not counted as memory.
+  `tests/patches.test.mjs` checks 0018, 0020, 0021 and 0022; `tests/instructions` checks
   0019 and all instructions that Numba programs may use.
 
 ## Licences

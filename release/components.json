@@ -87,7 +87,7 @@
     },
     {
       "name": "gpgpu-sim",
-      "title": "GPGPU-Sim, commit c3eeb6d, with 21 patches",
+      "title": "GPGPU-Sim, commit c3eeb6d, with 22 patches",
       "statement": "Changed: the patches are in runtime/recipes/gpgpu-sim/patches of the source archive. The configuration is the one for SM80_A100, set to 2 cores and 2 memory partitions, and it is not a model of that product. Files taken out: the list beside the source archive names each one with the reason.",
       "licences": [
         "BSD-3-Clause",

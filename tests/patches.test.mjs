@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Tests of GPGPU-Sim patches 0001-0013, 0017, 0018, 0020 and 0021 that run through the
+// Tests of GPGPU-Sim patches 0001-0013, 0017, 0018, 0020, 0021 and 0022 that run through the
 // driver: the standalone module cuda-sim.js/.wasm, as tests/driver.test.mjs
 // does. They are the "suggested new tests" of docs/clean-room/patches-spec.md
 // that need a kernel (tests/sim-units.test.mjs holds the ones that call the
@@ -1618,4 +1618,70 @@ it("0021", "vote.sync asks only the threads of its membermask (vote.sync)", asyn
   assert.equal(s.launch(f, 1, 32, [["u64", out]]), 0);
   const got = [...s.dtoh(Uint32Array, out, 128)];
   assert.deepEqual(got, Array.from({ length: 32 }, (_, lane) => lane < 16 ? [0xffff, 1, 1, 1] : [0xf0000, 0, 0, 0]).flat());
+});
+
+// ---------------------------------------------------------------- 0022
+
+it("0022", "counts of each warp: threads that work, wait or are switched off, and the memory pieces and lines they touch", async () => {
+  const s = await newSim();
+  const f = s.fn(s.load(header + `
+.visible .entry counted(.param .u64 a_param, .param .u64 o_param)
+{
+  .reg .b64 %rd<12>;
+  .reg .b32 %r<8>;
+  .reg .pred %p<4>;
+  ld.param.u64 %rd1, [a_param];
+  cvta.to.global.u64 %rd1, %rd1;
+  ld.param.u64 %rd2, [o_param];
+  cvta.to.global.u64 %rd2, %rd2;
+  mov.u32 %r1, %tid.x;
+  mul.wide.u32 %rd3, %r1, 4;
+  add.s64 %rd4, %rd1, %rd3;
+  ld.global.u32 %r2, [%rd4];
+  mul.wide.u32 %rd5, %r1, 128;
+  add.s64 %rd6, %rd1, %rd5;
+  ld.global.u32 %r3, [%rd6];
+  setp.lt.u32 %p1, %r1, 5;
+  add.s64 %rd7, %rd2, %rd3;
+  @%p1 st.global.u32 [%rd7], %r3;
+  @!%p1 bra skip;
+  st.global.u32 [%rd7+128], %r2;
+skip:
+  ret;
+}
+`), "counted");
+  const a = s.alloc(32 * 128), o = s.alloc(256);
+  s.htod(a, new Uint32Array(32 * 32).map((_, k) => k));
+  const take = () => JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_counts_take")));
+  const args = [["u64", a], ["u64", o]];
+
+  // Off by default: nothing is counted.
+  assert.equal(s.launch(f, 1, 32, args), 0);
+  assert.deepEqual(take(), []);
+
+  assert.equal(s.call("gpgpusim_counts_mode", 1), 0);
+  assert.equal(s.launch(f, 2, 32, args), 0);
+  const launches = take();
+  assert.equal(launches.length, 1);
+  assert.match(launches[0].kernel, /counted/);
+  const row = (start, nth = 0) => launches[0].instructions.filter(r => r.ptx.trim().startsWith(start))[nth];
+  const pick = r => [r.steps, r.active, r.idle, r.off, r.pieces, r.lines, r.space];
+  // Two warps, one in each block. Neighbouring 4-byte values: 4 pieces of 32 bytes in one line of 128.
+  assert.deepEqual(pick(row("ld.global.u32 %r2")), [2, 64, 0, 0, 8, 2, "global"]);
+  // 128 bytes apart: each thread its own piece and line.
+  assert.deepEqual(pick(row("ld.global.u32 %r3")), [2, 64, 0, 0, 64, 64, "global"]);
+  // A guard switches 27 threads off; a branch leaves 27 threads waiting.
+  assert.deepEqual(pick(row("@%p1 st.global")), [2, 10, 0, 54, 2, 2, "global"]);
+  assert.deepEqual(pick(row("st.global.u32 [%rd7+128]")), [2, 10, 54, 0, 2, 2, "global"]);
+  assert.deepEqual(pick(row("mov.u32")), [2, 64, 0, 0, 0, 0, ""]);
+  assert.ok(row("mov.u32").ptxLine > 0);
+  assert.deepEqual(launches[0].warps.map(w => w.warp), [0, 1]);
+  // take() empties the counts; mode 0 ends counting.
+  assert.deepEqual(take(), []);
+  assert.equal(s.call("gpgpusim_counts_mode", 0), 0);
+  assert.equal(s.launch(f, 1, 32, args), 0);
+  assert.deepEqual(take(), []);
+  // Counting changes no result.
+  assert.deepEqual([...s.dtoh(Uint32Array, o, 64)].slice(0, 5), [0, 32, 64, 96, 128]);
+  assert.deepEqual([...s.dtoh(Uint32Array, o, 64)].slice(32, 37), [0, 1, 2, 3, 4]);
 });
