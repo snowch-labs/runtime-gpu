@@ -1,0 +1,10 @@
+#!/bin/sh
+# gpucc FILE.cu [-o PROGRAM]: builds a C++ GPU program for runtime-linux.
+# The GPU part becomes PTX; the program carries it, wrapped as "PTX1" + text + NUL.
+set -e
+src=$1; out=${3:-a.out}; here=$(dirname "$0"); base=${src%.cu}
+clang -x cuda --cuda-device-only -nocudainc -nocudalib --cuda-gpu-arch=sm_70 -O2 -S -I"$here" "$src" -o "$base.ptx" 2> "$base.err" || { grep -v 'CUDA version' "$base.err" >&2; exit 1; }
+{ printf PTX1; cat "$base.ptx"; printf '\0'; } > "$base.bin"
+clang -x cuda --cuda-host-only -nocudainc -nocudalib -O1 -I"$here" -Xclang -fcuda-include-gpubinary -Xclang "$base.bin" -c "$src" -o "$base.o" 2> "$base.err" || { grep -v 'CUDA version' "$base.err" >&2; exit 1; }
+[ -f "$here/gpu-host.o" ] || gcc -O1 -c "$here/gpu-host.c" -o "$here/gpu-host.o"
+clang "$base.o" "$here/gpu-host.o" -o "$out"
