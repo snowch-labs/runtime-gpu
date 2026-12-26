@@ -264,7 +264,7 @@ export const totals = (manifest) => ({files: manifest.files.length,
 // - trace: the event {event: 'trace', ...} with traceId in run;
 // - network: the event {event: 'network', state, path} while files do not come;
 // - memory: the event {event: 'compiler', state}, and compiler: 'late' in start.
-export const FEATURES = Object.freeze(['numba', 'two-gpus', 'ready', 'trace', 'network', 'memory']);
+export const FEATURES = Object.freeze(['numba', 'two-gpus', 'ready', 'trace', 'network', 'memory', 'counts']);
 // The commands that go to the worker. INTERFACE.md describes them.
 const MACHINE = ['run', 'prepare'];
 // How long a program may run, if the page does not say.

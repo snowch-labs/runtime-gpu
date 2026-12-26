@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {validateExecutionTrace, windowTrace} from '../../runtime/js/execution-trace.mjs';
 import {open, run} from './site.mjs';
+import {validateCounts} from '../../runtime/js/launch-observation.mjs';
 
 if (!process.argv[2]) throw Error('usage: programs.mjs SITE');
 const all = process.env.ALL === '1';
@@ -218,6 +219,38 @@ print("PASS")
     assert.ok(validateExecutionTrace(trace, 'one', 'program'));
     assert.deepEqual(trace.events.filter(e => e.kind === 'launch').map(e => [e.grid, e.block]), [[[1, 1, 1], [1, 1, 1]], [[1, 1, 1], [1, 1, 1]]]);
     assert.equal(trace.events.at(-1).kind, 'finish');
+  },
+  async 'counts of each line, only when asked for'() {
+    await start();
+    const source = `import numpy as np
+from numba import cuda
+
+@cuda.jit
+def two_ways(a, c, d):
+    i = cuda.grid(1)
+    if i < 8:
+        c[i] = a[i] * 2
+    else:
+        d[i] = a[i] + 1
+
+a = cuda.to_device(np.arange(32, dtype=np.float32))
+c = cuda.to_device(np.zeros(32, np.float32))
+d = cuda.to_device(np.zeros(32, np.float32))
+two_ways[1, 32](a, c, d)
+print(c.copy_to_host()[:3], d.copy_to_host()[8:10])
+`;
+    const plain = await good(source);
+    assert.equal(plain.launchReport.launches[0].counts, undefined);
+    const counted = await good(source, {counts: true});
+    assert.equal(counted.stdout, plain.stdout);
+    const counts = validateCounts(counted.launchReport.launches[0].counts);
+    assert.ok(counts, JSON.stringify(counted.launchReport));
+    const line = n => counts.lines.find(row => row.line === n);
+    // 8 threads take the first branch while 24 wait, and the other way round.
+    assert.equal(line(8).idle / line(8).warpSteps, 24);
+    assert.equal(line(10).idle / line(10).warpSteps, 8);
+    assert.deepEqual(counts.warps.map(w => w.warp), [0]);
+    await assert.rejects(ask('run', {source, counts: 'yes'}));
   },
   async 'the names and the advice that a page chose'() {
     const alias = `import numba
