@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><script src="cuda-sim.js"></script>
+<script type="module">
+import { chain, matmul } from "./kernels.mjs";
+const changes = { "-gpgpu_kernel_launch_latency": "0", "-gpgpu_runtime_stat": "1000000000", "-gpgpu_memlatency_stat": "0", "-enable_ptx_file_line_stats": "0", "-gpgpu_cache:dl2": "S:32:128:8,L:B:m:L:X,A:192:4,32:0,32" };
+const base = await (await fetch("gpgpusim.config")).text();
+const config = base.split("\n").map((l) => { const k = l.trim().split(/\s+/)[0]; return k in changes ? `${k} ${changes[k]}` : l; }).join("\n");
+async function once(ptx, grid, block, arrays, n, timing) {
+  const m = await createCudaSim({ print() {}, printErr() {}, preRun: [(mod) => { mod.ENV.PTX_SIM_MODE_FUNC = "1"; }] });
+  m.FS.writeFile("/sim/gpgpusim.config", config); m.FS.chdir("/sim");
+  const out = m._malloc(64), u32 = (p) => new DataView(m.HEAPU8.buffer).getUint32(p, true);
+  const str = (t) => { const b = new TextEncoder().encode(t + "\0"), p = m._malloc(b.length); m.HEAPU8.set(b, p); return p; };
+  const ok = (r, w) => { if (r) throw Error(w + " " + r); };
+  ok(m._gpu_init(0), "init"); ok(m._gpu_device_primary_ctx_retain(out, 0), "retain"); ok(m._gpu_ctx_set_current(u32(out)), "ctx");
+  ok(m._gpu_module_load_data(out, str(ptx)), "load"); const mod = u32(out);
+  ok(m._gpu_module_get_function(out, mod, str(/\.entry\s+(\w+)/.exec(ptx)[1])), "fn"); const f = u32(out);
+  const ptrs = arrays.map((a) => { ok(m._gpu_mem_alloc(out, a.byteLength), "alloc"); const d = u32(out); const p = m._malloc(a.byteLength); m.HEAPU8.set(new Uint8Array(a.buffer), p); ok(m._gpu_memcpy_host_to_device(d, p, a.byteLength), "copy"); return d; });
+  const slots = m._malloc(16 * ptrs.length), table = slots + 8 * ptrs.length;
+  ptrs.forEach((d, k) => { const v = new DataView(m.HEAPU8.buffer); v.setBigUint64(slots + 8 * k, BigInt(d), true); v.setUint32(table + 4 * k, slots + 8 * k, true); });
+  ok(m._gpgpusim_timing_mode(timing, 0), "mode");
+  const [bx, by = 1] = [block].flat(), t0 = performance.now();
+  ok(m._gpu_launch_kernel(f, grid, 1, 1, bx, by, 1, 0, 0, table, 0), "launch");
+  const ms = performance.now() - t0;
+  const report = timing ? JSON.parse(m.UTF8ToString(m._gpgpusim_timing_take()))[0] : null;
+  return { ms: Math.round(ms), cycles: report?.cycles, heapMB: Math.round(m.HEAPU8.buffer.byteLength / 2 ** 20) };
+}
+const f32 = (n, k) => Float32Array.from({ length: n }, (_, i) => (i % k) - 2);
+const rows = [];
+for (const [name, ptx, grid, block, arrays] of [
+  ["chain of 64, 1 x 1,024", chain(64), 1, 1024, [new Float32Array(1024)]],
+  ["matmul 32 x 32, 1 x (32, 32)", matmul(32), 1, [32, 32], [f32(1024, 7), f32(1024, 5), new Float32Array(1024)]],
+  ["chain of 512, 1 x 1,024", chain(512), 1, 1024, [new Float32Array(1024)]],
+  ["matmul 64 x 64, 4 x (64, 16): 4,096 threads", matmul(64), 4, [64, 16], [f32(4096, 7), f32(4096, 5), new Float32Array(4096)]],
+]) for (const timing of [0, 1]) rows.push({ name, timing, ...(await once(ptx, grid, block, arrays, 0, timing)) });
+const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 2 ** 20) : null;
+document.title = "done"; window.result = { rows, jsHeapMB: mem };
+</script>

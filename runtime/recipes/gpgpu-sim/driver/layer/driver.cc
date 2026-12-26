@@ -903,6 +903,13 @@ int timed_launch(kernel_info_t *kernel) {
   const unsigned long long cycles = g_gpu->gpu_sim_cycle, insn = g_gpu->gpu_sim_insn;
   while (g_gpu->finished_kernel()) {
   }
+  // Trial only: the simulator's own statistics, printed, for a closer look.
+  if (getenv("GPU_TIMING_STATS")) {
+    printf("TIMING-STATS-BEGIN\n");
+    g_gpu->print_stats(kernel->get_streamID());
+    printf("TIMING-STATS-END\n");
+    fflush(stdout);
+  }
   g_gpu->update_stats();
   char record[256];
   snprintf(record, sizeof record,
@@ -972,7 +979,15 @@ int launch(sim_function function, unsigned gx, unsigned gy, unsigned gz,
   // path does (gpgpu_sim::functional_launch): instructions such as shfl and
   // the mma family read the warp from the instruction differently in that
   // mode, and assert otherwise.
-  if (g_timing && !cooperative) return timed_launch(kernel);
+  if (g_timing && !cooperative) {
+    // The timing model stops the whole simulator when no block fits on an
+    // SM (with the registers the driver counts): refuse the launch instead.
+    if (!occupancy(f, bx * by * bz, shared_bytes)) {
+      delete kernel;
+      return SIM_LAUNCH_OUT_OF_RESOURCES;
+    }
+    return timed_launch(kernel);
+  }
   g_gpu->functional_launch(kernel);
   g_ctx->func_sim->gpgpu_opencl_ptx_sim_main_func(kernel);
   g_gpu->finish_functional_sim(kernel);
