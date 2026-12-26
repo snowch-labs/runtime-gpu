@@ -194,9 +194,9 @@
       "version": "0.68.1, two files taken out",
       "licence": "BSD-2-Clause; also notices for single parts",
       "file": "numba-0.68.1-files-removed.tar.gz",
-      "url": "https://github.com/snowch-labs/runtime-gpu/releases/download/runtime-gpu-v0.1.0-rc.1/numba-0.68.1-files-removed.tar.gz",
-      "size": 2788084,
-      "sha256": "a80c8ee422ff7f9c9c9b11266ab166ea34a45c39d0609066331e40ff39334e72",
+      "url": "https://github.com/snowch-labs/runtime-gpu/releases/download/runtime-gpu-v0.1.0-rc.2/numba-0.68.1-files-removed.tar.gz",
+      "size": 2788094,
+      "sha256": "4bcba2ca04cac3215be4fa1369858a6697b5e4623be5c80bd3b6b1c713c76239",
       "part": "Numba",
       "licences": [
         "numba.txt"

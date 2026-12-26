@@ -200,6 +200,7 @@ function checkRun(data) {
       new Set(deviceUuids.map(id => id.toLowerCase())).size !== deviceUuids.length || visible.some(slot => slot >= deviceUuids.length))) {
     throw Error("Supply distinct GPU UUIDs for every visible simulator slot.");
   }
+  if (data.counts !== undefined && typeof data.counts !== "boolean") throw Error("counts is true or false.");
   const inventory = JSON.stringify(deviceUuids?.map(id => id.toLowerCase()) ?? []);
   if (mode !== "python") {
     if (boundInventory !== undefined && boundInventory !== inventory) throw Error("Stop and start the runtime to change the simulated GPU identities.");
@@ -227,7 +228,8 @@ async function run(data) {
     const watch = { now: () => execution.now(), mark: (kind, fields) => execution.mark(kind, JSON.parse(fields)),
       span: (kind, start, fields, outcome) => execution.measured(kind, start, JSON.parse(fields), outcome) };
     try {
-      return JSON.parse(runProgram(data.source, filename, watch, transport, JSON.stringify(data.visibleDevices) ?? null, data.driverVersion ?? null, inventory));
+      return JSON.parse(runProgram(data.source, filename, watch, transport, JSON.stringify(data.visibleDevices) ?? null, data.driverVersion ?? null, inventory,
+        JSON.stringify({ counts: data.counts === true && !data.unseen })));
     } catch (error) {
       // The simulator gave up, and that ends Python too.
       throw Object.assign(Error("The simulator stopped while it ran this program.\n" + String(error?.message ?? error).slice(-1500)), { fatal: true });

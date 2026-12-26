@@ -14,6 +14,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import ctypes
 from io import StringIO
 import json
+import linecache
 import os
 from pathlib import Path
 import re
@@ -273,6 +274,14 @@ def linked_module(modules):
             if existing is None or (getattr(existing, "is_declaration", False)
                                     and not getattr(item, "is_declaration", False)):
                 linked.globals[name] = item
+        # With line information each module has its own compile unit. LLVM
+        # drops all debug information when one of them is not listed.
+        units = helper.namedmetadata.get("llvm.dbg.cu")
+        if units is not None:
+            listed = linked.add_named_metadata("llvm.dbg.cu")
+            for unit in units.operands:
+                if all(unit is not other for other in listed.operands):
+                    listed.add(unit)
 
     order, seen = [], set()
 
@@ -331,6 +340,14 @@ def nvvm_replace(llvmir):
 
 
 RET = re.compile(r"^(\s*)(@!?%p\w+\s+)?ret(\.uni)?;", re.M)
+DEBUG_SECTION = re.compile(r"^\s*\.section\s+\.debug_\w+\s*\{[^}]*\}[ \t]*\n?", re.M)
+
+
+def debug_sections(ptx):
+    """With line information LLVM adds DWARF sections, which GPGPU-Sim's
+    parser does not take. The .file and .loc lines stay: they name the
+    program's lines."""
+    return DEBUG_SECTION.sub("", ptx)
 
 
 def single_exit(ptx):
@@ -584,7 +601,8 @@ def get_asm_str(self, cc=None):
     cc = self._ensure_cc(cc)
     if cc not in self._ptx_cache:
         ptx = _backend(warp_functions(half_functions(nvvm_replace(str(linked_module(list(self.modules)))))))
-        self._ptx_cache[cc] = float_tests(scalar_stores(single_exit(tested_instructions(known_functions(ptx)))))
+        self._ptx_cache[cc] = float_tests(scalar_stores(single_exit(tested_instructions(known_functions(
+            debug_sections(ptx))))))
         if RUN is not None:
             RUN.ptx.append(self._ptx_cache[cc])
     return self._ptx_cache[cc]
@@ -617,8 +635,11 @@ def pointer_device(pointer):
 class Run:
     """Launch records, PTX and execution-trace events for one program run."""
 
-    def __init__(self, events, visible, transport, driver_version):
+    def __init__(self, events, visible, transport, driver_version, counts=False):
         self.events = events
+        self.counts = counts       # count idle threads and memory requests of each launch
+        self.filename = "main.py"  # the program's file, as .file in the PTX names it
+        self.source = ""         # the program, while its kernels compile with line information
         self.transport = transport   # peer-link model for two-device runs
         self.visible = visible
         self.driver_version = driver_version
@@ -877,6 +898,21 @@ def deferred_bind(self):
 
 def observed_compile(self, sig):
     """Trace each kernel compiled in this run. Device functions compile inside it."""
+    if RUN is not None and RUN.counts and not RUN.compile_depth:
+        # The counts name the program's lines; .loc in the PTX leads to them.
+        # Numba finds a kernel's first line through its source: without it the
+        # lines are wrong, and Numba warns on the console. Error messages keep
+        # their usual form, so the source is known only while kernels compile.
+        self.targetoptions["lineinfo"] = True
+        linecache.cache[RUN.filename] = (len(RUN.source), None, RUN.source.splitlines(keepends=True), RUN.filename)
+        try:
+            return observed_compile_inner(self, sig)
+        finally:
+            linecache.cache.pop(RUN.filename, None)
+    return observed_compile_inner(self, sig)
+
+
+def observed_compile_inner(self, sig):
     if RUN is None or RUN.compile_depth or RUN.events is None:
         return compile_kernel(self, sig)
     before, compile_id = len(self.overloads), RUN.compiles + 1
@@ -944,16 +980,92 @@ def observed_launch(self, args, griddim, blockdim, stream=0, sharedmem=0):
     if id(self) in RUN.launched_kernels:
         RUN.mark("compileReuse", compileId=compile_id)
     RUN.kernel = (compile_id, grid, block)
+    taken = []
     try:
         result = launch_kernel(self, args, griddim, blockdim, stream, sharedmem)
     finally:
         RUN.kernel = None
+        if RUN.counts:
+            taken = counts_take()   # also after a failed launch, so that the next one starts empty
     RUN.launched_kernels.add(id(self))
     RUN.device_launches[device] += 1
-    RUN.launches.append({"ordinal": len(RUN.launches) + 1, "kernel": self.py_func.__name__,
-                         "grid": list(grid), "block": list(block),
-                         "totalThreads": block_threads * grid[0] * grid[1] * grid[2]})
+    record = {"ordinal": len(RUN.launches) + 1, "kernel": self.py_func.__name__,
+              "grid": list(grid), "block": list(block),
+              "totalThreads": block_threads * grid[0] * grid[1] * grid[2]}
+    if RUN.counts:
+        if record["ordinal"] <= MAX_COUNTED_LAUNCHES and len(taken) == 1:
+            record["counts"] = line_counts(taken[0], self._codelibrary.get_asm_str())
+    RUN.launches.append(record)
     return result
+
+
+MAX_COUNTED_LAUNCHES = 64   # later launches of a run carry no counts
+MAX_COUNTED_WARPS = 64      # the simulator keeps the counts of each warp for the first 64
+LOC = re.compile(r"^\s*\.loc\s+(\d+)\s+(\d+)\b")
+FILE = re.compile(r'^\s*\.file\s+(\d+)\s+"([^"]*)"')
+
+
+def counts_mode(mode):
+    driver.driver.lib.gpgpusim_counts_mode(ctypes.c_int(mode))
+
+
+def counts_take():
+    take = driver.driver.lib.gpgpusim_counts_take
+    take.restype = ctypes.c_char_p
+    return json.loads(take().decode("utf-8", "replace"))
+
+
+def python_lines(ptx, filename):
+    """For each PTX line (counted from 1), the line of the program that it
+    came from, or None. A .loc before an instruction names the line."""
+    # LLVM writes the .file lines at the end, after the .loc lines that use them.
+    files = {found[1]: found[2] for found in map(FILE.match, ptx.splitlines()) if found}
+    where, line = [None], None
+    for text in ptx.splitlines():
+        found = LOC.match(text)
+        if found:
+            name = files.get(found[1], "")
+            line = int(found[2]) if Path(name).name == filename and int(found[2]) > 0 else None
+        where.append(line)
+    return where
+
+
+def line_counts(launch, ptx):
+    """The simulator's counts of one launch, added up for each line of the program."""
+    where = python_lines(ptx, RUN.filename)
+    text = ptx.splitlines()
+    rows = {}
+
+    def line_of(record):
+        number = record.get("ptxLine", 0)
+        if 0 < number <= len(text) and text[number - 1].split() == record.get("ptx", "").split():
+            return where[number]
+        return None   # not an instruction of the PTX that this run made
+
+    lines, other = {}, [0] * 6
+    for record in launch["instructions"]:
+        line = line_of(record)
+        rows[record["pc"]] = line
+        values = [record[k] for k in ("steps", "active", "idle", "off", "pieces", "lines")]
+        target = other if line is None else lines.setdefault(line, [0] * 6)
+        for k, value in enumerate(values):
+            target[k] += value
+    keys = ("warpSteps", "active", "idle", "off", "requests", "cacheLines")
+    warps = []
+    for warp in launch["warps"][:MAX_COUNTED_WARPS]:
+        each = {}
+        for pc, values in warp["counts"].items():
+            line = rows.get(int(pc))
+            if line is None:
+                continue
+            target = each.setdefault(str(line), [0] * 6)
+            for k, value in enumerate(values):
+                target[k] += value
+        warps.append({"warp": warp["warp"], "lines": each})
+    return {"version": 1,
+            "lines": [{"line": line, **dict(zip(keys, values))} for line, values in sorted(lines.items())],
+            "other": dict(zip(keys, other)),
+            "warps": warps}
 
 
 dispatcher._Kernel.launch = observed_launch
@@ -1118,15 +1230,23 @@ def describe_error(error, filename):
     return text[-4500:]
 
 
-def run_program(source, filename, events=None, transport=None, visible_json=None, driver_version=None, inventory_json="[]"):
+def run_program(source, filename, events=None, transport=None, visible_json=None, driver_version=None, inventory_json="[]",
+                options_json="{}"):
     """Execute one program. Returns JSON with the console, launches and PTX.
-    With a transport, the program runs on two simulated GPUs."""
+    With a transport, the program runs on two simulated GPUs. options_json may
+    ask for {"counts": true}: each launch then carries the counts of each line."""
     global RUN
     console = Console()
+    options = json.loads(options_json or "{}")
     visible = tuple(json.loads(visible_json)) if visible_json is not None else ((0,) if transport is None else (0, 1))
     configure_devices(visible, transport, tuple(json.loads(inventory_json)))
-    RUN = Run(events, visible, transport, driver_version)
+    RUN = Run(events, visible, transport, driver_version, counts=bool(options.get("counts")) and bool(visible))
+    RUN.filename = filename
     run = RUN
+    if run.counts:
+        counts_mode(1)
+        counts_take()   # nothing left from before
+        run.source = source
     try:
         tree = compile(source, filename, "exec")
         scope = {"__name__": "__main__", "__builtins__": builtins}
@@ -1141,6 +1261,9 @@ def run_program(source, filename, events=None, transport=None, visible_json=None
     except SyntaxError:
         result = {"stdout": "", "error": traceback.format_exc(limit=0)[-4500:]}
     finally:
+        if run.counts:
+            counts_mode(0)
+            counts_take()
         RUN = None
         scope = None
     result.update(ptx="\n".join(run.ptx), launched=len(run.launches),

@@ -113,6 +113,8 @@ TEXTS = {
         whole('PocketFFT', NUMPY, 'numpy/fft/pocketfft/LICENSE.md'),
         whole('Random numbers', NUMPY, 'numpy/random/LICENSE.md'),
         whole('Masked arrays', NUMPY, 'numpy/ma/LICENSE'),
+        part('Overlap of memory', NUMPY, 'numpy/_core/src/common/mem_overlap.c', 'Copyright (c) 2015 Pauli Virtanen',
+             'see LICENSE.txt.', note="This file's notice names the licence of NumPy, at the top of this file."),
         blocks('Notices in single files of NumPy, dragon4 included', NUMPY, 'numpy/_core/src/multiarray/*',
                'numpy/_core/src/npymath/*', 'numpy/_core/src/common/*', 'numpy/_core/src/umath/*.[ch]*', 'numpy/fft/*',
                'numpy/random/src/*', 'numpy/_utils/*')]),

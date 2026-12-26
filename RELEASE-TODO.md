@@ -2,12 +2,6 @@
 
 Remove a line in the pull request that does it.
 
-## With the next version
-
-- `licences/numpy.txt`: add the notice of `mem_overlap.c`, copyright 2015 Pauli Virtanen.
-- `runtime/tools/cut_down.py`: Numba's two files taken out are NVIDIA's own files, not made from them.
-- The notices page says "what the course teaches". A reader there may not know of a course.
-
 ## Things that only GitHub can show
 
 - The Pages site and its status page, and a real takedown.

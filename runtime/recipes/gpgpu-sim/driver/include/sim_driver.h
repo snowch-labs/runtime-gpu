@@ -218,6 +218,12 @@ int gpgpusim_set_device_uuid(int slot, const void *bytes16);
 int gpgpusim_set_visible_devices(int count, int first, int second,
                                  unsigned int links);
 
+// Counts of each warp (patch 0022). Mode 0 is off, 1 counts the launches that
+// follow, 2 also asks GPGPU-Sim's timing model for its number of requests.
+// take() gives the counts since the last take() as JSON, and forgets them.
+int gpgpusim_counts_mode(int mode);
+const char *gpgpusim_counts_take(void);
+
 #ifdef __cplusplus
 }
 #endif

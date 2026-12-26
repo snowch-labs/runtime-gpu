@@ -22,6 +22,28 @@ export function snapshotLaunches(launches) {
   return {version:launchReportVersion, launches:launches.map(r=>launchRecord(r.ordinal,r.kernel,r.grid,r.block))};
 }
 
+// The counts of one launch, from a run with counts: true (INTERFACE.md, "Counts").
+// They are counts in the simulated GPU, never times. Gives a copy, or null.
+export const countKeys = Object.freeze(['warpSteps', 'active', 'idle', 'off', 'requests', 'cacheLines']);
+const count = n => Number.isSafeInteger(n) && n >= 0;
+const countRow = row => row && typeof row === 'object' && countKeys.every(k => count(row[k]));
+export function validateCounts(counts) {
+  if (counts?.version !== 1 || !Array.isArray(counts.lines) || !Array.isArray(counts.warps) || !countRow(counts.other)) return null;
+  let last = 0;
+  for (const row of counts.lines) {
+    if (!countRow(row) || !Number.isSafeInteger(row.line) || row.line <= last) return null;
+    last = row.line;
+  }
+  for (const warp of counts.warps) {
+    if (!count(warp?.warp) || !warp.lines || typeof warp.lines !== 'object' || Array.isArray(warp.lines)) return null;
+    for (const [line, values] of Object.entries(warp.lines))
+      if (!/^[1-9]\d*$/.test(line) || !Array.isArray(values) || values.length !== countKeys.length || !values.every(count)) return null;
+  }
+  const pick = row => Object.fromEntries(countKeys.map(k => [k, row[k]]));
+  return {version:1, lines:counts.lines.map(row=>({line:row.line, ...pick(row)})), other:pick(counts.other),
+    warps:counts.warps.map(w=>({warp:w.warp, lines:Object.fromEntries(Object.entries(w.lines).map(([l,v])=>[l,[...v]]))}))};
+}
+
 // Treat missing, malformed, legacy or mismatched records as unavailable rather than
 // interpreting them as zero launches. Copy arrays at each ownership boundary.
 export function validateLaunchReport(report, count) {
@@ -33,9 +55,11 @@ export function validateLaunchReport(report, count) {
           !Array.isArray(r.block) || r.block.length !== 3) throw new Error('Invalid dimensions or order');
       const copy = launchRecord(r.ordinal,r.kernel,r.grid,r.block);
       if (copy.totalThreads !== r.totalThreads) throw new Error('Invalid total');
-      return copy;
+      // Counts that do not pass are left out; the launch itself still counts.
+      const counts = r.counts === undefined ? null : validateCounts(r.counts);
+      return counts ? {...copy, counts} : copy;
     });
-    return snapshotLaunches(launches);
+    return {version:launchReportVersion, launches};
   } catch { return null; }
 }
 

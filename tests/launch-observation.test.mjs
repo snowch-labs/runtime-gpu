@@ -4,7 +4,7 @@
 // stays in the course.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {normalizeDimensions,launchRecord,snapshotLaunches,validateLaunchReport,bindLaunchReport,observationState} from '../runtime/js/launch-observation.mjs';
+import {normalizeDimensions,launchRecord,snapshotLaunches,validateLaunchReport,validateCounts,bindLaunchReport,observationState} from '../runtime/js/launch-observation.mjs';
 
 test('dimensions, schema, safe counts, identity, snapshots and terminal states',()=>{
   assert.deepEqual(normalizeDimensions(2),[2,1,1]);
@@ -32,3 +32,19 @@ test('dimensions, schema, safe counts, identity, snapshots and terminal states',
   for(const [props,expected] of [[{busy:true},'pending'],[{failure:true},'failed'],[{cancelled:true},'cancelled'],[{result:null},'empty'],[{result:{...result,error:true}},'failed'],[{result:{...result,runId:'other'}},'unavailable'],[{result:{source:'a',caseId:'three'}},'unavailable'],[{result:{...result,launchReport:{version:1,runId:'run-1',launches:[]}}},'zero']])assert.equal(state(props),expected);
 });
 
+
+test('counts of a launch: kept when well formed, left out when not',()=>{
+  // From a run of copy_column, a kernel that reads one column of a 32 x 32 array (patch 0022).
+  const counts={"version":1,"lines":[{"line":12,"warpSteps":5,"active":160,"idle":0,"off":0,"requests":0,"cacheLines":0},{"line":14,"warpSteps":7,"active":224,"idle":0,"off":0,"requests":0,"cacheLines":0},{"line":15,"warpSteps":7,"active":224,"idle":0,"off":0,"requests":36,"cacheLines":33}],"other":{"warpSteps":0,"active":0,"idle":0,"off":0,"requests":0,"cacheLines":0},"warps":[{"warp":0,"lines":{"12":[5,160,0,0,0,0],"14":[7,224,0,0,0,0],"15":[7,224,0,0,36,33]}}]};
+  const launch={ordinal:1,kernel:'copy_column',grid:[1,1,1],block:[32,1,1],totalThreads:32};
+  const report=validateLaunchReport({version:1,launches:[{...launch,counts}]});
+  assert.deepEqual(report.launches[0].counts,counts);
+  counts.lines[0].active=0;assert.notEqual(report.launches[0].counts.lines[0].active,0);
+  assert.deepEqual(validateCounts(counts).lines.map(r=>r.line),[12,14,15]);
+  for(const bad of [{...counts,version:2},{...counts,lines:[counts.lines[1],counts.lines[0]]},{...counts,lines:[{...counts.lines[0],idle:-1}]},
+    {...counts,other:{}},{...counts,warps:[{warp:0,lines:{x:[0,0,0,0,0,0]}}]},{...counts,warps:[{warp:0,lines:{'3':[1,2]}}]}]) {
+    assert.equal(validateCounts(bad),null);
+    assert.deepEqual(validateLaunchReport({version:1,launches:[{...launch,counts:bad}]}).launches[0],launch);
+  }
+  assert.deepEqual(validateLaunchReport({version:1,launches:[launch]}).launches[0],launch);
+});

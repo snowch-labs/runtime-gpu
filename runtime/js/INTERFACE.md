@@ -39,7 +39,7 @@ learner. Course and frame must have the same origin.
 **Python cannot be interrupted.** So Stop ends the whole runtime, and the next run needs a new
 `start`. With kept files that takes a few seconds.
 
-`features` is `numba`, `two-gpus`, `ready`, `trace`, `network` and `memory`. Look there before you
+`features` is `numba`, `two-gpus`, `ready`, `trace`, `network`, `memory` and `counts`. Look there before you
 use a command, and ignore fields that you do not know: a later version can have more of both.
 
 ### Codes
@@ -121,6 +121,7 @@ turn. `limit` does not apply to `prepare`.
 | `transportProfile` | for two GPUs: `nvlink` (if not given), `pcie` or `disconnected` |
 | `transportLinks` | in place of a profile: `{"0:1": {latencyUs, bandwidthGBps}, "1:0": null}` |
 | `traceId`, `traceOriginUs` | a text and a time from `clockUs()`. Both together turn the trace on |
+| `counts` | `true`: each launch carries the counts of each line of the program. See "Counts" |
 
 | In the result | Meaning |
 |---|---|
@@ -129,7 +130,7 @@ turn. `limit` does not apply to `prepare`.
 | `programError` | whether the program failed |
 | `ended`, `timeout` | both `true` when the program ran longer than `limit`. A new `start` is needed |
 | `ptx` | the PTX of the kernels |
-| `launched`, `launchReport` | whether a kernel ran; each launch with its grid and block |
+| `launched`, `launchReport` | whether a kernel ran; each launch with its grid and block, and `counts` when they were asked for |
 | `deviceReport`, `transportReport` | for two GPUs: the launches on each, and the copies between them |
 | `kernels` | `ready` and `compiled`: how many kernels had PTX, and how many were compiled here; `starts`; `compilerMs` |
 | `entries` | with `entries: true` |
@@ -147,6 +148,41 @@ again, and random numbers without a seed differ. PTX is kept until the runtime e
 with more than 200 different kernels is refused.
 
 The time that the compiler needs to load does not count towards `limit`.
+
+## Counts
+
+With `counts: true` in `run`, the simulated GPU counts what each warp does, and each launch in
+`launchReport` gets `counts`. **These are counts in this model GPU, not times.** They say nothing
+about the speed of a real GPU. Without `counts`, nothing is counted and nothing changes.
+
+```json
+{"version": 1,
+ "lines": [{"line": 15, "warpSteps": 7, "active": 224, "idle": 0, "off": 0, "requests": 36, "cacheLines": 33}],
+ "other": {"warpSteps": 0, "active": 0, "idle": 0, "off": 0, "requests": 0, "cacheLines": 0},
+ "warps": [{"warp": 0, "lines": {"15": [7, 224, 0, 0, 36, 33]}}]}
+```
+
+| Field | Meaning, added up over the GPU instructions of that line |
+|---|---|
+| `line` | a line of the program, counted from 1, in the order of the program |
+| `warpSteps` | how many times a warp executed one of its instructions |
+| `active` | threads that did the work, over all those steps |
+| `idle` | threads of the same warp that waited meanwhile, because a branch sent them another way. Threads that have ended do not count |
+| `off` | threads whose guard switched the instruction off (`@%p`), so that they did nothing in that step |
+| `requests` | for global and constant memory: the different 32-byte pieces that the threads of one step touched, over all steps. Neighbouring threads that read neighbouring values share them |
+| `cacheLines` | the same, for 128-byte lines |
+
+- `other` holds the instructions that the compiler did not tie to one line of the program, for example a load
+  that two branches share and that the compiler moved before the branch. The setup of a kernel is on the line
+  of its `def` or its decorator.
+- `warps` has the same six numbers, in the order of the table, by line, for each warp numbered 0 to 63. A warp's number is `block × warps in a block + warp in the block`, the block numbered x first.
+- Only the first 64 launches of a run carry counts.
+- Shared and local memory, and loads and stores through a generic address, are not counted as `requests`.
+- The kernels of such a run are compiled with line information, so their PTX has `.loc` and `.file` lines.
+  Their key in "Ready-made PTX" differs from that of a run without counts: make the entries with `counts: true`
+  for a lesson that uses counts.
+- Counting takes up to about a third more time. The output of the program is the same.
+- `launch-observation.mjs` has `validateCounts`, and `validateLaunchReport` keeps `counts` that pass it.
 
 ## Ready-made PTX
 
@@ -166,7 +202,7 @@ this runtime.** The entries belong to the course, not to this runtime.
   `validateExecutionTrace` checks the result. `traceState` says what to show for the text that is in the
   editor now. `chromeTrace` makes a file for a trace viewer. The times are those of the
   browser, never those of a GPU.
-- `launch-observation.mjs`: `validateLaunchReport` and `observationState`, the same for launches.
+- `launch-observation.mjs`: `validateLaunchReport` and `observationState`, the same for launches, and `validateCounts`.
 - `peer-transport.mjs`: `transportProfiles` and `bindPeerReport`. The times of copies between two
   GPUs come from the numbers in the profile. They are made up for teaching.
 

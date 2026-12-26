@@ -1,0 +1,302 @@
+From: runtime-gpu <noreply@github.com>
+Date: Sat, 26 Dec 2026 18:00:00 +0000
+Subject: [0022] Count idle threads and memory requests for each warp
+
+Off by default. gpgpusim_counts_mode(1) starts counting for the launches
+that follow, gpgpusim_counts_take() gives the counts as JSON and empties
+them. For each PTX instruction of a launch: how often a warp executed it,
+the threads that executed it, the live threads of the warp that waited
+meanwhile, the threads whose guard switched it off, and, for global and
+constant memory, the different 32-byte pieces and 128-byte lines that its
+threads touched in each step. Mode 2 also asks the timing model how many
+requests it would make. Kernels still run in functional mode, so these are
+counts, not times.
+---
+ src/cuda-sim/CMakeLists.txt |   1 +
+ src/cuda-sim/cuda-sim.cc    |  21 ++++++
+ src/cuda-sim/cuda-sim.h     |   1 +
+ src/cuda-sim/warp_counts.cc | 140 ++++++++++++++++++++++++++++++++++++
+ src/cuda-sim/warp_counts.h  |  49 +++++++++++++
+ 5 files changed, 212 insertions(+)
+ create mode 100644 src/cuda-sim/warp_counts.cc
+ create mode 100644 src/cuda-sim/warp_counts.h
+
+diff --git a/src/cuda-sim/CMakeLists.txt b/src/cuda-sim/CMakeLists.txt
+index 3378b77..fd74998 100644
+--- a/src/cuda-sim/CMakeLists.txt
++++ b/src/cuda-sim/CMakeLists.txt
+@@ -27,6 +27,7 @@ add_library(ptxsim STATIC
+             ptx_parser.cc
+             ptx_sim.cc
+             ptx-stats.cc
++            warp_counts.cc
+             decuda_pred_table/decuda_pred_table.cc
+             ${BISON_ptx_parser_OUTPUT_SOURCE} ${FLEX_ptx_lexer_OUTPUTS}
+             ${BISON_ptxinfo_parser_OUTPUT_SOURCE} ${FLEX_ptxinfo_lexer_OUTPUTS})
+diff --git a/src/cuda-sim/cuda-sim.cc b/src/cuda-sim/cuda-sim.cc
+index a9b7c4b..cbcdb32 100644
+--- a/src/cuda-sim/cuda-sim.cc
++++ b/src/cuda-sim/cuda-sim.cc
+@@ -54,6 +54,7 @@ typedef void *yyscan_t;
+ #include "ptx.tab.h"
+ #include "ptx_loader.h"
+ #include "ptx_parser.h"
++#include "warp_counts.h"
+ #include "ptx_sim.h"
+ 
+ int g_debug_execution = 0;
+@@ -2502,6 +2503,7 @@ void cuda_sim::gpgpu_cuda_ptx_sim_main_func(kernel_info_t &kernel,
+   printf(
+       "GPGPU-Sim: Performing Functional Simulation, executing kernel %s...\n",
+       kernel.name().c_str());
++  g_warp_counts.begin(kernel);
+ 
+   // using a shader core object for book keeping, it is not needed but as most
+   // function built for performance simulation need it we use it here
+@@ -2820,6 +2822,14 @@ void functionalCoreSim::open_grid_barrier() {
+     m_threadAtGridBarrier[i] = false;
+ }
+ 
++unsigned functionalCoreSim::first_live(unsigned warp_id) {
++  for (unsigned t = 0; t < m_warp_size; t++) {
++    ptx_thread_info *thread = m_thread[warp_id * m_warp_size + t];
++    if (thread != NULL && !thread->is_done()) return t;
++  }
++  return 0;
++}
++
+ void functionalCoreSim::executeWarp(unsigned i, bool &allAtBarrier,
+                                     bool &someOneLive) {
+   // A warp waiting at the grid barrier executes nothing, and does not hold
+@@ -2833,7 +2843,18 @@ void functionalCoreSim::executeWarp(unsigned i, bool &allAtBarrier,
+   }
+   if (!m_warpAtBarrier[i] && m_liveThreadCount[i] != 0) {
+     warp_inst_t inst = getExecuteWarp(i);
++    const active_mask_t before = inst.get_active_mask();
++    const unsigned live = m_liveThreadCount[i];
++    unsigned long long warp = 0;
++    if (g_warp_counts.mode) {  // the block is known only while threads live
++      const dim3 block = m_thread[i * m_warp_size + first_live(i)]->get_ctaid();
++      const dim3 grid = m_kernel->get_grid_dim();
++      warp = (block.x + (unsigned long long)grid.x *
++                            (block.y + (unsigned long long)grid.y * block.z)) *
++                 m_warp_count + i;
++    }
+     execute_warp_inst_t(inst, i);
++    if (g_warp_counts.mode) g_warp_counts.step(inst, before, live, warp);
+     if (inst.isatomic()) inst.do_atomic(true);
+     if (inst.op == BARRIER_OP || inst.op == MEMORY_BARRIER_OP)
+       m_warpAtBarrier[i] = true;
+diff --git a/src/cuda-sim/cuda-sim.h b/src/cuda-sim/cuda-sim.h
+index a20742f..26b1cdf 100644
+--- a/src/cuda-sim/cuda-sim.h
++++ b/src/cuda-sim/cuda-sim.h
+@@ -101,6 +101,7 @@ class functionalCoreSim : public core_t {
+ 
+  private:
+   void executeWarp(unsigned, bool &, bool &);
++  unsigned first_live(unsigned warp_id);
+   bool warp_waits_at_grid_barrier(unsigned warp_id);
+   // initializes threads in the CTA block which we are executing
+   void initializeCTA(unsigned ctaid_cp);
+diff --git a/src/cuda-sim/warp_counts.cc b/src/cuda-sim/warp_counts.cc
+new file mode 100644
+index 0000000..758da9d
+--- /dev/null
++++ b/src/cuda-sim/warp_counts.cc
+@@ -0,0 +1,140 @@
++#include "warp_counts.h"
++#include <cstdio>
++#include "../../libcuda/gpgpu_context.h"
++#include "ptx_ir.h"
++#include "ptx_sim.h"
++
++warp_counts_t g_warp_counts;
++static gpgpu_context *g_ctx;  // finds an instruction by its address
++
++void warp_count_t::add(const warp_count_t &o) {
++  steps += o.steps;
++  active += o.active;
++  idle += o.idle;
++  off += o.off;
++  pieces += o.pieces;
++  lines += o.lines;
++  model += o.model;
++}
++
++void warp_counts_t::begin(const kernel_info_t &kernel) {
++  if (!mode) return;
++  m_launches.push_back(launch_t());
++  g_ctx = kernel.entry()->gpgpu_ctx;
++  m_launches.back().kernel = kernel.entry()->get_name();
++}
++
++void warp_counts_t::step(const warp_inst_t &inst, const active_mask_t &before,
++                         unsigned live, unsigned long long warp) {
++  if (m_launches.empty()) return;
++  warp_count_t c;
++  c.steps = 1;
++  c.active = inst.get_active_mask().count();
++  c.off = before.count() - c.active;
++  // 'live' counts the threads that have not exited; it is never smaller.
++  c.idle = live > before.count() ? live - before.count() : 0;
++
++  const _memory_space_t space = inst.space.get_type();
++  const bool memory = inst.is_load() || inst.is_store() || inst.isatomic();
++  if (memory && c.active && (space == global_space || space == const_space)) {
++    std::set<new_addr_type> pieces, lines;
++    for (unsigned lane = 0; lane < before.size(); lane++) {
++      if (!inst.active(lane)) continue;
++      const new_addr_type first = inst.get_addr(lane);
++      const new_addr_type last = first + (inst.data_size ? inst.data_size : 1) - 1;
++      for (new_addr_type p = first / 32; p <= last / 32; p++) pieces.insert(p);
++      for (new_addr_type l = first / 128; l <= last / 128; l++) lines.insert(l);
++    }
++    c.pieces = pieces.size();
++    c.lines = lines.size();
++    if (mode == 2) {
++      warp_inst_t copy = inst;
++      copy.issue(inst.get_active_mask(), 0, 0, 0, 0, 0);
++      copy.generate_mem_accesses();
++      c.model = copy.accessq_count();
++    }
++  }
++
++  launch_t &launch = m_launches.back();
++  launch.total[inst.pc].add(c);
++  if (warp < MAX_WARPS) launch.warps[warp][inst.pc].add(c);
++}
++
++static std::string quoted(const std::string &text) {
++  std::string out = "\"";
++  for (char c : text) {
++    if (c == '"' || c == '\\') out += '\\';
++    if ((unsigned char)c < 0x20) c = ' ';
++    out += c;
++  }
++  return out + "\"";
++}
++
++static std::string record(unsigned pc, const warp_count_t &c) {
++  const ptx_instruction *pI =
++      g_ctx ? dynamic_cast<const ptx_instruction *>(g_ctx->ptx_fetch_inst(pc))
++            : NULL;
++  if (pI == NULL)
++    return "{\"pc\":" + std::to_string(pc) + ",\"ptxLine\":0}";
++  const char *space = "";
++  if (pI->has_memory_read() || pI->has_memory_write() || pI->isatomic())
++    switch (pI->get_space().get_type()) {
++      case global_space: space = "global"; break;
++      case shared_space: space = "shared"; break;
++      case local_space: space = "local"; break;
++      case const_space: space = "const"; break;
++      case generic_space: space = "generic"; break;
++      default: break;
++    }
++  char numbers[320];
++  snprintf(numbers, sizeof numbers,
++           "\"steps\":%llu,\"active\":%llu,\"idle\":%llu,\"off\":%llu,"
++           "\"pieces\":%llu,\"lines\":%llu,\"model\":%llu,\"space\":\"%s\"",
++           c.steps, c.active, c.idle, c.off, c.pieces, c.lines, c.model, space);
++  return "{\"pc\":" + std::to_string(pc) +
++         ",\"ptxLine\":" + std::to_string(pI->source_line()) + "," + numbers +
++         ",\"ptx\":" + quoted(pI->get_source()) + "}";
++}
++
++std::string warp_counts_t::take() {
++  std::string out = "[";
++  for (const launch_t &launch : m_launches) {
++    if (out.size() > 1) out += ",";
++    out += "{\"kernel\":" + quoted(launch.kernel) + ",\"instructions\":[";
++    const char *comma = "";
++    for (const auto &line : launch.total) {
++      out += comma + record(line.first, line.second);
++      comma = ",";
++    }
++    out += "],\"warps\":[";
++    comma = "";
++    for (const auto &warp : launch.warps) {
++      out += std::string(comma) + "{\"warp\":" + std::to_string(warp.first) + ",\"counts\":{";
++      const char *inner = "";
++      for (const auto &line : warp.second) {
++        const warp_count_t &c = line.second;
++        char row[200];
++        snprintf(row, sizeof row, "%s\"%u\":[%llu,%llu,%llu,%llu,%llu,%llu]", inner,
++                 line.first, c.steps, c.active, c.idle, c.off, c.pieces, c.lines);
++        out += row;
++        inner = ",";
++      }
++      out += "}}";
++      comma = ",";
++    }
++    out += "]}";
++  }
++  m_launches.clear();
++  return out + "]";
++}
++
++extern "C" int gpgpusim_counts_mode(int mode) {
++  g_warp_counts.mode = mode;
++  return 0;
++}
++
++extern "C" const char *gpgpusim_counts_take(void) {
++  static std::string taken;
++  taken = g_warp_counts.take();
++  return taken.c_str();
++}
+diff --git a/src/cuda-sim/warp_counts.h b/src/cuda-sim/warp_counts.h
+new file mode 100644
+index 0000000..c38a1a3
+--- /dev/null
++++ b/src/cuda-sim/warp_counts.h
+@@ -0,0 +1,49 @@
++// Counts of what each warp does while a kernel runs in functional mode:
++// threads that wait at a branch, and memory requests. Collected in
++// functionalCoreSim::executeWarp and handed to the caller as JSON.
++#ifndef WARP_COUNTS_H
++#define WARP_COUNTS_H
++
++#include <map>
++#include <set>
++#include <string>
++#include <vector>
++#include "../abstract_hardware_model.h"
++
++class ptx_instruction;
++
++// One PTX instruction, over all the warps that are added up in the record.
++struct warp_count_t {
++  unsigned long long steps = 0;      // times a warp executed it
++  unsigned long long active = 0;     // threads that executed it
++  unsigned long long idle = 0;       // live threads that waited meanwhile
++  unsigned long long off = 0;        // threads whose guard switched it off
++  unsigned long long pieces = 0;     // different 32-byte pieces per step
++  unsigned long long lines = 0;      // different 128-byte lines per step
++  unsigned long long model = 0;      // requests of generate_mem_accesses
++  void add(const warp_count_t &other);
++};
++
++class warp_counts_t {
++ public:
++  void begin(const kernel_info_t &kernel);
++  // 'inst' after execute_warp_inst_t; 'before' is its mask before it.
++  void step(const warp_inst_t &inst, const active_mask_t &before,
++            unsigned live, unsigned long long warp);
++  std::string take();
++  int mode = 0;  // 0 off, 1 count, 2 count and compare with the timing model
++
++ private:
++  struct launch_t {
++    std::string kernel;
++    std::map<unsigned, warp_count_t> total;  // by PTX instruction address
++    // The same for each of the first warps of the grid.
++    std::map<unsigned long long, std::map<unsigned, warp_count_t> > warps;
++  };
++  static const unsigned MAX_WARPS = 64;
++  std::vector<launch_t> m_launches;
++};
++
++extern warp_counts_t g_warp_counts;
++
++#endif
