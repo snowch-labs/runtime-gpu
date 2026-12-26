@@ -53,13 +53,13 @@
     },
     {
       "file": "simulated-gpu.so",
-      "size": 2526162,
-      "sha256": "a7ecf4018e55018a5f6dd27669ac0035ded0a0fb6cb7e49cff7fd504be882c24"
+      "size": 2541439,
+      "sha256": "1f73908571ffdb1165cecb94412a53576deb9de2c232e896a6b59572f722ca4a"
     },
     {
       "file": "worker.mjs",
-      "size": 105442,
-      "sha256": "740d08d79181a582cebf73a4919deb0fb23d7601b74bc8ba0e5589fef949374d"
+      "size": 105593,
+      "sha256": "7c3f57ecde703a8abce861b3818ceab98e5b7dc9e045e268621399ae46f61508"
     }
   ]
 }
