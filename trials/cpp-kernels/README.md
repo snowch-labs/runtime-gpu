@@ -17,3 +17,16 @@ A trial, not part of any release. Nothing here is served or built.
 | `q2.cjs`, `linux-sh.cjs` | Build and run a program through the bridge; run one shell script in Linux |
 
 Both runtimes are served from `/home/user/www` (their offline archives, unpacked).
+
+## Later additions
+
+| File | What it is |
+|---|---|
+| `q3.cjs` | Cost in a phone-sized Chromium (Pixel 7 profile): time, download, memory (PSS of the tab and of all Chrome, every 100 ms). `publish`, `measure` (Linux path), `phone` (no Linux) |
+| `add.x86` | `add.cu` built in Linux by `gpucc`: the lesson's own program, ready-made |
+| `build-wasm.sh` | The phone path: builds a lesson's own program ahead of time, PTX by Clang and the CPU part by Emscripten 3.1.58, to `page/NAME.js` and `.wasm` |
+| `page/gpu-line.mjs` | The GPU side of the line, shared by both pages |
+| `page/phone.html`, `page/phone.mjs` | The phone path: no Linux, `runtime-gpu` alone answers the program's lines |
+| `wrong/` | Wrong programs for question 4 |
+
+`gpu-host.c` has two ways to send a line: the serial line in Linux, or `Module.gpuLine` of the page when built by Emscripten.

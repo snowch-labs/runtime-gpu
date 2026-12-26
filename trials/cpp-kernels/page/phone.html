@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trial: a ready-made C++ GPU program, no Linux</title>
+<body><p>Trial page, phone path. Automation drives it through window.trial.</p>
+<script type="module">
+import {startGpu, log} from './gpu-line.mjs';
+import {runReady} from './phone.mjs';
+window.trial = {startGpu, runReady, log};
+window.trialReady = true;
+</script>

@@ -47,6 +47,27 @@ static size_t unb64(const char *in, unsigned char *out, size_t room) {
   return n;
 }
 
+// Send one request line, wait for the answer line "A code rest". Returns the code;
+// *rest points into a buffer that lives until the next request.
+static char *answer;
+static size_t answer_room;
+
+#ifdef __EMSCRIPTEN__
+// Built ahead of time for the page, without Linux: the page answers each line itself.
+#include <emscripten.h>
+EM_ASYNC_JS(char *, gpu_line, (const char *request), {
+  const answer = await Module.gpuLine(UTF8ToString(request));
+  return stringToNewUTF8(answer);
+});
+static int ask(const char *request, char **rest) {
+  char *a = gpu_line(request);
+  free(answer); answer = a;
+  char *after;
+  int code = (int)strtol(a + 2, &after, 10);
+  if (rest) *rest = *after ? after + 1 : after;
+  return code;
+}
+#else
 static void open_line(void) {
   if (line_fd >= 0) return;
   const char *path = getenv("GPU_LINE") ? getenv("GPU_LINE") : "/dev/ttyS2";
@@ -56,10 +77,6 @@ static void open_line(void) {
   if (tcgetattr(line_fd, &t) == 0) { cfmakeraw(&t); cfsetspeed(&t, B115200); tcsetattr(line_fd, TCSANOW, &t); }
 }
 
-// Send one request line, wait for the answer line "A code rest". Returns the code;
-// *rest points into a buffer that lives until the next request.
-static char *answer;
-static size_t answer_room;
 static int ask(const char *request, char **rest) {
   open_line();
   size_t n = strlen(request);
@@ -86,6 +103,7 @@ static int ask(const char *request, char **rest) {
   if (rest) *rest = *after ? after + 1 : after;
   return code;
 }
+#endif
 
 // An answer with a message: the page sends it in base64, and this prints it.
 static int failed(int code, char *rest) {
@@ -204,10 +222,11 @@ void **__cudaRegisterFatBinary(void *w) {
 }
 void __cudaRegisterFatBinaryEnd(void **handle) { (void)handle; }
 void __cudaUnregisterFatBinary(void **handle) { (void)handle; }
-void __cudaRegisterFunction(void **handle, const void *stub, char *device_name, const char *name,
+int __cudaRegisterFunction(void **handle, const void *stub, char *device_name, const char *name,
                             int limit, void *a, void *b, void *c, void *d, int *e) {
   (void)handle; (void)name; (void)limit; (void)a; (void)b; (void)c; (void)d; (void)e;
   if (kernel_count < 64) { kernels[kernel_count].stub = stub; kernels[kernel_count].name = device_name; kernel_count++; }
+  return 0;
 }
 void __cudaRegisterVar(void **handle, char *host, char *device, const char *name, int ext, size_t size, int constant, int global) {
   (void)handle; (void)host; (void)device; (void)name; (void)ext; (void)size; (void)constant; (void)global;
