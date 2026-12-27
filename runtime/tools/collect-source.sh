@@ -29,7 +29,7 @@ done
 # Git gives the group the right to write, and tar keeps that only when it runs as root. So say the modes here.
 T=$(mktemp -d); (cd "$ROOT" && git -c tar.umask=022 archive --prefix=runtime-gpu/ HEAD .) | tar xf - -C "$T"
 mkdir -p "$T/runtime-gpu/runtime/generated"
-cp "$B"/gpgpu-sim/out/record/parsers/* "$T/runtime-gpu/runtime/generated/"
+cp -r "$B"/gpgpu-sim/out/record/parsers/* "$T/runtime-gpu/runtime/generated/"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@1704067200 -C "$T" -cf - runtime-gpu | gzip -n9 >"$S/runtime-gpu-source.tar.gz"
 rm -rf "$T"
 python3 -I "$HERE/tools/linked.py" "$B" >"$S/linked-objects.txt"

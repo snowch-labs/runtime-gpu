@@ -193,6 +193,8 @@ own BSD files.
   The driver turns it on for launches after `gpgpusim_timing_mode(1, limit)`
   (driver spec 4.7); `gpgpusim_timing_take()` gives the record as JSON.
   They are cycles of this model GPU, not times of a real GPU.
+- **0024** replaces a short function of `src/gpgpu-sim/addrdec.cc`, the next power of two, whose comment
+  named a web page as its source, with one of our own. With 2 memory channels both give 2.
   `tests/patches.test.mjs` checks 0018 and 0020 to 0023; `tests/instructions` checks
   0019 and all instructions that Numba programs may use.
 

@@ -1,0 +1,6 @@
+The scanners that Flex wrote, inside libsimulated-gpu.so
+
+Flex 2.6.4 wrote three scanners from GPGPU-Sim's own grammars: two for PTX and one for the settings of the
+network. Flex's licence says: "Note that the "flex.skl" scanner skeleton carries no copyright notice. You are
+free to do whatever you please with scanners generated using flex; for them, you are not even bound by the
+above copyright." So they add no terms to those of GPGPU-Sim.

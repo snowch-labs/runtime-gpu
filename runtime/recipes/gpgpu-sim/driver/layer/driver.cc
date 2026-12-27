@@ -1006,7 +1006,11 @@ int load_module(sim_module *out, const void *image, unsigned num_options,
   std::string ptx = scalar_stores(single_exit(text));
   unsigned number = ++g_module_counter;
   char path[64];
+#ifdef __EMSCRIPTEN__
   snprintf(path, sizeof path, "/tmp/gpgpusim-module-%u.ptx", number);
+#else  // Linux: two programs may run at the same time.
+  snprintf(path, sizeof path, "/tmp/gpgpusim-module-%ld-%u.ptx", (long)getpid(), number);
+#endif
   FILE *file = fopen(path, "w");
   if (!file) {
     write_log(error_log, error_size, "Unable to write the module's PTX to /tmp.");

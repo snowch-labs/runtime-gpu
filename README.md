@@ -167,7 +167,7 @@ A pull request can change the tests that it must pass, and one from a fork can d
 nothing about a change to the check itself. **A person must read every change under `tests/` and `.github/`,** and ask
 why each changed or removed case is right.
 
-A change to the driver layer, to a patch or to the two files of the device maths needs a new comparison with the three
+A change to the driver layer, to a patch, to the two files of the device maths, or to `gpu.h` and `gpu-direct.c` needs a new comparison with the three
 files of GPGPU-Sim, by a session that did not write the change. The one who writes the change never opens them.
 
 ## Before a release
@@ -176,7 +176,9 @@ files of GPGPU-Sim, by a session that did not write the change. The one who writ
 
 ## Licence
 
-The original work here is under the MIT licence, in `LICENSE`. Every other part keeps its own licence. Each release
+The original work here is under the MIT licence, in `LICENSE`, except the files that go into learners' programs: `gpu.h`
+and `gpu-direct.c` in `runtime/recipes/gpgpu-sim-linux/programs/`, and the example programs in `tests/linux/programs/`, are
+under MIT-0, in `runtime/recipes/gpgpu-sim-linux/programs/MIT-0.txt`. Every other part keeps its own licence. Each release
 carries the complete source of every part, and a list of what was taken out of GPGPU-Sim and Numba.
 
 `frame.html`, `frame.mjs`, `sw.js`, `download.mjs`, the frame's tests and the tools in `tools/release/` began as files of

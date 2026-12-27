@@ -87,7 +87,7 @@
     },
     {
       "name": "gpgpu-sim",
-      "title": "GPGPU-Sim, commit c3eeb6d, with 23 patches",
+      "title": "GPGPU-Sim, commit c3eeb6d, with 24 patches",
       "statement": "Changed: the patches are in runtime/recipes/gpgpu-sim/patches of the source archive. The configuration is the one for SM80_A100, set to 2 cores and 2 memory partitions, with no wait before each kernel and an L2 of 256 KB, and it is not a model of that product. Files taken out: the list beside the source archive names each one with the reason.",
       "licences": [
         "BSD-3-Clause",
@@ -111,7 +111,7 @@
     },
     {
       "name": "bison-parsers",
-      "title": "The PTX parsers that GNU Bison and Flex wrote from GPGPU-Sim's grammars",
+      "title": "The parsers that GNU Bison and Flex wrote from GPGPU-Sim's grammars: PTX, and the settings of the network",
       "statement": "The written files are in runtime/generated of the source archive.",
       "licences": [
         "Bison-exception-2.2"

@@ -89,7 +89,7 @@ test('nothing from NVIDIA is in git, and the shortened archives name what was ta
 });
 test('no private address, work folder, session or model is named', () => {
   // Licence texts keep every address that their authors wrote.
-  const ours = files.filter(name => !name.startsWith('licences/'));
+  const ours = files.filter(name => !/^(licences|runtime\/recipes\/gpgpu-sim-linux\/notices-draft)\//.test(name));
   for (const name of ours) {
     const text = fs.readFileSync(at(name), 'utf8');
     for (const [address] of text.matchAll(/[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}\b/gi))

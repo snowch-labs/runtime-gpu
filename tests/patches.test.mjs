@@ -22,6 +22,8 @@ const present = existsSync(resolve(dir, "cuda-sim.js"));
 // On a server (CI) nothing may be skipped because the build is missing.
 if (process.env.CI && !present) throw Error(`no cuda-sim.js in ${dir}`);
 
+// Bytes of a pointer in the simulator: 4 in WebAssembly, 8 in the library for Linux (tests/linux/run.sh).
+const P = Number(process.env.GPGPUSIM_POINTER ?? 4);
 let factory, wasmModule;
 async function newSim() {
   if (!factory) {
@@ -85,12 +87,13 @@ class Sim {
   }
   // Each argument in its own 8-byte slot, pointed to from a table.
   params(args) {
-    const slots = this.m._malloc(12 * args.length + 8), table = slots + 8 * args.length;
+    const slots = this.m._malloc((8 + P) * args.length + 8), table = slots + 8 * args.length;
     args.forEach(([kind, value], k) => {
       const at = slots + 8 * k, v = this.view();
       if (kind === "u64") v.setBigUint64(at, BigInt(value), true);
       else v.setUint32(at, value, true);
-      v.setUint32(table + 4 * k, at, true);
+      v.setUint32(table + P * k, at, true);
+      if (P === 8) v.setUint32(table + P * k + 4, 0, true);
     });
     return table;
   }
