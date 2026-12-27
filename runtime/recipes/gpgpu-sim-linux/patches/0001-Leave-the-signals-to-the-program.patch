@@ -1,0 +1,61 @@
+Leave SIGSEGV and SIGABRT to the program
+
+For the library for Linux only. GPGPU-Sim sets handlers for these signals, which
+print a backtrace of the simulator and end the program. Inside another program
+they would also catch that program's own faults, and hide them. Under Emscripten
+patch 0005 of ../../gpgpu-sim already leaves them out.
+
+Written from GPGPU-Sim's BSD file src/gpgpu-sim/gpu-sim.cc, after the patches of
+../../gpgpu-sim.
+
+--- a/src/gpgpu-sim/gpu-sim.cc
++++ b/src/gpgpu-sim/gpu-sim.cc
+@@ -32,9 +32,6 @@
+ 
+ #include "gpu-sim.h"
+ 
+-#ifndef __EMSCRIPTEN__
+-#include <execinfo.h>  // not in musl
+-#endif
+ #include <math.h>
+ #include <signal.h>
+ #include <stdio.h>
+@@ -1029,38 +1026,8 @@
+   SST_gpgpu_reply_buffer.resize(m_shader_config->n_simt_clusters);
+ }
+ 
+-#ifdef __EMSCRIPTEN__
+-// No backtrace() under Emscripten (musl): leave crashes and abort() to the
+-// runtime, which reports them to the embedder.
+-static void install_crash_handlers() {}
+-#else
+-// Crash handler for debugging - prints backtrace on SIGSEGV/SIGABRT
+-static void crash_handler(int sig) {
+-  void *array[50];
+-  int size = backtrace(array, 50);
+-  const char *sig_name = (sig == SIGSEGV)   ? "SIGSEGV"
+-                         : (sig == SIGABRT) ? "SIGABRT"
+-                                            : "UNKNOWN";
+-  fprintf(stderr, "\n=== CRASH: %s (signal %d) ===\n", sig_name, sig);
+-  fprintf(stderr, "Backtrace:\n");
+-  backtrace_symbols_fd(array, size, STDERR_FILENO);
+-  fprintf(stderr, "=== END BACKTRACE ===\n");
+-  _exit(1);
+-}
+-
+-static void install_crash_handlers() {
+-  static bool installed = false;
+-  if (!installed) {
+-    signal(SIGSEGV, crash_handler);
+-    signal(SIGABRT, crash_handler);
+-    installed = true;
+-  }
+-}
+-#endif
+-
+ gpgpu_sim::gpgpu_sim(const gpgpu_sim_config &config, gpgpu_context *ctx)
+     : gpgpu_t(config, ctx), m_config(config) {
+-  install_crash_handlers();
+   gpgpu_ctx = ctx;
+   m_shader_config = &m_config.m_shader_config;
+   m_memory_config = &m_config.m_memory_config;

@@ -25,6 +25,9 @@ if (process.env.CI && !present) throw Error(`no cuda-sim.js in ${dir}`);
 const fixtures = new URL("./driver/", import.meta.url);
 const kernelsPtx = readFileSync(new URL("kernels.ptx", fixtures), "utf8");
 
+// Bytes of a pointer in the simulator: 4 in WebAssembly, 8 in the library for Linux (tests/linux/run.sh).
+const P = Number(process.env.GPGPUSIM_POINTER ?? 4);
+const words = (...v) => new Uint8Array((P === 8 ? BigUint64Array.from(v, BigInt) : Uint32Array.from(v)).buffer);
 const MiB = 1 << 20;
 const POOL = 64 * MiB;
 
@@ -97,8 +100,8 @@ class Sim {
     return this.u32();
   }
   memInfo() {
-    this.ok("gpu_mem_get_info", this.out, this.out + 4);
-    return { free: this.u32(), total: this.u32(this.out + 4) };
+    this.ok("gpu_mem_get_info", this.out, this.out + P);
+    return { free: this.u32(), total: this.u32(this.out + P) };
   }
   htod(dptr, typed, name = "gpu_memcpy_host_to_device") {
     const bytes = new Uint8Array(typed.buffer, typed.byteOffset, typed.byteLength);
@@ -118,7 +121,7 @@ class Sim {
   // Arguments: [kind, value] with kind u64/u32/s32/f32/f64; each in its own
   // 8-byte slot of a table, as both clients pass them.
   params(args) {
-    const slots = this.m._malloc(8 * args.length + 4 * args.length + 8);
+    const slots = this.m._malloc(8 * args.length + P * args.length + 8);
     const table = slots + 8 * args.length;
     args.forEach(([kind, value], k) => {
       const at = slots + 8 * k, v = this.view();
@@ -128,7 +131,8 @@ class Sim {
       else if (kind === "f32") v.setFloat32(at, value, true);
       else if (kind === "f64") v.setFloat64(at, value, true);
       else throw new Error(kind);
-      v.setUint32(table + 4 * k, at, true);
+      v.setUint32(table + P * k, at, true);
+      if (P === 8) v.setUint32(table + P * k + 4, 0, true);
     });
     return table;
   }
@@ -514,8 +518,8 @@ it("T-15 module isolation", async () => {
   s.start();
   const a = s.load(globalModule(1)), b = s.load(globalModule(2));
   const where = (module) => {
-    s.ok("gpu_module_get_global", s.out, s.out + 4, module, s.str("g"));
-    assert.equal(s.u32(s.out + 4), 4);
+    s.ok("gpu_module_get_global", s.out, s.out + P, module, s.str("g"));
+    assert.equal(s.u32(s.out + P), 4);
     return s.u32();
   };
   assert.notEqual(where(a), where(b));
@@ -574,16 +578,16 @@ it("T-18 load options", async () => {
   s.m.HEAPU8.fill(0xff, info, info + size);
   s.m.HEAPU8.fill(0xff, error, error + size);
   const options = s.bytes(new Uint8Array(Int32Array.of(3, 4, 5, 6, 12).buffer));
-  const values = s.bytes(new Uint8Array(Uint32Array.of(info, size, error, size, 1).buffer));
+  const values = s.bytes(words(info, size, error, size, 1));
   s.ok("gpu_module_load_data_ex", s.out, s.str(globalModule(3)), 5, options, values);
   for (const [buffer, slot] of [[info, 1], [error, 3]]) {
     const text = s.m.HEAPU8.slice(buffer, buffer + size);
     assert.ok(text.indexOf(0) >= 0 && text.indexOf(0) < size);
-    assert.ok(s.u32(values + 4 * slot) < size);
+    assert.ok(s.u32(values + P * slot) < size);
   }
   // Not PTX: INVALID_IMAGE, with a message in the error log. (The size
   // slots now hold the lengths written, so give the sizes again.)
-  const again = s.bytes(new Uint8Array(Uint32Array.of(info, size, error, size, 1).buffer));
+  const again = s.bytes(words(info, size, error, size, 1));
   assert.equal(s.call("gpu_module_load_data_ex", s.out, s.str("\x7fELF"), 5, options, again), 200);
   assert.ok(s.m.UTF8ToString(error).length > 0);
 });

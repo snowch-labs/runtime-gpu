@@ -6,7 +6,9 @@
 #   runtime/build.sh where      print the folders it would use, and build nothing
 #
 # Parts: gpgpu-sim, libm, nvptx, python-packages, and pages, which puts the
-# built files together in out/runtime. Without a PART: all, in this order. The work
+# built files together in out/runtime. Without a PART: all, in this order. One more part,
+# gpgpu-sim-linux, is built only when it is named: the simulator as a library for x86-64
+# Linux. No release of this repository holds it. The work
 # goes to build/ (or $BUILD), the archives to downloads/ (or $DOWNLOADS).
 # README.md says what is needed and how long it takes.
 set -euo pipefail
@@ -24,6 +26,7 @@ for part; do
   case $part in
     gpgpu-sim|python-packages) EMSDK_DIR=${EMSDK_3:-$B/emsdk-3.1.58} "$HERE/recipes/$part/build.sh" "$B/$part" ;;
     nvptx) EMSDK_DIR=${EMSDK_4:-$B/emsdk-4.0.20} "$HERE/recipes/$part/build.sh" "$B/$part" ;;
+    gpgpu-sim-linux) "$HERE/recipes/$part/build.sh" "$B/$part" ;;
     libm) "$HERE/recipes/$part/build.sh" "$B/$part" ;;
     pages) "$HERE/tools/pages.sh" "$B" "$O/runtime" ;;
     *) echo "no part $part" >&2; exit 2 ;;

@@ -43,8 +43,11 @@ set(GPGPUSIM_USE_POWER_MODEL OFF)
 
 include_directories(${ZLIB_INCLUDE_DIRS})
 
-# The build string normally comes from git; the wasm build fixes it.
-set(GPGPUSIM_BUILD_STRING "gpgpu-sim_git-commit-c3eeb6d_wasm-driver")
+# The build string normally comes from git; the wasm build fixes it. The build
+# for Linux gives its own.
+if(NOT GPGPUSIM_BUILD_STRING)
+  set(GPGPUSIM_BUILD_STRING "gpgpu-sim_git-commit-c3eeb6d_wasm-driver")
+endif()
 configure_file("${G}/version.in" "${CMAKE_BINARY_DIR}/detailed_version")
 add_custom_target(gen_build_string)
 

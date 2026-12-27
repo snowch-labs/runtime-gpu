@@ -28,6 +28,7 @@ let scratch, units;
 before(() => {
   if (skip) return;
   scratch = mkdtempSync(join(tmpdir(), "sim-units-"));
+  if (process.env.GPGPUSIM_UNITS) return;   // the program built for Linux, by tests/linux/run.sh
   const built = spawnSync("bash", [join(here, "build.sh"), work, join(scratch, "bin")],
     { encoding: "utf8", env: { ...process.env, EMSDK_DIR: emsdk } });
   assert.equal(built.status, 0, built.stderr);
@@ -42,7 +43,7 @@ function run(check, { config = [], stdin = "" } = {}) {
   const dir = mkdtempSync(join(scratch, `${check}-`));
   copyFileSync(join(work, "out", "gpgpusim.config"), join(dir, "gpgpusim.config"));
   for (const line of config) appendFileSync(join(dir, "gpgpusim.config"), `${line}\n`);
-  const r = spawnSync(process.execPath, [units, check], { cwd: dir, input: stdin, encoding: "utf8", timeout: 120_000 });
+  const r = spawnSync(...(process.env.GPGPUSIM_UNITS ? [process.env.GPGPUSIM_UNITS, [check]] : [process.execPath, [units, check]]), { cwd: dir, input: stdin, encoding: "utf8", timeout: 120_000 });
   const report = (r.stdout ?? "").split("\n").filter((l) => /^(PASS|FAIL)/.test(l)).join("\n");
   assert.equal(r.signal, null, `${check} did not finish (hung?)`);
   assert.equal(r.status, 0, `${check}: ${report || (r.stderr ?? "").slice(-2000)}`);
