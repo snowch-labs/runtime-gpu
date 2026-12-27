@@ -180,10 +180,12 @@ own BSD files.
   generic memory are not counted as memory.
 - **0023** records a launch in the timing model: which block ran on which
   SM, from which cycle to which; for each warp, in how many cycles of its
-  scheduler it issued, waited for a value, waited for memory, was ready
-  while another warp issued, was ready while its unit took nothing, waited
-  at a barrier, or had no decoded instruction; a timeline of the first 16
-  warps of SM 0; and the L1 and L2 accesses, hits and misses. It only reads
+  scheduler it issued, waited for a value, waited for memory or its
+  atomics, was ready while another warp of its scheduler issued, was ready
+  while its unit took nothing, waited at a barrier, had no decoded
+  instruction, or had issued its last instruction while its block went on;
+  a timeline of the first 16 warps of the SM that got the first block; and
+  the L1 and L2 accesses, hits and misses. It only reads
   the model's state. `gpgpu_sim::invalidate_caches()` empties the caches.
   The driver turns it on for launches after `gpgpusim_timing_mode(1, limit)`
   (driver spec 4.7); `gpgpusim_timing_take()` gives the record as JSON.

@@ -886,7 +886,7 @@ again:
   assert.equal(functional[1023], 1024);
   const [timed] = take();
   assert.equal(timed.kernel, "wide");
-  assert.equal(timed.finished, true);
+  assert.deepEqual([timed.finished, timed.stopped], [true, false]);
   assert.ok(timed.cycles > 0);
   assert.ok(timed.registers < 100, `registers ${timed.registers}`);
   assert.ok(timed.blocksPerSM >= 1);
@@ -898,6 +898,7 @@ again:
   // Stopped at the limit: 719, and every later timed launch too.
   s.ok("gpgpusim_timing_mode", 1, 100);
   assert.equal(s.launch(spin, 1, 32, [["u64", out]]), 719);
-  assert.equal(take()[0].finished, false);
+  const [stopped] = take();
+  assert.deepEqual([stopped.finished, stopped.stopped], [false, true]);
   assert.equal(s.launch(wide, 1, 32, [["u64", out]]), 719);
 });

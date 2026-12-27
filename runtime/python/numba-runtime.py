@@ -29,7 +29,7 @@ os.environ.update({
     "NUMBA_DISABLE_CUDA": "0",              # Numba disables CUDA on 32-bit hosts by default
     "NUMBA_CUDA_USE_NVIDIA_BINDING": "0",   # use the ctypes driver
     "NUMBA_CUDA_DRIVER": "/usr/lib/simulated-gpu.so",
-    "PTX_SIM_MODE_FUNC": "1",               # functional simulation, no timing model
+    "PTX_SIM_MODE_FUNC": "1",               # functional simulation; the driver's timing mode is apart
     # Teaching grids are small on purpose; the hint is for real GPUs.
     "NUMBA_CUDA_LOW_OCCUPANCY_WARNINGS": "0",
 })
@@ -639,7 +639,7 @@ class Run:
         self.events = events
         self.counts = counts       # count idle threads and memory requests of each launch
         self.cycles = cycles       # run each launch in the timing model of the model GPU
-        self.cycles_stopped = False  # a launch ran past CYCLE_LIMIT
+        self.cycles_stopped = False  # "limit": a launch ran past CYCLE_LIMIT; "model": the model stopped it
         self.filename = "main.py"  # the program's file, as .file in the PTX names it
         self.source = ""         # the program, while its kernels compile with line information
         self.transport = transport   # peer-link model for two-device runs
@@ -991,8 +991,9 @@ def observed_launch(self, args, griddim, blockdim, stream=0, sharedmem=0):
             taken = counts_take()   # also after a failed launch, so that the next one starts empty
         if RUN.cycles:
             timed = timing_take()
-            if any(not launch["finished"] for launch in timed):
-                RUN.cycles_stopped = True
+            for launch in timed:
+                if not launch["finished"]:
+                    RUN.cycles_stopped = "limit" if launch["stopped"] else "model"
     RUN.launched_kernels.add(id(self))
     RUN.device_launches[device] += 1
     record = {"ordinal": len(RUN.launches) + 1, "kernel": self.py_func.__name__,

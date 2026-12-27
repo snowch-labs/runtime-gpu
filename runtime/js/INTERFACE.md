@@ -188,39 +188,40 @@ about the speed of a real GPU. Without `counts`, nothing is counted and nothing 
 ## Cycles
 
 With `cycles: true` in `run`, each launch runs in GPGPU-Sim's timing model of the model GPU in
-`gpgpusim.config`: an A100-like SM, cut to 2 SMs and 2 memory channels, with an L2 of 256 KB. Each
+`gpgpusim.config`: GPGPU-Sim's SM80 configuration, cut to 2 SMs and 2 memory channels, with an L2 of
+256 KB; not a model of any real GPU. Each
 launch in `launchReport` gets `cycles`. **These are cycles of this model GPU, not times of a real
 GPU.** Write "in this model GPU" next to them, and never claim the speed of a real GPU. The results
 of the program are the same as without `cycles`.
 
 ```json
-{"version": 1, "cycles": 1181, "threadInstructions": 2944, "registers": 6, "blocksPerSM": 2, "sms": 2,
- "blockCount": 1, "blocks": [{"block": 0, "sm": 1, "start": 1, "end": 1180}],
- "warps": [{"block": 0, "warp": 0, "sm": 1, "issued": 92, "value": 589, "memory": 254,
-            "turn": 0, "unit": 0, "barrier": 0, "instruction": 1}],
- "timeline": [{"block": 0, "warp": 0, "steps": ".FFIVVVVVVVI..."}],
- "caches": {"l1": [{"accesses": 0, "hits": 0, "misses": 0, "onTheWay": 0},
-                   {"accesses": 2, "hits": 1, "misses": 1, "onTheWay": 0}],
-            "l2": {"accesses": 1, "hits": 0, "misses": 1, "onTheWay": 0}}}
+{"version": 1, "cycles": 783, "threadInstructions": 416, "registers": 8, "blocksPerSM": 32, "sms": 2,
+ "blockCount": 1, "blocks": [{"block": 0, "sm": 0, "start": 1, "end": 782}],
+ "warps": [{"block": 0, "warp": 0, "sm": 0, "issued": 13, "value": 33, "memory": 488, "turn": 0,
+            "unit": 0, "barrier": 0, "instruction": 1, "finishing": 247}],
+ "timeline": [{"block": 0, "warp": 0, "sm": 0, "steps": ".FIMMIIMMIIVVVVVIVVVVVVVI..."}],
+ "caches": {"l1": [{"accesses": 8, "hits": 0, "misses": 8, "onTheWay": 0},
+                   {"accesses": 0, "hits": 0, "misses": 0, "onTheWay": 0}],
+            "l2": {"accesses": 8, "hits": 0, "misses": 8, "onTheWay": 0}}}
 ```
 
 | Field | Meaning |
 |---|---|
 | `cycles` | from the start of the launch to the end of its last block |
 | `threadInstructions` | instructions executed, counted once for each thread that executed them |
-| `registers` | registers for each thread, as the model counts them: the most values alive at one time, a 64-bit value counting 2. A kernel that calls a function keeps the number its PTX declares |
-| `blocksPerSM` | how many blocks of this launch fit on one SM at once, with these registers and the shared memory |
-| `blocks`, `blockCount` | which SM ran each block, from which cycle to which, for the first 1,024 blocks; and how many blocks there were |
-| `warps` | for each warp, numbered in its block, the first 64 warps: in how many cycles of its scheduler it `issued` an instruction, waited for a `value` that an earlier instruction makes, waited for a value from `memory`, was ready while another warp had its `turn`, was ready while the `unit` it needs took nothing, waited at a `barrier` or a memory fence, or had no decoded `instruction` yet (at the start, and after a branch) |
-| `timeline` | one letter for each cycle, for the first 16 warps that SM 0 runs and its first 2,000 cycles: `I`, `V`, `M`, `T`, `U`, `B` and `F` in the order of the states above, `.` when the warp is not on the SM |
+| `registers` | registers that the model gives each thread: its own count, not a compiler's. The most values alive at one time, a 64-bit value counting 2, and at most the number the PTX declares (where a 64-bit register and a predicate count 1). A kernel that calls a function keeps the declared number |
+| `blocksPerSM` | how many blocks of this launch fit on one SM at once, with these registers and the shared memory, the launch's dynamic shared memory included |
+| `blocks`, `blockCount` | which SM ran each block, from which cycle to which, for the first 1,024 blocks; and how many blocks there were. Which SM gets the first block depends on the launches before |
+| `warps` | for the first 64 warps that the model scheduled, in that order, each numbered in its block: in how many cycles of its scheduler it `issued` an instruction, waited for a `value` that an earlier instruction makes, waited for `memory` (a read, or its atomics), was ready while another warp of its scheduler issued (`turn`), was ready while the `unit` it needs took nothing, waited at a `barrier` or a memory fence, had no decoded `instruction` yet (at the start, and after a branch), or had issued its last instruction while its block went on (`finishing`, until the block's last writes are done) |
+| `timeline` | one letter for each cycle, for the first 16 warps of the SM that got the launch's first block (`sm`) and its first 2,000 cycles: `I`, `V`, `M`, `T`, `U`, `B`, `F` and `E` in the order of the states above, `.` when the warp is not on the SM |
 | `caches` | for the L1 of each SM and for the whole L2: accesses, and of those the `hits`, the `misses`, and the accesses that found their line `onTheWay` from a miss before. A store is an access too |
 
 - Each SM has 4 schedulers, and each warp belongs to one of them. A warp's numbers add up to the cycles
-  from the start of its block to the cycle in which it issued its last instruction. Its block ends later,
-  once the block's writes to memory are done.
+  of its block, the first and the last included: `end - start + 1`.
 - Each run starts with empty caches. In a run, each launch starts with an empty L1, but the L2 keeps
   what earlier launches read and wrote: the same launch twice can take fewer cycles the second time.
-  Copies between the page and the GPU do not pass the L2.
+  Copies between the page and the GPU do not pass the L2: a line that a launch read still hits after
+  the page has copied new values into it.
 - The model keeps other state from launch to launch, such as the open rows of its memory. So the same
   program can take a few cycles more or fewer than in the run before. In one fresh runtime, the same
   runs give the same cycles.
@@ -228,8 +229,9 @@ of the program are the same as without `cycles`.
   warps or more about 5,000, in Node on a desktop computer. A launch of 8 blocks of 1,024 threads, each
   thread looping 2,000 times, took 74 seconds. Keep the launches of a lesson small.
 - A launch that runs more than 500,000 cycles is stopped. The run then fails with the code `crash`,
-  and the next run needs a new `start`.
-- Only the first 64 launches of a run carry cycles.
+  and the next run needs a new `start`. The same happens, with another message, if the model stops a
+  launch for a reason of its own.
+- Only the first 64 launches of a run carry cycles. Later launches still run in the slow timing model.
 - `launch-observation.mjs` has `validateCycles`, and `validateLaunchReport` keeps `cycles` that pass it.
 
 ## Ready-made PTX

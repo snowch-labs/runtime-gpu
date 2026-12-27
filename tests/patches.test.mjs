@@ -1734,12 +1734,18 @@ ${"  fma.rn.f32 %f1, %f1, 0f3F800347, 0f3F000000;\n".repeat(n)}  cvt.rzi.u32.f32
   assert.ok(w.memory > 100, `memory ${w.memory}`);    // waiting for the load
   assert.deepEqual(long.blocks, [[0, w.sm, long.blocks[0][2], long.blocks[0][3]]]);
   assert.ok(long.blocks[0][3] > long.blocks[0][2]);
-  // The timeline: one letter for each cycle of the warp on SM 0.
-  if (w.sm === 0) {
-    const steps = long.timeline[0].steps;
-    assert.match(steps, /^[.IVMTUBF]+$/);
-    assert.equal([...steps].filter((c) => c === "I").length, w.issued);
-  }
+  // A warp's numbers cover its block from start to end: after its last
+  // instruction it is "finishing" until the block's store is done.
+  const span = (r, x) => { const b = r.blocks.find((b) => b[0] === x.block); return b[3] - b[2]; };
+  const sum = (x) => x.issued + x.value + x.memory + x.turn + x.unit + x.barrier + x.instruction + x.finishing;
+  assert.ok(w.finishing > 0);
+  assert.equal(sum(w), span(long, w) + 1);  // both the first and the last cycle
+  // The timeline: one letter for each cycle of the warp, on the SM of the
+  // launch's first block.
+  const [line] = long.timeline;
+  assert.deepEqual([line.block, line.warp, line.sm], [0, 0, w.sm]);
+  assert.match(line.steps, /^[.IVMTUBFE]+$/);
+  assert.equal([...line.steps].filter((c) => c === "I").length, w.issued);
   // One read and one write of 4 bytes: two L1 accesses, and the read misses.
   const l1 = long.caches.l1.reduce((a, c) => a + c.accesses, 0);
   const l1Misses = long.caches.l1.reduce((a, c) => a + c.misses, 0);
@@ -1759,6 +1765,7 @@ ${"  fma.rn.f32 %f1, %f1, 0f3F800347, 0f3F000000;\n".repeat(n)}  cvt.rzi.u32.f32
   assert.ok(many.warps.some((x) => x.barrier > 0));
   assert.ok(many.warps.every((x) => x.issued === many.warps[0].issued));
   assert.equal(many.timeline.length, 16);
+  for (const x of many.warps) assert.equal(sum(x), span(many, x) + 1, JSON.stringify(x));
   for (const c of [...many.caches.l1, many.caches.l2])
     assert.equal(c.hits + c.misses + c.onTheWay, c.accesses);
 
@@ -1776,8 +1783,67 @@ ${"  fma.rn.f32 %f1, %f1, 0f3F800347, 0f3F000000;\n".repeat(n)}  cvt.rzi.u32.f32
   assert.equal(l2(), 0);
   s.ok("gpgpusim_timing_mode", 1, 0);
   assert.equal(l2(), first);
+  // Blocks go to the SMs in turn, from launch to launch: the timeline follows
+  // the first block, so each one-block launch has one.
+  for (const r of [0, 1].map(() => { assert.equal(s.launch(f2, 1, 32, [["u64", o]]), 0);
+    return JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")))[0]; }))
+    assert.deepEqual([r.timeline.length, r.timeline[0].sm], [1, r.blocks[0][1]]);
   // Functional again: nothing more in the record.
   s.ok("gpgpusim_timing_mode", 0, 0);
   assert.equal(s.launch(s.fn(s.load(chain(1)), "chain"), 1, 32, [["u64", o]]), 0);
   assert.equal(s.m.UTF8ToString(s.call("gpgpusim_timing_take")), "[]");
+
+  // A warp that waits for its atomics waits for memory.
+  {
+    const s = await newSim();
+    const o = s.alloc(4096);
+    const f = s.fn(s.load(header + `
+.visible .entry adds(.param .u64 o_param)
+{
+  .reg .pred %p<2>;
+  .reg .b64 %rd<2>;
+  .reg .b32 %r<4>;
+  ld.param.u64 %rd1, [o_param];
+  cvta.to.global.u64 %rd1, %rd1;
+  mov.u32 %r1, 0;
+LOOP:
+  atom.global.add.u32 %r2, [%rd1], 1;
+  add.u32 %r1, %r1, 1;
+  setp.lt.u32 %p1, %r1, 20;
+  @%p1 bra LOOP;
+  ret;
+}
+`), "adds");
+    s.ok("gpgpusim_timing_mode", 1, 0);
+    assert.equal(s.launch(f, 1, 128, [["u64", o]]), 0);
+    const [r] = JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")));
+    for (const x of r.warps) assert.ok(x.memory > x.unit + x.turn, JSON.stringify(x));
+  }
+
+  // Dynamic shared memory counts in the model as in blocksPerSM: with 47 KB
+  // for each block, 3 fit on an SM, so blocks 7 and 8 wait for one to end.
+  {
+    const s = await newSim();
+    const o = s.alloc(4096);
+    const f = s.fn(s.load(chain(4)), "chain");
+    s.ok("gpgpusim_timing_mode", 1, 0);
+    assert.equal(s.launch(f, 8, 64, [["u64", o]], {shared: 47 * 1024}), 0);
+    const [r] = JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")));
+    assert.equal(r.blocksPerSM, 3);
+    const starts = r.blocks.map((b) => b[2]).sort((a, b) => a - b);
+    const firstEnd = Math.min(...r.blocks.map((b) => b[3]));
+    assert.ok(starts[5] < firstEnd && starts[6] >= firstEnd, JSON.stringify(r.blocks));
+  }
+
+  // A long name (Numba's are often 200 characters and more) keeps the record whole.
+  {
+    const s = await newSim();
+    const o = s.alloc(4096);
+    const name = "_ZN8__main__" + "x".repeat(290);
+    const f = s.fn(s.load(chain(1).replace(".entry chain(", `.entry ${name}(`)), name);
+    s.ok("gpgpusim_timing_mode", 1, 0);
+    assert.equal(s.launch(f, 1, 32, [["u64", o]]), 0);
+    const [r] = JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")));
+    assert.deepEqual([r.kernel, r.finished, r.stopped], [name, true, false]);
+  }
 });

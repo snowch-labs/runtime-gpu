@@ -257,16 +257,18 @@ print(c.copy_to_host()[:3], d.copy_to_host()[8:10])
     const source = `import numpy as np
 from numba import cuda
 
+# Five arrays give the kernel a long name in the PTX (more than 300 characters).
 @cuda.jit
-def scale(a, out):
+def scale(a, b, c, d, out):
     i = cuda.grid(1)
     if i < a.size:
-        out[i] = a[i] * 2
+        out[i] = a[i] * 2 + b[0] + c[0] + d[0]
 
 a = cuda.to_device(np.arange(4096, dtype=np.float32))
+z = cuda.to_device(np.zeros(1, dtype=np.float32))
 out = cuda.device_array_like(a)
-scale[4, 1024](a, out)
-scale[4, 1024](a, out)
+scale[4, 1024](a, z, z, z, out)
+scale[4, 1024](a, z, z, z, out)
 print(out.copy_to_host()[:3], out.copy_to_host()[-1])
 `;
     const plain = await good(source);
@@ -280,6 +282,13 @@ print(out.copy_to_host()[:3], out.copy_to_host()[-1])
     assert.ok(first.blocksPerSM >= 2, String(first.blocksPerSM));
     assert.equal(first.warps.length, 64);
     assert.ok(first.cycles > 0 && first.threadInstructions > 4096);
+    // Each warp's numbers cover its block, and the timeline follows the first block.
+    const states = w => ['issued', 'value', 'memory', 'turn', 'unit', 'barrier', 'instruction', 'finishing'].reduce((n, k) => n + w[k], 0);
+    for (const w of first.warps) {
+      const b = first.blocks.find(b => b.block === w.block);
+      assert.equal(states(w), b.end - b.start + 1, JSON.stringify(w));
+    }
+    assert.ok(first.timeline.length > 0 && first.timeline[0].sm === first.blocks[0].sm);
     // The second launch finds in the L2 what the first read and wrote.
     assert.ok(first.caches.l2.misses > 0);
     assert.ok(second.caches.l2.hits > first.caches.l2.hits);

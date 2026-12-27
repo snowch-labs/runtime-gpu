@@ -46,7 +46,7 @@ export function validateCounts(counts) {
 
 // The cycles of one launch, from a run with cycles: true (INTERFACE.md, "Cycles").
 // They are cycles of this model GPU, not times of a real GPU. Gives a copy, or null.
-export const warpStates = Object.freeze(['issued', 'value', 'memory', 'turn', 'unit', 'barrier', 'instruction']);
+export const warpStates = Object.freeze(['issued', 'value', 'memory', 'turn', 'unit', 'barrier', 'instruction', 'finishing']);
 const cacheKeys = ['accesses', 'hits', 'misses', 'onTheWay'];
 const cacheRow = c => c && typeof c === 'object' && cacheKeys.every(k => count(c[k])) &&
   c.hits + c.misses + c.onTheWay === c.accesses;
@@ -61,13 +61,14 @@ export function validateCycles(cycles) {
   for (const w of cycles.warps)
     if (!w || !['block', 'warp', 'sm', ...warpStates].every(k => count(w[k])) || w.sm >= cycles.sms) return null;
   for (const t of cycles.timeline)
-    if (!t || !count(t.block) || !count(t.warp) || typeof t.steps !== 'string' || !/^[.IVMTUBF]*$/.test(t.steps)) return null;
+    if (!t || !count(t.block) || !count(t.warp) || !count(t.sm) || t.sm >= cycles.sms || typeof t.steps !== 'string' ||
+        !/^[.IVMTUBFE]*$/.test(t.steps)) return null;
   if (cycles.caches.l1.length !== cycles.sms || !cycles.caches.l1.every(cacheRow)) return null;
   const pickCache = c => Object.fromEntries(cacheKeys.map(k => [k, c[k]]));
   return {version:1, ...Object.fromEntries(top.map(k => [k, cycles[k]])),
     blocks:cycles.blocks.map(b=>({block:b.block, sm:b.sm, start:b.start, end:b.end})),
     warps:cycles.warps.map(w=>Object.fromEntries(['block', 'warp', 'sm', ...warpStates].map(k => [k, w[k]]))),
-    timeline:cycles.timeline.map(t=>({block:t.block, warp:t.warp, steps:t.steps})),
+    timeline:cycles.timeline.map(t=>({block:t.block, warp:t.warp, sm:t.sm, steps:t.steps})),
     caches:{l1:cycles.caches.l1.map(pickCache), l2:pickCache(cycles.caches.l2)}};
 }
 

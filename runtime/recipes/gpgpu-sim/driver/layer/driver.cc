@@ -1124,12 +1124,15 @@ int timed_launch(kernel_info_t *kernel, unsigned registers, unsigned blocks_per_
   while (g_gpu->finished_kernel()) {
   }
   g_gpu->update_stats();
-  char record[320];
-  snprintf(record, sizeof record,
-           "{\"kernel\":\"%s\",\"cycles\":%llu,\"threadInstructions\":%llu,\"finished\":%s,"
+  // A kernel's name can be long (Numba's are often 200 characters and more).
+  std::string record = "{\"kernel\":\"" + kernel->name() + "\"";
+  char numbers[256];
+  snprintf(numbers, sizeof numbers,
+           ",\"cycles\":%llu,\"threadInstructions\":%llu,\"finished\":%s,\"stopped\":%s,"
            "\"registers\":%u,\"blocksPerSM\":%u,\"sms\":%u,",
-           kernel->name().c_str(), cycles, insn, finished ? "true" : "false", registers,
+           cycles, insn, finished ? "true" : "false", stopped ? "true" : "false", registers,
            blocks_per_sm, g_gpu->get_config().num_shader());
+  record += numbers;
   if (!g_timing_report.empty()) g_timing_report += ",";
   g_timing_report += record;
   g_timing_report += g_timing_record.json();
@@ -1206,8 +1209,11 @@ int launch(sim_function function, unsigned gx, unsigned gy, unsigned gz,
     }
     // The timing model reads the kernel's registers from the entry: the
     // live count while the launch runs, the declared count again after.
+    // The model reads its shared memory from there too: add the launch's
+    // dynamic shared memory, as the fit above does.
     gpgpu_ptx_sim_info k = f->kinfo;
     k.regs = f->live_regs;
+    k.smem = f->kinfo.smem + shared_bytes;
     f->info->set_kernel_info(k);
     const int result = timed_launch(kernel, f->live_regs, blocks_per_sm);
     f->info->set_kernel_info(f->kinfo);

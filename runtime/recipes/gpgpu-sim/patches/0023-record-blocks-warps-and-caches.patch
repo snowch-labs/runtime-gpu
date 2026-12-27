@@ -6,22 +6,25 @@ Off by default. While g_timing_record.on is set (the driver sets it for a
 timed launch), the timing model records which block ran on which SM and
 from which cycle to which; for each warp, in how many cycles of its
 scheduler it issued, waited for a value from an earlier instruction,
-waited for a value from memory, was ready while another warp issued, was
-ready while its unit took nothing, waited at a barrier or fence, or had no
-decoded instruction; one letter for each cycle of the first 16 warps of
-SM 0 for the first 2000 cycles; and the L1 and L2 accesses, hits and
-misses of the launch. It only reads the model's state, so the cycles stay
-as they were. gpgpu_sim::invalidate_caches() empties the L1s and the L2,
-which hold no data, only which lines are present. They are cycles of this model GPU, not times of a real GPU.
+waited for memory or for its atomics, was ready while another warp of its
+scheduler issued, was ready while its unit took nothing, waited at a
+barrier or fence, had no decoded instruction, or had issued its last
+instruction while its block went on; one letter for each cycle of the
+first 16 warps of the SM that got the launch's first block, for the first
+2000 cycles; and the L1 and L2 accesses, hits and misses of the launch.
+It only reads the model's state, so the cycles stay as they were.
+gpgpu_sim::invalidate_caches() empties the L1s and the L2, which hold no
+data, only which lines are present. They are cycles of this model GPU, not
+times of a real GPU.
 ---
  src/gpgpu-sim/CMakeLists.txt   |   1 +
- src/gpgpu-sim/gpu-sim.cc       |  27 ++++++
+ src/gpgpu-sim/gpu-sim.cc       |  27 +++++
  src/gpgpu-sim/gpu-sim.h        |   5 +
- src/gpgpu-sim/shader.cc        |  44 +++++++++
+ src/gpgpu-sim/shader.cc        |  47 +++++++++
  src/gpgpu-sim/shader.h         |   2 +
- src/gpgpu-sim/timing_record.cc | 168 +++++++++++++++++++++++++++++++++
- src/gpgpu-sim/timing_record.h  |  76 +++++++++++++++
- 7 files changed, 323 insertions(+)
+ src/gpgpu-sim/timing_record.cc | 175 +++++++++++++++++++++++++++++++++
+ src/gpgpu-sim/timing_record.h  |  78 +++++++++++++++
+ 7 files changed, 335 insertions(+)
  create mode 100644 src/gpgpu-sim/timing_record.cc
  create mode 100644 src/gpgpu-sim/timing_record.h
 
@@ -106,7 +109,7 @@ index 5dc595d..32f9d1a 100644
    void get_pdom_stack_top_info(unsigned sid, unsigned tid, unsigned *pc,
                                 unsigned *rpc);
 diff --git a/src/gpgpu-sim/shader.cc b/src/gpgpu-sim/shader.cc
-index c8dc920..9528ab2 100644
+index c8dc920..7ec44ac 100644
 --- a/src/gpgpu-sim/shader.cc
 +++ b/src/gpgpu-sim/shader.cc
 @@ -31,6 +31,7 @@
@@ -133,7 +136,7 @@ index c8dc920..9528ab2 100644
          SCHED_DPRINTF(
              "Warp (warp_id %u, dynamic_warp_id %u) issued %u instructions\n",
              (*iter)->get_warp_id(), (*iter)->get_dynamic_warp_id(), issued);
-@@ -1806,6 +1809,45 @@ void scheduler_unit::cycle() {
+@@ -1806,6 +1809,48 @@ void scheduler_unit::cycle() {
                                          // to memory)
    else if (!issued_inst)
      m_stats->shader_cycle_distro[2]++;  // pipeline stalled
@@ -151,12 +154,15 @@ index c8dc920..9528ab2 100644
 +    shd_warp_t *w = *iter;
 +    if (w == NULL) continue;
 +    const unsigned id = w->get_warp_id();
-+    // The warp that issued its last instruction is done from this cycle on.
-+    if ((int)id != issued_warp && (w->done_exit() || w->functional_done()))
-+      continue;
 +    char what;
 +    if ((int)id == issued_warp) {
 +      what = timing_record::ISSUED;
++    } else if (w->done_exit() || w->functional_done()) {
++      // Issued its last instruction: counted until its block ends (the record
++      // drops a warp whose block has ended).
++      what = timing_record::FINISHING;
++    } else if (w->get_n_atomic() > 0) {
++      what = timing_record::MEMORY;  // the scheduler waits for its atomics
 +    } else if (m_shader->warp_waiting_at_barrier(id) || w->get_membar()) {
 +      what = timing_record::BARRIER;
 +    } else if (w->ibuffer_empty() || w->ibuffer_next_inst() == NULL) {
@@ -179,7 +185,7 @@ index c8dc920..9528ab2 100644
  }
  
  void scheduler_unit::do_on_warp_issued(
-@@ -3898,6 +3940,8 @@ void shader_core_ctx::register_cta_thread_exit(unsigned cta_num,
+@@ -3898,6 +3943,8 @@ void shader_core_ctx::register_cta_thread_exit(unsigned cta_num,
    assert(m_cta_status[cta_num] > 0);
    m_cta_status[cta_num]--;
    if (!m_cta_status[cta_num]) {
@@ -203,10 +209,10 @@ index c1dc9a7..4b48c73 100644
    // higher order schedulers can take advantage of
 diff --git a/src/gpgpu-sim/timing_record.cc b/src/gpgpu-sim/timing_record.cc
 new file mode 100644
-index 0000000..3842215
+index 0000000..ca94960
 --- /dev/null
 +++ b/src/gpgpu-sim/timing_record.cc
-@@ -0,0 +1,168 @@
+@@ -0,0 +1,175 @@
 +// See timing_record.h (runtime-gpu, patch 0023).
 +#include "timing_record.h"
 +
@@ -217,7 +223,7 @@ index 0000000..3842215
 +timing_record g_timing_record;
 +
 +namespace {
-+const char kStates[] = "IVMTUBF";
++const char kStates[] = "IVMTUBFE";
 +int state_index(char what) {
 +  for (int i = 0; kStates[i]; i++)
 +    if (kStates[i] == what) return i;
@@ -227,6 +233,7 @@ index 0000000..3842215
 +
 +void timing_record::begin(unsigned sms) {
 +  m_sms = sms;
++  m_timeline_sm = -1;
 +  m_blocks.clear();
 +  m_blocks_all = 0;
 +  m_slots.clear();
@@ -251,6 +258,7 @@ index 0000000..3842215
 +    m_blocks.push_back({block, sm, cycle, cycle});
 +  }
 +  m_blocks_all++;
++  if (m_timeline_sm < 0) m_timeline_sm = (int)sm;
 +  m_slots[{sm, slot}] = s;
 +  for (unsigned w = first_warp; w < first_warp + warps; w++)
 +    m_hw_block[{sm, w}] = slot;
@@ -261,6 +269,10 @@ index 0000000..3842215
 +  auto it = m_slots.find({sm, slot});
 +  if (it == m_slots.end()) return;
 +  if (it->second.record != (unsigned)-1) m_blocks[it->second.record].end = cycle;
++  // Its warps stay done on the SM until a later block uses them: forget them.
++  for (unsigned w = it->second.first_warp;
++       w < it->second.first_warp + it->second.warps; w++)
++    m_hw_block.erase({sm, w});
 +  m_slots.erase(it);
 +}
 +
@@ -282,8 +294,9 @@ index 0000000..3842215
 +    m_warps.push_back(w);
 +  }
 +  if (known != m_warp_index.end()) m_warps[known->second].n[index]++;
-+  if (sm != 0 || cycle >= TIMELINE_CYCLES) return;
-+  // The timeline: the first warps that SM 0 runs, one letter for each cycle.
++  if ((int)sm != m_timeline_sm || cycle >= TIMELINE_CYCLES) return;
++  // The timeline: the first warps that the SM of the first block runs, one
++  // letter for each cycle. (Which SM that is depends on earlier launches.)
 +  unsigned line = 0;
 +  while (line < m_line_ids.size() && m_line_ids[line] != std::make_pair(block, warp))
 +    line++;
@@ -352,15 +365,15 @@ index 0000000..3842215
 +    snprintf(text, sizeof text,
 +             "%s{\"block\":%u,\"warp\":%u,\"sm\":%u,\"issued\":%llu,"
 +             "\"value\":%llu,\"memory\":%llu,\"turn\":%llu,\"unit\":%llu,"
-+             "\"barrier\":%llu,\"instruction\":%llu}",
++             "\"barrier\":%llu,\"instruction\":%llu,\"finishing\":%llu}",
 +             i ? "," : "", w.block, w.warp, w.sm, w.n[0], w.n[1], w.n[2],
-+             w.n[3], w.n[4], w.n[5], w.n[6]);
++             w.n[3], w.n[4], w.n[5], w.n[6], w.n[7]);
 +    out += text;
 +  }
 +  out += "],\"timeline\":[";
 +  for (unsigned i = 0; i < m_lines.size(); i++) {
-+    snprintf(text, sizeof text, "%s{\"block\":%u,\"warp\":%u,\"steps\":\"",
-+             i ? "," : "", m_line_ids[i].first, m_line_ids[i].second);
++    snprintf(text, sizeof text, "%s{\"block\":%u,\"warp\":%u,\"sm\":%d,\"steps\":\"",
++             i ? "," : "", m_line_ids[i].first, m_line_ids[i].second, m_timeline_sm);
 +    out += text;
 +    out += m_lines[i];
 +    out += "\"}";
@@ -377,10 +390,10 @@ index 0000000..3842215
 +}
 diff --git a/src/gpgpu-sim/timing_record.h b/src/gpgpu-sim/timing_record.h
 new file mode 100644
-index 0000000..3ded969
+index 0000000..0342a2a
 --- /dev/null
 +++ b/src/gpgpu-sim/timing_record.h
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,78 @@
 +// Records of a launch in the timing model, for a page that teaches what the
 +// model GPU does (runtime-gpu, patch 0023). Off by default: begin() starts a
 +// record and json() gives it. They are cycles of this model GPU, not times of
@@ -401,16 +414,17 @@ index 0000000..3ded969
 +  enum state : char {
 +    ISSUED = 'I',       // its next instruction went to a unit
 +    VALUE = 'V',        // waits for a value that an earlier instruction makes
-+    MEMORY = 'M',       // waits for a value that a read from memory brings
-+    TURN = 'T',         // ready, but the scheduler chose another warp
++    MEMORY = 'M',       // waits for a read from memory, or for its atomics
++    TURN = 'T',         // ready, and another warp of its scheduler issued
 +    UNIT = 'U',         // ready, but the unit it needs takes nothing this cycle
 +    BARRIER = 'B',      // waits at a barrier or a memory fence
 +    INSTRUCTION = 'F',  // has no decoded instruction yet (fetch, after a branch)
++    FINISHING = 'E',    // issued its last instruction; its block has not ended
 +    ABSENT = '.'        // not on the SM in that cycle
 +  };
 +  static const unsigned MAX_BLOCKS = 1024;   // blocks with a record of their own
 +  static const unsigned MAX_WARPS = 256;     // warps with totals of their own
-+  static const unsigned TIMELINE_WARPS = 16; // warps of SM 0 in the timeline
++  static const unsigned TIMELINE_WARPS = 16; // warps in the timeline
 +  static const unsigned TIMELINE_CYCLES = 2000;
 +
 +  bool on = false;
@@ -439,6 +453,7 @@ index 0000000..3ded969
 +    unsigned block, first_warp, warps, record;  // record: index in m_blocks
 +  };
 +  unsigned m_sms = 0;
++  int m_timeline_sm = -1;  // the SM of the launch's first block
 +  std::vector<block_info> m_blocks;
 +  unsigned long long m_blocks_all = 0;
 +  std::map<std::pair<unsigned, unsigned>, slot_info> m_slots;  // (sm, slot)
