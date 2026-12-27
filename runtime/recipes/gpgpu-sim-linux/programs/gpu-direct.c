@@ -174,7 +174,7 @@ int cudaDeviceSynchronize(void) { return broken; }
 int cudaGetLastError(void) { int error = last; last = OK; return broken ? broken : error; }
 const char *cudaGetErrorString(int error) {
   switch (error) {
-    case OK: return "no error";
+    case OK: return "nothing went wrong";
     case INVALID_VALUE: return "invalid value";
     case NO_MEMORY: return "out of memory on the simulated GPU";
     case INVALID_CONFIGURATION: return "a block or a grid of this size is not possible";

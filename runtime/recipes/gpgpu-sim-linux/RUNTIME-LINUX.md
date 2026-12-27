@@ -1,6 +1,6 @@
 # Carrying the simulated GPU in runtime-linux: a plan
 
-A plan, not a change. Nothing of it is in runtime-linux. It needs a passed licensing review of the exact
+A plan. No version of runtime-linux holds these files. That needs a passed licensing review of the exact
 files and the owner's yes first.
 
 ## What a lesson needs
@@ -31,30 +31,25 @@ RC.4, and the add-on is 1.1 MB. For the licences A and B are the same: the libra
 
 ## What changes in runtime-linux
 
-1. **`gpu/` in the version folder.** `tools/release/make.py` takes the five files, `LICENSE` and the notices from a release of
-   runtime-gpu, by pinned size and SHA-256, and adds them after the carry, like the offline files. Never
-   commit them. This is outside the capture paths (`runtime/`, `tools/base/`, `tools/capture/`,
-   `tools/supplement/`, `release/site.json` and the capture workflow).
-2. **`release/sets.json` and `offline_files.py`.** A set is a list of disk blocks today. Let a set name
-   files too: `"gpu": {"title": "Simulated GPU", "files": ["gpu/libsimulated-gpu.so", ...]}`. Its
-   notices go into core, as the rules ask. `sets_from_disk.py` must keep such a set when it writes the file again.
-3. **`offline/frame.mjs`.** A command `add({set: 'gpu'})`: fetch the files with the frame's own time
-   limits and retries, check each SHA-256 against `offline-manifest.json`, put them into Linux with
-   `vm.create_file`, and run a script that copies them to `/opt/gpu`, the notices too. The agent's limit of 48 KB for a
-   file must be lifted in that script (`ulimit -f unlimited`), and `gpucc` made executable. A second
-   call does nothing. After a new start of Linux the files are gone, so the frame does it again when asked. `hello`
-   names the command in `features`. Offline, without the set saved, the command fails with a message that names the set.
-4. **`release/components.json` and `licences.json`.** Rows for the simulator, the parsers and scanners, zlib,
-   GCC's and glibc's pieces, and our own files, with the texts of `notices-draft/`, and identifiers for Zlib,
-   the Bison exception and BSL-1.0, which are not in the list today. Source files for the release: see
-   "Conditions for a release" in [`notices-draft/README.md`](notices-draft/README.md).
-5. **Tests.** The programs of `tests/linux/programs` through the new command in `offline/check.cjs`: with a
-   network, saved and offline, and offline without the set.
-6. **Release notes, `offline/README.md`,** and the courses' block "Source and licences", which gets the new
-   source files. The save button of the add-on gets the link "Source and licences" beside it, the save panel and the
-   introduction at the first start list the new source files, and the offline archive holds them.
-7. **The release contract** names three source files for each release of runtime-linux. It must allow these, in
-   the shared repository, first.
+Written, as a draft pull request in that repository. It changes nothing for a version without such a set:
+
+- A set of `release/sets.json` can name files beside the runtime, with their notices and a folder in Linux.
+- The frame's command `add({set: 'gpu'})` fetches the files, checks each SHA-256, and copies them and the
+  notices to `/opt/gpu`. It works from a saved copy without a network.
+- `release/off.json` leaves such a set out of a deploy. Linux, the other sets, the notices and the source stay.
+- `offline/addon-check.cjs` tried all of this in headless Chromium with the files of this recipe.
+
+Still to do, when a release of runtime-gpu holds the files:
+
+1. The build takes the files, `LICENSE`, `MIT-0.txt` and the notices from that release by size and SHA-256, and
+   puts them into `gpu/` and `licences/gpu/`. Never commit them.
+2. The set itself in `release/sets.json`.
+3. Rows in `release/components.json` and `licences.json`: the simulator, the parsers and scanners, zlib, the pieces
+   of GCC and glibc, and our files, with identifiers for Zlib, the Bison exception, BSL-1.0 and MIT-0.
+4. The source files of [`notices-draft/README.md`](notices-draft/README.md) on the release, and the add-on's own
+   source, a few MB without GCC and glibc, in the version folder too, beside the files, with links.
+5. The programs of `tests/linux/programs` in the checks of the release.
+6. The courses' block "Source and licences", the save panel and the introduction at the first start name the new source files.
 
 ## What changes in runtime-gpu
 
@@ -66,9 +61,10 @@ RC.4, and the add-on is 1.1 MB. For the licences A and B are the same: the libra
 
 ## Order
 
-1. A passed review of the exact files, and the owner's yes to a release of runtime-gpu with them.
-2. Draft pull request in runtime-linux with points 1 to 7, checks, and its own licensing review.
-3. The owner's yes to that version.
+1. The release contract allows such a set and its source files (draft pull request in the shared repository).
+2. A passed review of the exact files, and the owner's yes to a release of runtime-gpu with them.
+3. Points 1 to 6 above in runtime-linux, a new capture, checks and a licensing review.
+4. The owner's yes to that version.
 
 ## Costs measured
 
