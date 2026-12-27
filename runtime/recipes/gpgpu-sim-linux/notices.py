@@ -51,9 +51,9 @@ they cover modification of the file, and distribution when not linked into anoth
 also uses names, numbers, layouts and small inline functions of the C library's headers.
 
 The source of both packages is gcc-and-glibc-debian-source.tar on the release of runtime-gpu that holds
-the library. The C set of runtime-linux holds the same versions, and their source is also in
-complete-corresponding-source.tar.gz of its releases. The texts of the two GNU licences are beside this
-file, in GPL-3.0.txt and LGPL-2.1.txt.
+the library. The C set of runtime-linux holds the same versions, and their source is also in the base
+source on each of its releases: linux-base-source.tar, or complete-corresponding-source.tar.gz up to
+v0.2.0-rc.3. The texts of the two GNU licences are beside this file, in GPL-3.0.txt and LGPL-2.1.txt.
 
 '''
 
