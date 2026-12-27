@@ -36,7 +36,7 @@ CVES = ('CVE-2024-12254, CVE-2024-12718, CVE-2024-9287, CVE-2025-0938, '
         'CVE-2025-4138, CVE-2025-4330, CVE-2025-4516, CVE-2025-4517')
 WAITS = 5, 15, 45
 BOT_QUERY = 'github-actions%5Bbot%5D'  # pipeline.BOT, the author of the workflow's issues
-MARK = re.compile(r'<!-- python line: (\d+\.\d+) -->')
+MARK = re.compile(r'<!-- python lines: ([\d.,]+) -->')
 
 
 def numbers(version):
@@ -76,7 +76,7 @@ def get(url, opener=urllib.request.urlopen):
             with opener(urllib.request.Request(url, headers={'User-Agent': 'runtime-gpu-upstream-check'}), timeout=60) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
-            if e.code < 500 or wait is None:
+            if (e.code < 500 and e.code != 429) or wait is None:
                 raise
             time.sleep(wait)
         except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.IncompleteRead):
@@ -106,13 +106,25 @@ def line(python):
     return '.'.join(python.split('.')[:2])
 
 
+def fixed_lines(rows):
+    """{'3.13': (pyodide, python)}: for each fixed Python line, its newest Pyodide release."""
+    out = {}
+    for p, py, ok in rows:  # rows are oldest first, so the newest of each line comes last
+        if ok:
+            out[line(py)] = (p, py)
+    return dict(sorted(out.items(), key=lambda kv: numbers(kv[0])))
+
+
 def body(pinned, python, rows):
-    good = [r for r in rows if r[2]]
-    lines = [
-        f'Pyodide {good[-1][0]} ships Python {good[-1][1]}, which has the fixes that org task tracker issue 95 waits for.',
+    lines_ = fixed_lines(rows)
+    lines = ['A Pyodide release with a fixed Python is out, which org task tracker issue 95 waits for.',
+             'The newest release of each fixed Python line (the lowest line is usually the smallest move):', '']
+    lines += [f'- Python {ln}: Pyodide {p}, with Python {py}' for ln, (p, py) in lines_.items()]
+    lines += [
+        '',
         f'The runtime has Pyodide {pinned}, with Python {python}. Its CVEs: {CVES}.',
         '',
-        'Next: decide whether to move to this Pyodide. A new Python line also means rebuilding numba and llvmlite',
+        'Next: decide whether to move to one of these. A new Python line also means rebuilding numba and llvmlite',
         'for it, and checking NumPy. Check its bzip2 and zlib too: they come from Emscripten\'s ports.',
         '',
         '| Pyodide | Python | Fixed |',
@@ -120,15 +132,15 @@ def body(pinned, python, rows):
     ]
     lines += [f'| {p} | {py} | {"yes" if ok else "no"} |' for p, py, ok in rows]
     lines += ['', 'Written by tools/release/upstream.py. Close this issue when the move is done or decided against.',
-              'A closed issue stays closed until a release with a newer Python line is fixed.',
-              f'<!-- python line: {line(good[-1][1])} -->']
+              'A closed issue stays closed until a Python line that no closed issue named is fixed.',
+              f'<!-- python lines: {",".join(lines_)} -->']
     return '\n'.join(lines)
 
 
-def named_line(text):
-    """The Python line that an issue of this check named, from its hidden last line, or None."""
+def named_lines(text):
+    """The Python lines that an issue of this check named, from its hidden last line."""
     m = MARK.search(text or '')
-    return m.group(1) if m else None
+    return set(m.group(1).split(',')) if m else set()
 
 
 def github(method, path, data=None):
@@ -175,11 +187,11 @@ def report(pinned, python, rows, call=github, repo=None):
         print('Updated', still[0]['html_url'])
         return 'updated'
     # The owner closed it: done, or decided against. Ask again only for a newer Python line.
+    # The owner closed it: done, or decided against. Ask again only for a fixed line that no closed issue named.
     if mine:
-        before = named_line(mine[0]['body'])
-        now = named_line(text)
-        if before and numbers(now) <= numbers(before):
-            print(f'Issue {mine[0]["html_url"]} was closed for Python {before}. Nothing newer.')
+        named = set().union(*(named_lines(i['body']) for i in mine))
+        if set(fixed_lines(rows)) <= named:
+            print(f'Closed issues named Python {", ".join(sorted(named, key=numbers))}. No other line is fixed.')
             return 'closed'
     made = call('POST', f'/repos/{repo}/issues', {'title': TITLE, 'body': text})
     print('Opened', made['html_url'])

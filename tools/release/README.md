@@ -164,7 +164,7 @@ The tests use a stand-in for GitHub. They cannot prove a real release, attestati
 `upstream.py` looks for a Pyodide release whose Python has the fixes that org task tracker issue 95
 waits for. The runtime takes Python, bzip2 and zlib from Pyodide's built files. `upstream.yml` runs it
 each Monday and opens or updates one issue, "Pyodide release with a fixed Python", when there is one.
-Only the workflow's own issues count. A closed issue stays closed until a release with a newer Python line
-is fixed, and nothing is reported once the runtime's own Python is fixed. GitHub turns off a scheduled
+Only the workflow's own issues count. The issue names every fixed Python line. A closed issue stays closed
+until a line that no closed issue named is fixed, and nothing is reported once the runtime's own Python is fixed. GitHub turns off a scheduled
 workflow after 60 days without activity in the repository, this one too.
 `python3 -B tools/release/upstream.py check` prints what it finds and changes nothing.
