@@ -7,7 +7,7 @@ files and the owner's yes first.
 
 | File | Bytes, about | With gzip |
 | --- | --- | --- |
-| `libsimulated-gpu.so` | 2,590,000 | 1,100,000 |
+| `libsimulated-gpu.so` | 2,640,000 | 1,120,000 |
 | `gpu-direct.o`, `gpu.h`, `gpucc`, `gpgpusim.config` | 40,000 | 12,000 |
 
 And Clang, for a program that the learner changes: the add-on set `clang`, which is there today.
@@ -61,8 +61,8 @@ RC.4, and the add-on is 1.1 MB. For the licences A and B are the same: the libra
 - A release that carries the library with its source and notices, so that runtime-linux can pin it. Or
   runtime-linux builds the library itself from this repository's source. The first is simpler: one build. Both releases then hand on the library, so each carries the full
   source and notices, and each needs its review.
-- Merge this branch after the cycles work of issue 87, because both change the simulator's recipe.
-  The bytes of the WebAssembly build stay as they are.
+- Merge this branch. It holds the work of v0.1.0-rc.3 already, and the WebAssembly build keeps the bytes
+  of that release.
 
 ## Order
 
@@ -72,14 +72,15 @@ RC.4, and the add-on is 1.1 MB. For the licences A and B are the same: the libra
 
 ## Costs measured
 
-`tests/linux/browser.mjs` in headless Chromium on a computer, in v0.2.0-rc.3, on 2026-12-27:
+`tests/linux/browser.mjs` in headless Chromium on a computer, in v0.2.0-rc.3, on 2026-12-27,
+with the library of commit `09fcd68`:
 
 | | Time |
 | --- | --- |
-| Start of Linux | 1.5 s |
-| First build with `gpucc`, which also loads Clang | 22.6 s |
+| Start of Linux | 3.2 s |
+| First build with `gpucc`, which also loads Clang | 29.5 s |
 | A later build of a small program | about 5 s |
-| A run of a small program | 0.4 to 2.4 s |
+| A run of a small program | 0.3 to 9.0 s |
 
 These are times of an emulated processor. They say nothing about a real GPU. The memory of the tab was
 not measured again: the trial had 548 MB for a ready-made program and over 1,000 MB with Clang. No phone was tried.
