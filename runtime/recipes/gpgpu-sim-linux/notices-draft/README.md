@@ -1,40 +1,64 @@
 # Draft notices for the simulator as a library for Linux
 
-**A draft. No release holds these texts or the library, and the owner has not approved them.**
-`runtime/recipes/gpgpu-sim-linux/notices.py` makes the texts from the pinned archives and from a
-build, with the tool that makes the texts of the WebAssembly build.
+**A draft. No release holds these texts or the files that they are about, and the owner has not
+approved them.** `runtime/recipes/gpgpu-sim-linux/notices.py` makes the texts from the pinned archives
+and from a build, with the tool that makes the texts of the WebAssembly build.
 
 ## What goes into `libsimulated-gpu.so`
 
 | Part | Licence | Text | In the WebAssembly build |
 | --- | --- | --- | --- |
-| GPGPU-Sim, commit c3eeb6d, files taken out, 22 patches and one for Linux | BSD-3-Clause; MIT and Zlib-style notices in single files | `gpgpu-sim.txt` | the same, without the patch for Linux |
-| Our driver layer | MIT | `LICENSE` | the same |
-| The parsers that Bison and Flex wrote | GPL-3.0-or-later with the Bison exception 2.2 | `bison.txt` | the same |
+| GPGPU-Sim, commit c3eeb6d, files taken out, 22 patches and three for Linux | BSD-3-Clause, also BSD-2-Clause, MIT and public domain in single files | `gpgpu-sim.txt` | the same, without the patches for Linux |
+| Our driver layer | MIT | the repository's `LICENSE` | the same |
+| Three parsers that GNU Bison 3.8.2 wrote | GPL-3.0-or-later with the Bison exception 2.2 | `bison.txt` | the same |
+| Three scanners that Flex 2.6.4 wrote | Flex puts no terms on them | `flex.txt` | the same |
 | zlib 1.3.1 | Zlib | `zlib.txt` | the same |
-| Start-up code of GCC 12.2, and code from the headers of its C++ library | GPL-3.0-or-later with the GCC Runtime Library Exception 3.1 | `gcc-and-glibc.txt` | no: Emscripten's libraries instead |
-| Three small objects of glibc 2.36 | LGPL-2.1-or-later with a permission to link | `gcc-and-glibc.txt` | no: musl instead |
+| Start-up code of GCC 12.2 (`crtbeginS.o`, `crtendS.o`), and code from the headers of its C++ library | GPL-3.0-or-later with the GCC Runtime Library Exception 3.1. Single headers also hold notices of Hewlett-Packard, Silicon Graphics and Boost (BSL-1.0) | `gcc-and-glibc.txt` | no: Emscripten's libraries instead |
+| Two small objects of glibc 2.36 (`crti.o`, `crtn.o`) | LGPL-2.1-or-later with a permission to link | `gcc-and-glibc.txt` | no: musl instead |
 
-`gpgpusim.config` has the bytes of the WebAssembly build's file. The library loads `libstdc++`,
-`libgcc_s`, `libm` and `libc` from Linux. They are not inside it.
+`gpgpusim.config` has the bytes of the WebAssembly build's file: GPGPU-Sim, BSD-3-Clause. The library
+loads `libstdc++`, `libgcc_s`, `libm` and `libc` from Linux. They are not inside it.
 
-Not inside, as in the WebAssembly build: the three files that GPGPU-Sim derives from NVIDIA's, the
-rest of `libcuda/`, `libopencl/`, the power model, and any header or library of NVIDIA.
-`runtime/tools/provenance-check-linux.sh` checks this, and the objects of GCC and glibc in the link.
+The compiler also read headers of which no code is inside: the C++ library's parallel algorithms
+(Apache-2.0 with the LLVM exception), and constants and types of Linux (GPL-2.0 with the note on
+system calls).
 
-## Source to publish beside the library
+Not inside, as in the WebAssembly build: the three files that GPGPU-Sim derives from NVIDIA's, the rest
+of `libcuda/`, `libopencl/`, the power model of `src/accelwattch`, and any header or library of NVIDIA.
+`runtime/tools/provenance-check-linux.sh` checks this, and that the link took no other object of Debian.
 
-- `gpgpu-sim-c3eeb6d-files-removed.tar.gz` and `gpgpu-sim-files-removed.txt`
-- `zlib-1.3.1.tar.gz`
-- this repository at the commit of the build, with the parsers that Bison and Flex wrote
-- GCC 12.2 and glibc 2.36: a release of runtime-linux v0.2.0-rc.3 already holds the source of the
-  same Debian versions, in `complete-corresponding-source.tar.gz`
+## The files beside it
+
+`gpu.h`, `gpucc` and `gpu-direct.o` (from `gpu-direct.c`) are this project's own, under the MIT licence in
+`LICENSE`. A program that `gpucc` builds holds the learner's code, small functions of `gpu.h`,
+`gpu-direct.o` and the start-up code of the C library and GCC that every program in Linux holds. It
+loads the library and does not hold it. Who hands on such a program owes the MIT notice for our two
+files. Who hands on the library too owes all these texts.
+
+## Conditions for a release
+
+1. All these texts and `LICENSE` stand beside the library, linked from the notices page.
+2. On the same release, as files: `gpgpu-sim-c3eeb6d-files-removed.tar.gz`,
+   `gpgpu-sim-files-removed.txt`, `zlib-1.3.1.tar.gz`, and this repository at the commit of the build
+   with `out/record/parsers` of this build (all three parsers and scanners), the link map and
+   the build's instructions.
+3. The source of GCC 12.2.0-14+deb12u1 and glibc 2.36-9+deb12u15 on that release. The release of
+   runtime-linux v0.2.0-rc.3 holds both in `complete-corresponding-source.tar.gz`. A later disk with
+   other versions needs the library built again, or their source added.
+4. The source stays as long as the library is served.
+5. A new independent review of the exact files, and the owner's yes.
+
+## The reviews
+
+On 2026-12-27 an independent automated review of commit `8a9f95b` said hold. Its findings about the
+texts, the record of the parsers and the check are repaired since. It found that the conditions of GCC's exception hold
+for this build: its files carry the exception, the simulator is not based on GCC's library, all objects
+come from GCC 12.2 without link-time code, and GNU binutils linked them. On the owner's word of
+2026-12-27, "Ensure we comply with all license terms", the project relies on the exception only
+because and as long as that is so. A review is technical evidence, not a legal opinion.
 
 ## For the owner to decide
 
-1. **The texts.** Are these four files, with `LICENSE`, the notices of the library?
-2. **GCC's exception.** The decision of 2026-12-21 is about two start-up objects of GCC 14 in two static
-   programs. Does the project rely on the same exception here, for the two objects of GCC 12 and for
-   code from the C++ library's headers? The source of this GCC is in the release of runtime-linux.
-3. **The review.** runtime-linux asks for an independent licensing review of each new binary. This
-   draft is not that review.
+1. The texts, and any release that carries the files.
+2. `gpu.h` and `gpu-direct.o` are in every program that a learner builds. MIT asks to keep our notice when
+   the program is handed on. MIT-0 or 0BSD would ask nothing. The files are MIT until the owner says otherwise.

@@ -1,0 +1,58 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# gpucc: builds a C++ program with GPU kernels, for the simulated GPU.
+#
+#   gpucc [-o PROGRAM] [-g] [-Wall] [-DNAME] [-IFOLDER] FILE.cu... [FILE.c...] [FILE.o...] [-lLIBRARY...]
+#   gpucc -S FILE.cu      writes the GPU's code, FILE.ptx, and builds no program
+#
+# Clang compiles each .cu file twice: the kernels to PTX, and the rest for the CPU, with that PTX
+# inside. GCC compiles .c files, as C. gpu.h, gpu-direct.o and libsimulated-gpu.so are beside this
+# file, and the program finds the library there.
+here=$(dirname "$(readlink -f "$0")")
+out=a.out; strip=-s; only=; files=; flags=; libs=; NL='
+'
+fail() { echo "gpucc: $*" >&2; exit 2; }
+quote() { printf "'"; printf %s "$1" | sed "s/'/'\\\\''/g"; printf "' "; }
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o) [ $# -gt 1 ] || fail "-o needs a name"; out=$2; shift ;;
+    -S) only=1 ;;
+    -l*|-L*) libs="$libs$(quote "$1")" ;;
+    -I|-D) [ $# -gt 1 ] || fail "$1 needs a value"; flags="$flags$(quote "$1$2")"; shift ;;
+    -g*) strip=; flags="$flags$(quote "$1")" ;;
+    -*) flags="$flags$(quote "$1")" ;;
+    *.cu|*.c|*.o|*.a) [ -f "$1" ] || fail "there is no file $1"; files="$files$1$NL" ;;
+    *) fail "$1 is not a .cu, .c or .o file" ;;
+  esac
+  shift
+done
+case $files in *.cu$NL*) ;; *) fail "give it a .cu file, for example: gpucc add.cu -o add" ;; esac
+work=$(mktemp -d) || exit 1
+trap 'rm -rf "$work"' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
+
+# Clang's messages, without what only matters to somebody who installs CUDA: a note on its
+# version, and the name of the GPU at the end of the last line.
+tell() { sed -e '/CUDA version/d' -e 's/ when compiling for sm_[0-9]*\././; s/ when compiling for host\././' "$1" >&2; }
+cuda() { eval "clang -x cuda --cuda-gpu-arch=sm_70 -nocudainc -nocudalib -I\"\$here\" $flags \"\$@\"" 2>"$work/messages"; }
+
+objects=; n=0; IFS=$NL
+for file in $files; do
+  unset IFS; n=$((n + 1)); object=$work/$n.o
+  case $file in
+    *.cu)
+      ptx=$work/$n.ptx; [ -z "$only" ] || ptx=${file%.cu}.ptx
+      cuda --cuda-device-only -O2 -S "$file" -o "$ptx" || { tell "$work/messages"; exit 1; }
+      tell "$work/messages"   # warnings
+      [ -z "$only" ] || continue
+      { printf PTX1; cat "$ptx"; printf '\0'; } >"$work/$n.bin"
+      # The same warnings again: only an error is told.
+      cuda --cuda-host-only -O1 -Xclang -fcuda-include-gpubinary -Xclang "$work/$n.bin" -c "$file" -o "$object" ||
+        { tell "$work/messages"; exit 1; } ;;
+    *.c) eval "gcc -O1 $flags -c \"\$file\" -o \"\$object\"" || exit 1 ;;
+    *) object=$file ;;
+  esac
+  objects="$objects$(quote "$object")"
+done
+[ -z "$only" ] || exit 0
+# A small program: a course's Linux may limit the size of a file (runtime-linux: 48 KB).
+eval "clang -o \"\$out\" $objects \"\$here/gpu-direct.o\" -L\"\$here\" -lsimulated-gpu -Wl,-rpath,\"\$here\" -Wl,-z,noseparate-code $strip $libs"

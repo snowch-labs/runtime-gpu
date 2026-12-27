@@ -9,6 +9,7 @@
 #   libsimulated-gpu.so  the driver layer and the simulator. It exports only the functions of
 #                        driver/include/sim_driver.h.
 #   gpgpusim.config      the simulator's settings, made as for the WebAssembly build.
+#   gpu.h, gpucc, gpu-direct.o  what a C++ program for the simulated GPU is built with.
 #   record/              the parsers that Bison and Flex wrote, the link map, the versions of the
 #                        Debian packages that compiled and linked, and Debian's headers that a
 #                        file used. notices.py reads it.
@@ -20,7 +21,7 @@
 set -euo pipefail
 
 IMAGE=buildpack-deps@sha256:7b33840603e93b1a5ce7bcca1ea536e8bfcc2c2916f176a361641678fb125e4a   # bookworm
-PACKAGES='binutils=2.40-2 g++-12=12.2.0-14+deb12u1 gcc-12=12.2.0-14+deb12u1 libc6-dev=2.36-9+deb12u15 libgcc-12-dev=12.2.0-14+deb12u1 libstdc++-12-dev=12.2.0-14+deb12u1'
+PACKAGES='binutils=2.40-2 g++-12=12.2.0-14+deb12u1 gcc-12=12.2.0-14+deb12u1 libc6-dev=2.36-9+deb12u15 libgcc-12-dev=12.2.0-14+deb12u1 linux-libc-dev=6.1.195-1 libstdc++-12-dev=12.2.0-14+deb12u1'
 CONFIG=configs/tested-cfgs/SM80_A100/gpgpusim.config
 NVIDIA_DERIVED="libcuda/cuda_runtime_api.cc libcuda/cuda_api.h src/cuda-sim/cuda-math.h"
 
@@ -76,6 +77,7 @@ cmake -S "$BASE/driver" -B build -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE=Release 
   -DZLIB_INCLUDE_DIR="$WORK/zlib" -DZLIB_LIBRARY="$WORK/zlib/libz.a" >build-configure.log
 cmake --build build -j "$JOBS" >build.log 2>&1 || { tail -50 build.log >&2; exit 1; }
 cp build/cuda-sim/{ptx,ptxinfo}.tab.[ch] build/cuda-sim/lex.ptx*.[ch] out/record/parsers/
+mkdir out/record/parsers/intersim2; cp build/intersim2/{y.tab.[ch],lex.yy.c} out/record/parsers/intersim2/
 
 # Debian's headers that a compiled file used, and its copyright files, for notices.py.
 find build zlib -name '*.d' -print0 | xargs -0 cat | tr ' \\' '\n\n' | grep -E '^/usr/(include|lib)/' | grep -v ':$' |
@@ -98,6 +100,12 @@ for o in gpgpu_n_clusters gpgpu_n_mem; do grep -qx -- "-$o 2" out/gpgpusim.confi
   -Wl,--whole-archive build/libdriver.a build/libentrypoint.a build/cuda-sim/libptxsim.a \
   build/gpgpu-sim/libgpgpusim.a build/intersim2/libintersim.a zlib/libz.a -Wl,--no-whole-archive \
   -Wl,-Map=out/record/libsimulated-gpu.map
+# 5. The files that a program is built with (programs/). They are used from one folder, with the library.
+"$T/gcc" -O2 -Wall -Wextra -Werror -ffile-prefix-map="$HERE"=/recipe -I"$BASE/driver/include" \
+  -c "$HERE/programs/gpu-direct.c" -o out/gpu-direct.o
+cp "$HERE"/programs/{gpu.h,gpucc} out/
+chmod 644 out/gpu-direct.o out/gpu.h; chmod 755 out/gpucc
+
 chmod 755 out/libsimulated-gpu.so; chmod 644 out/record/libsimulated-gpu.map
 
-sha256sum out/libsimulated-gpu.so out/gpgpusim.config
+sha256sum out/{libsimulated-gpu.so,gpgpusim.config,gpu-direct.o,gpu.h,gpucc}

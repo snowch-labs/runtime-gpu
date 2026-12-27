@@ -63,9 +63,19 @@ gcc=/usr/lib/gcc/x86_64-linux-gnu/12
 loads=$(sed -n 's/^LOAD //p' "$MAP" | LC_ALL=C sort -u | (cd "$WORK" && xargs realpath -ms))
 unknown=$(echo "$loads" | grep -vE "^($WORK/(build|zlib)/|$gcc/(crt(begin|end)S\.o|libgcc\.a|libgcc_s\.so|libstdc\+\+\.so)$|/usr/lib/x86_64-linux-gnu/(crt[in]\.o|lib[cm]\.so|libc_nonshared\.a|libgcc_s\.so\.1)$|(/usr)?/lib/x86_64-linux-gnu/(libc\.so\.6|libm\.so\.6|libmvec\.so\.1)$|/lib64/ld-linux-x86-64\.so\.2$)" || true)
 [ -z "$unknown" ] || bad "the link read other files:" "$unknown"
-echo "members of static Debian libraries inside the library:"
-# The first part of the map names each archive member that the link took.
-sed '/^Discarded input sections\|^Memory Configuration/,$d' "$MAP" | grep -oE '^/[^ ]*\.a\([^)]*\)' | LC_ALL=C sort -u | sed 's/^/  /'
+echo "objects of Debian with bytes in the library, by section:"
+# The map's part before "Linker script and memory map" also names what the linker read and threw away.
+# The tables that it makes itself (.dynsym and others) stand under the first object, crti.o.
+live=$(sed '1,/^Linker script and memory map/d' "$MAP" | awk '
+  NF == 1 && /^ \.[a-z]/ { name = $1; next }
+  /^ \.[a-z]/ && $2 ~ /^0x/ && $4 ~ /^\/usr\// { print $1, $3, $4 }
+  /^  +0x/ && name && $3 ~ /^\/usr\// { print name, $2, $3 }
+  { name = "" }' | grep -v ' 0x0 ' | grep -vE '^\.(gnu\.hash|gnu\.version[_a-z]*|dynsym|dynstr|rela\.[^ ]+|plt(\.got)?|got(\.plt)?|dynamic|eh_frame_hdr|note\.[-a-zA-Z.]+|comment|interp) ' |
+  sed 's#/usr/[^ ]*/##' | LC_ALL=C sort)
+echo "$live" | sed 's/^/  /'
+[ -n "$live" ] || bad "the map was not understood" ""
+other=$(echo "$live" | grep -vE ' (crti|crtn|crtbeginS|crtendS)\.o$' || true)
+[ -z "$other" ] || bad "other objects of Debian are inside. The notices do not name them:" "$other"
 needed=$(readelf -d "$LIB" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | LC_ALL=C sort | paste -sd' ')
 echo "needs: $needed"
 [ "$needed" = 'libc.so.6 libgcc_s.so.1 libm.so.6 libstdc++.so.6' ] || bad "other libraries are expected" "$needed"

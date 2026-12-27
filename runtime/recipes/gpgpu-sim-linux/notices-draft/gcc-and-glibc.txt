@@ -1,31 +1,31 @@
 Small pieces of GCC and of the GNU C Library, inside libsimulated-gpu.so
 
-Debian 12's GCC compiled and linked the library. Like every shared library that GCC makes, it holds
-the pieces below. The C and C++ libraries themselves are not inside: the program loads those that are
-in Linux.
+Debian 12's GCC and the GNU binutils compiled and linked the library. Like every C++ library that GCC
+makes, it holds the pieces below. The C and C++ libraries themselves are not inside: a program loads those
+that are in Linux.
 
-From GCC 12.2.0 (Debian gcc-12 12.2.0-14+deb12u1), under the GNU General Public License, version 3 or
+From GCC 12.2.0 (Debian gcc-12 12.2.0-14+deb12u1). Copyright (C) 1991-2022 Free Software Foundation, Inc.,
+for the start-up code, and up to 2022 for the headers. Under the GNU General Public License, version 3 or
 later, with the GCC Runtime Library Exception, version 3.1:
 
-  crtbeginS.o, crtendS.o   GCC's start-up code, 185 bytes of code, from libgcc/crtstuff.c
-  the C++ library's headers  code of templates and inline functions that the simulator uses
+  crtbeginS.o, crtendS.o     GCC's start-up code, 185 bytes of code and a few of data, from
+                             libgcc/crtstuff.c
+  the C++ library's headers  code of the templates and inline functions that the simulator uses
 
-No member of libgcc.a is inside. The exception, below, lets us hand on the library under our own terms:
-GCC alone compiled it, in the ordinary way.
+No member of libgcc.a is inside. For these pieces the project relies on the exception, which is below.
 
-From the GNU C Library 2.36 (Debian glibc 2.36-9+deb12u15), under the GNU Lesser General Public
-License, version 2.1 or later, with a permission of its own:
+From the GNU C Library 2.36 (Debian glibc 2.36-9+deb12u15). Copyright (C) 2012-2022 Free Software
+Foundation, Inc. Under the GNU Lesser General Public License, version 2.1 or later, with a permission of
+its own:
 
-  crti.o, crtn.o                    the first and last bytes of _init and _fini, 32 bytes
-  atexit.oS of libc_nonshared.a     one function, 14 bytes
+  crti.o, crtn.o             the first and last instructions of _init and _fini, 32 bytes
 
-The sources of all three (crti.S, crtn.S and atexit.c) say: "In addition to the permissions in the
-GNU Lesser General Public License, the Free Software Foundation gives you unlimited permission to link
-the compiled version of this file with other programs, and to distribute those programs without any
-restriction coming from the use of this file. (The GNU Lesser General Public License restrictions do
-apply in other respects; for example, they cover modification of the file, and distribution when not
-linked into another program.)" The library also uses names, numbers and small inline functions of the
-C library's headers.
+Their sources, crti.S and crtn.S, say: "In addition to the permissions in the GNU Lesser General Public
+License, the Free Software Foundation gives you unlimited permission to link the compiled version of this
+file with other programs, and to distribute those programs without any restriction coming from the use of
+this file. (The GNU Lesser General Public License restrictions do apply in other respects; for example,
+they cover modification of the file, and distribution when not linked into another program.)" The library
+also uses names, numbers, layouts and small inline functions of the C library's headers.
 
 The C set of runtime-linux holds the same versions of both packages. Their source is in
 complete-corresponding-source.tar.gz of its releases, and the texts of the GNU licences are in its
@@ -302,3 +302,38 @@ From usr/include/time.h:
 
 Miscellaneous functions many Unices inherited from the public domain
 localtime package.  These are included only for compatibility.
+
+==============================================================================
+Parts of the C++ library that began in Boost: shared_ptr
+From usr/include/c++/12/bits/shared_ptr.h, usr/include/c++/12/bits/shared_ptr_base.h
+The licence asks for no notice in compiled code. It is here so that the list is whole.
+==============================================================================
+
+Copyright (C) 1998, 1999 Greg Colvin and Beman Dawes.
+Copyright (C) 2001, 2002, 2003 Peter Dimov
+Copyright (C) 2002 Peter Dimov
+Copyright (c) 2001, 2002, 2003 Peter Dimov and Multi Media Ltd.
+
+Boost Software License - Version 1.0 - August 17th, 2003
+
+Permission is hereby granted, free of charge, to any person or organization
+obtaining a copy of the software and accompanying documentation covered by
+this license (the "Software") to use, reproduce, display, distribute,
+execute, and transmit the Software, and to prepare derivative works of the
+Software, and to permit third-parties to whom the Software is furnished to
+do so, all subject to the following:
+
+The copyright notices in the Software and this entire statement, including
+the above license grant, this restriction and the following disclaimer,
+must be included in all copies of the Software, in whole or in part, and
+all derivative works of the Software, unless such copies or derivative
+works are solely in the form of machine-executable object code generated by
+a source language processor.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
+SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
+FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.

@@ -1,0 +1,21 @@
+Make no folder for checkpoints
+
+For the library for Linux only. The simulator made a folder checkpoint_files
+where the learner's program runs, at every start. Only its options for
+checkpoints use it, and our settings have none of them.
+
+--- a/src/abstract_hardware_model.cc
++++ b/src/abstract_hardware_model.cc
+@@ -68,11 +68,7 @@
+ }
+ 
+ checkpoint::checkpoint() {
+-  struct stat st = {0};
+-
+-  if (stat("checkpoint_files", &st) == -1) {
+-    mkdir("checkpoint_files", 0777);
+-  }
++  // No folder checkpoint_files: this build never writes checkpoints.
+ }
+ void checkpoint::load_global_mem(class memory_space *temp_mem, char *f1name) {
+   FILE *fp2 = fopen(f1name, "r");
