@@ -9,8 +9,9 @@
 #   libsimulated-gpu.so  the driver layer and the simulator. It exports only the functions of
 #                        driver/include/sim_driver.h.
 #   gpgpusim.config      the simulator's settings, made as for the WebAssembly build.
-#   record/              the parsers that Bison and Flex wrote, the link map, and the
-#                        versions of the Debian packages that compiled and linked.
+#   record/              the parsers that Bison and Flex wrote, the link map, the versions of the
+#                        Debian packages that compiled and linked, and Debian's headers that a
+#                        file used. notices.py reads it.
 #
 # The source is that of ../gpgpu-sim: the same archives, patches and driver/, and one patch more in
 # patches/. The host's CMake, Bison and Flex run as they do there. The compiler, the C library
@@ -75,6 +76,13 @@ cmake -S "$BASE/driver" -B build -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE=Release 
   -DZLIB_INCLUDE_DIR="$WORK/zlib" -DZLIB_LIBRARY="$WORK/zlib/libz.a" >build-configure.log
 cmake --build build -j "$JOBS" >build.log 2>&1 || { tail -50 build.log >&2; exit 1; }
 cp build/cuda-sim/{ptx,ptxinfo}.tab.[ch] build/cuda-sim/lex.ptx*.[ch] out/record/parsers/
+
+# Debian's headers that a compiled file used, and its copyright files, for notices.py.
+find build zlib -name '*.d' -print0 | xargs -0 cat | tr ' \\' '\n\n' | grep -E '^/usr/(include|lib)/' | grep -v ':$' |
+  xargs realpath -ms | LC_ALL=C sort -u >build/debian-headers.txt
+mkdir out/record/debian
+docker exec "$box" tar -chf - -C / -T "$WORK/build/debian-headers.txt" /usr/share/doc/libgcc-12-dev/copyright 2>/dev/null |
+  tar -xf - --no-same-owner -C out/record/debian
 
 grep -v '^[[:space:]]*#' "gpgpu-sim/$CONFIG" |
   sed -E 's/^(-gpgpu_n_clusters) 108$/\1 2/; s/^(-gpgpu_n_mem) 40$/\1 2/' >out/gpgpusim.config

@@ -14,7 +14,7 @@ tests/linux/run.sh build/gpgpu-sim-linux
 | --- | --- |
 | `libsimulated-gpu.so` | the driver layer and the simulator. It exports the functions of `sim_driver.h` and nothing else |
 | `gpgpusim.config` | the settings, the same bytes as in the WebAssembly build |
-| `record/` | the parsers that Bison and Flex wrote, the link map, and the Debian packages of the compiler |
+| `record/` | the parsers that Bison and Flex wrote, the link map, the Debian packages of the compiler, and Debian's headers that a file used |
 
 It needs what the WebAssembly build needs, except Emscripten, and Docker. The archives, the patches of `../gpgpu-sim`,
 `driver/` and the versions of Bison and Flex are those of the WebAssembly build. **No NVIDIA file is
@@ -45,6 +45,11 @@ the speed of a real one.
 
 `tests/linux/run.sh` runs the driver's and the patches' tests of the WebAssembly build against the
 library, and the checks of `tests/sim-units` linked with the same objects.
+
+## Licences
+
+[`notices-draft`](notices-draft/README.md) lists what goes into the library and
+holds draft notices, made by `notices.py`. The owner has not approved them.
 
 ## What the author read
 
