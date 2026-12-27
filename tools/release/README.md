@@ -157,3 +157,10 @@ python3 -B -m unittest discover -s tools/release
 ```
 
 The tests use a stand-in for GitHub. They cannot prove a real release, attestation or deploy.
+
+## Upstream check
+
+`upstream.py` looks for a Pyodide release whose Python has the fixes that org task tracker issue 95
+waits for. The runtime takes Python, bzip2 and zlib from Pyodide's built files. `upstream.yml` runs it
+each Monday and opens or updates one issue, "Pyodide release with a fixed Python", when there is one.
+`python3 -B tools/release/upstream.py check` prints what it finds and changes nothing.
