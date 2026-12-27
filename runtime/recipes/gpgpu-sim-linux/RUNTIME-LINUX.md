@@ -80,7 +80,8 @@ with the library of commit `09fcd68`:
 | Start of Linux | 3.2 s |
 | First build with `gpucc`, which also loads Clang | 29.5 s |
 | A later build of a small program | about 5 s |
-| A run of a small program | 0.3 to 9.0 s |
+| A run of a small program | 0.3 to 2.5 s |
 
-These are times of an emulated processor. They say nothing about a real GPU. The memory of the tab was
+The computer was building something else at the same time. On an idle one, with the library before v0.1.0-rc.3, Linux
+started in 1.5 s and the first build took 22.6 s. These are times of an emulated processor. They say nothing about a real GPU. The memory of the tab was
 not measured again: the trial had 548 MB for a ready-made program and over 1,000 MB with Clang. No phone was tried.
