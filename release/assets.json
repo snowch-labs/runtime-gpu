@@ -4,7 +4,7 @@
     {
       "file": "gpgpusim.config",
       "size": 3486,
-      "sha256": "81d5b4c31a877eea067c4b7c3adc887542827a60666dfa206554cd20e2497a34"
+      "sha256": "c92f570f7b61ae3674cba852cbfeb78c935084b02c4bb2b2b6e573be59490637"
     },
     {
       "file": "libm-nvptx.json",
@@ -53,13 +53,13 @@
     },
     {
       "file": "simulated-gpu.so",
-      "size": 2541439,
-      "sha256": "1f73908571ffdb1165cecb94412a53576deb9de2c232e896a6b59572f722ca4a"
+      "size": 2593725,
+      "sha256": "758bdb969466101c91f39c05b8fb43c3e5f047850263fadcd4c95c879e731ce1"
     },
     {
       "file": "worker.mjs",
-      "size": 105593,
-      "sha256": "7c3f57ecde703a8abce861b3818ceab98e5b7dc9e045e268621399ae46f61508"
+      "size": 106779,
+      "sha256": "3a3c419dccb9868b24d36811986cbbe3bb7ff02712beb16843a564282820d7cf"
     }
   ]
 }
