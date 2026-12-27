@@ -8,7 +8,7 @@
 DOWNLOADS holds the archives of runtime/sources.json, WORKDIR is where build.sh built. The texts are
 made by tools/licences.py, as for the WebAssembly build, with the names of the files changed. New is
 gcc-and-glibc.txt, the pieces of GCC and glibc that the compiler puts into every shared library,
-flex.txt, the two GNU licences, which are those of Debian, and MIT-0.txt, which is programs/MIT-0.txt.
+flex.txt, the two GNU licences, which are those of Debian, and our own MIT-0.txt and MIT.txt.
 """
 from pathlib import Path
 import sys
@@ -86,9 +86,6 @@ def make(downloads, work):
         'bison.txt': (bison[0].replace('simulated-gpu.so', LIBRARY), []),
         'zlib.txt': ('zlib', [l.whole(f'zlib 1.3.1, inside {LIBRARY}', 'zlib-1.3.1', 'LICENSE')])}
     record = Path(work)/'out'/'record'
-    # The statistics file of the power model is compiled in. Its notice is in the text.
-    sim[1][0]['note'] = ('The two files in NOTE 1, and the power model of NOTE 3 in src/accelwattch, are not in our files. We took them '
-                         'out before the build.\nsrc/gpgpu-sim/power_stat.cc, which counts for the power model, is inside, under a notice of its own, which is below.')
     out = l.make(downloads)
     out['bison.txt'] = l.bison(record/'parsers')
     out['flex.txt'] = FLEX
@@ -97,6 +94,7 @@ def make(downloads, work):
     for name, file in (('GPL-3.0.txt', 'GPL-3'), ('LGPL-2.1.txt', 'LGPL-2.1')):
         out[name] = (debian/'usr/share/common-licenses'/file).read_text().replace('\f', '')
     out['MIT-0.txt'] = (Path(__file__).resolve().parent/'programs'/'MIT-0.txt').read_text()
+    out['MIT.txt'] = (ROOT/'LICENSE').read_text()
     text = (debian/'usr/share/doc/libgcc-12-dev/copyright').read_text()
     start = text.index('GCC RUNTIME LIBRARY EXCEPTION')
     last = 'requirements of the license of GCC.'

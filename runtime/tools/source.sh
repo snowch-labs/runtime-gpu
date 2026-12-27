@@ -3,8 +3,8 @@
 # source.sh NAME VERSION: prints the path of one archive of ../sources.json, and
 # fetches it first when it is not there. Archives go to downloads/ (or $DOWNLOADS).
 # source.sh all: every archive.
-# An archive with files taken out comes from this project's release. When it is not
-# there, cut_down.py makes it again from the original. Its SHA-256 is pinned too.
+# An archive with files taken out is also on this project's release. When it is not in
+# the folder, cut_down.py makes it again from the original. Its SHA-256 is pinned too.
 # debian-source.sh does the same for the source of GCC and glibc.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)

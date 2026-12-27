@@ -65,7 +65,9 @@ def emscripten(archive):
 TEXTS = {
     'gpgpu-sim.txt': ('GPGPU-Sim, inside simulated-gpu.so and gpgpusim.config', [
         whole('GPGPU-Sim', SIM, 'COPYRIGHT',
-              "The two files in NOTE 1, and the power model of NOTE 3, are not in our files. We took them out before the build."),
+              'The two files in NOTE 1, and the power model of NOTE 3 in src/accelwattch, are not in our files. We took them '
+              'out before the build.\nsrc/gpgpu-sim/power_stat.cc, which counts for the power model, is inside, under a notice '
+              'of its own, which is below.'),
         blocks('Every wording in the source files, with its copyright lines', SIM, 'src/*', copyrights=True)]),
     'bison.txt': ('The parsers that GNU Bison wrote, inside simulated-gpu.so', []),
     'zlib.txt': ('zlib', [

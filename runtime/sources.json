@@ -1,5 +1,5 @@
 {
-  "comment": "The pinned source archives of everything in the served files. The build refuses a file whose SHA-256 differs. \"made\": an archive with files taken out, made by runtime/tools/cut_down.py. Its address is on this project's own release, and the build makes it again when it is not there yet. \"removed\": the list of these files, as a file of its own on the release. \"verified\": git (every file against the commit), checksum (somebody who builds from it pins the same bytes) or no.",
+  "comment": "The pinned source archives of everything in the served files. The build refuses a file whose SHA-256 differs. \"made\": an archive with files taken out, made by runtime/tools/cut_down.py. Its address is on this project's own release. The build makes it again from the original. \"removed\": the list of these files, as a file of its own on the release. \"verified\": signature (of the maintainers, on files that hold the SHA-256), git (every file against the commit), checksum (somebody who builds from it pins the same bytes) or no.",
   "sources": [
     {
       "name": "gpgpu-sim",

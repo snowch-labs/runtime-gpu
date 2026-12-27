@@ -67,6 +67,7 @@ test('a broken download does not stay, and a wrong file is fetched again', () =>
   } finally { fs.rmSync(temp, {recursive: true}); }
 });
 test('every licence text belongs to a component', () => {
+  assert.equal(fs.readFileSync(at('licences/linux/MIT.txt'), 'utf8'), fs.readFileSync(at('LICENSE'), 'utf8'));
   assert.equal(fs.readFileSync(at('licences/linux/MIT-0.txt'), 'utf8'), fs.readFileSync(at('runtime/recipes/gpgpu-sim-linux/programs/MIT-0.txt'), 'utf8'));
   assert.deepEqual([...new Set(components.flatMap(c => c.notices))].map(name => place(name.slice('licences/'.length))).sort(),
     files.filter(name => name.startsWith('licences/') || name === 'LICENSE').sort());

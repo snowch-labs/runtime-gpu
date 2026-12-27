@@ -92,6 +92,7 @@
       "statement": "Changed: the patches are in runtime/recipes/gpgpu-sim/patches of the source archive. The configuration is the one for SM80_A100, set to 2 cores and 2 memory partitions, with no wait before each kernel and an L2 of 256 KB, and it is not a model of that product. Files taken out: the list beside the source archive names each one with the reason.",
       "licences": [
         "BSD-3-Clause",
+        "BSD-2-Clause",
         "MIT"
       ],
       "files": [
@@ -113,7 +114,7 @@
     {
       "name": "bison-parsers",
       "title": "The parsers that GNU Bison and Flex wrote from GPGPU-Sim's grammars: PTX, and the settings of the network",
-      "statement": "The written files are in runtime/generated of the source archive.",
+      "statement": "The parsers are under GPL-3.0-or-later with the Bison exception 2.2, which lets us hand them on inside the simulator under its own terms. The written files are in runtime/generated of the source archive.",
       "licences": [
         "Bison-exception-2.2"
       ],
@@ -424,7 +425,7 @@
     {
       "name": "linux-programs",
       "title": "For C programs in Linux: the build command gpucc, the header gpu.h and the object gpu-direct.o",
-      "statement": "Our own files, written from public documentation. gpucc is under MIT. gpu.h and gpu-direct.o go into every program and are under MIT-0, which asks for no notice.",
+      "statement": "Our own files, written with AI tools from NVIDIA's public CUDA C++ Programming Guide and list of error numbers, and from the code that Clang 14 makes. runtime/recipes/gpgpu-sim-linux/README.md in the source archive says more, and what is not known. gpucc is under MIT. gpu.h and gpu-direct.o go into every program and are under MIT-0, which asks for no notice.",
       "licences": [
         "MIT",
         "MIT-0"
@@ -435,7 +436,7 @@
         "linux/gpu-direct.o"
       ],
       "notices": [
-        "licences/MIT.txt",
+        "licences/linux/MIT.txt",
         "licences/linux/MIT-0.txt"
       ],
       "source": [
@@ -454,7 +455,7 @@
         "linux/libsimulated-gpu.so"
       ],
       "notices": [
-        "licences/MIT.txt"
+        "licences/linux/MIT.txt"
       ],
       "source": [
         "runtime-gpu-source.tar.gz",
@@ -476,7 +477,7 @@
       ],
       "notices": [
         "licences/linux/gpgpu-sim.txt",
-        "licences/MIT.txt"
+        "licences/linux/MIT.txt"
       ],
       "source": [
         "gpgpu-sim-c3eeb6d-files-removed.tar.gz",
@@ -489,7 +490,7 @@
     {
       "name": "linux-parsers",
       "title": "The parsers and scanners that GNU Bison and Flex wrote from GPGPU-Sim's grammars, in the library for Linux",
-      "statement": "The written files are in runtime/generated-linux of the source archive. Flex puts no terms on what it writes.",
+      "statement": "The parsers are under GPL-3.0-or-later with the Bison exception 2.2, which lets us hand them on inside the library under its own terms. The written files are in runtime/generated-linux of the source archive. Flex puts no terms on what it writes.",
       "licences": [
         "Bison-exception-2.2"
       ],

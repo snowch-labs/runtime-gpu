@@ -110,7 +110,7 @@ await run(at, {
     await works(9);
     assert.deepEqual((await events()).filter(e => e.event === 'compiler').map(e => e.state), ['starts', 'ready']);
   },
-  async 'the button in the frame saves every file'() {
+  async 'the button in the frame saves every file for Python programs'() {
     await visit();
     await at.page.click('#save');
     await saved();

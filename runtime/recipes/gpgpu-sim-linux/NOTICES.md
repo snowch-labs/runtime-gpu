@@ -3,7 +3,7 @@
 The texts are in `licences/linux/`. `notices.py` makes them from the pinned archives and from a build, with the tool that
 makes the texts of the WebAssembly build. The owner approved them as drafts on 2026-12-27, as they were at commit
 `09fcd68`. Since then two things changed: `gcc-and-glibc.txt` says where the source is on a release, and the full texts of
-GPL-3.0 and LGPL-2.1 and `MIT-0.txt` stand beside it. **Merging the pull request of a release is the owner's yes to that release.**
+GPL-3.0 and LGPL-2.1, `MIT-0.txt` and `MIT.txt`, the repository's `LICENSE`, stand beside it. **Merging the pull request of a release is the owner's yes to that release.**
 
 ## What goes into `libsimulated-gpu.so`
 
@@ -40,7 +40,7 @@ library too owes all these texts.
 
 ## Conditions for a release
 
-1. All these texts and the MIT text are linked from the notices page, and go into Linux
+1. All these texts are linked from the notices page, and go into Linux
    with the library, to the same folder. So a learner who hands on a program has them.
 2. On **each** release that carries the library, of runtime-gpu and of runtime-linux, as files: `gpgpu-sim-c3eeb6d-files-removed.tar.gz`,
    `gpgpu-sim-files-removed.txt`, `zlib-1.3.1.tar.gz`, and this repository at the commit of the build

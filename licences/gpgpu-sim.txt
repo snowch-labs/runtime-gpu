@@ -3,7 +3,8 @@ GPGPU-Sim, inside simulated-gpu.so and gpgpusim.config
 ==============================================================================
 GPGPU-Sim
 From gpgpu-sim-c3eeb6d-files-removed.tar.gz, COPYRIGHT
-The two files in NOTE 1, and the power model of NOTE 3, are not in our files. We took them out before the build.
+The two files in NOTE 1, and the power model of NOTE 3 in src/accelwattch, are not in our files. We took them out before the build.
+src/gpgpu-sim/power_stat.cc, which counts for the power model, is inside, under a notice of its own, which is below.
 ==============================================================================
 
 Copyright (c) 2009-2011

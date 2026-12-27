@@ -135,9 +135,9 @@ runtime/build.sh
 The library for Linux also needs Docker.
 
 The result is in `out/runtime/`. The compiler takes half an hour to a few hours, everything else about ten minutes.
-Two of the source archives are shortened. The build takes them from the release that `runtime/sources.json` names.
-When they are not there, it makes them from GPGPU-Sim's git repository and from Numba's archive. It checks their
-SHA-256 both ways.
+Two of the source archives are shortened. The build makes them from GPGPU-Sim's git repository and from Numba's archive,
+unless they are in `downloads/` already, for example from the release that `runtime/sources.json` names. A release also
+holds Debian's source of GCC and glibc, taken from an archive of runtime-linux of 790 MB. The build checks every SHA-256.
 
 The same tools give the same bytes each time. `runtime/tools/versions.txt` lists them, and the build stops when one
 differs. For a test only, `ALLOW_OTHER_TOOLS=1` turns the stop into a warning.

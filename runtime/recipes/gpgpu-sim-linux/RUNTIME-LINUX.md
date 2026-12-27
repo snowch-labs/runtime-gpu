@@ -41,7 +41,7 @@ Written, as a draft pull request in that repository. It changes nothing for a ve
 
 Still to do, when a release of runtime-gpu holds the files (v0.1.0-rc.4 is made for that):
 
-1. The build takes `linux/`, `licences/linux/` and `licences/MIT.txt` of that version, each file by size and SHA-256, and
+1. The build takes `linux/` and `licences/linux/` of that version, each file by size and SHA-256, and
    puts them into `gpu/` and `licences/gpu/`. Never commit them. The site serves them while the version is hosted. After
    that they are in the offline archive on the release, a plain tar.
 2. The set itself in `release/sets.json`.
