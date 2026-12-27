@@ -39,8 +39,26 @@ function pss(dir) {
     await p.goto(s.url + 'trial/page/' + (mode === 'phone' ? 'phone' : 'index') + '.html'); await p.waitForFunction(() => window.trialReady);
     let t = Date.now(), b = s.stat.bytes;
     if (mode !== 'phone') { await p.evaluate(() => trial.startLinux()); mark('Linux ready', t, b); }
-    t = Date.now(); b = s.stat.bytes; await p.evaluate(() => trial.startGpu()); mark('GPU ready', t, b);
-    if (mode === 'phone') {
+    if (mode !== 'inlinux') { t = Date.now(); b = s.stat.bytes; await p.evaluate(() => trial.startGpu()); mark('GPU ready', t, b); }
+    if (mode === 'inlinux') {
+      // The simulator inside Linux: the program carries GPGPU-Sim and our driver (in-linux/). No runtime-gpu.
+      t = Date.now(); b = s.stat.bytes;
+      for (const f of ['add', 'four', 'gpgpusim.config']) await p.evaluate(f => trial.putUrl(f, '/trial/in-linux/' + f), f);
+      await p.evaluate(() => trial.run('mkdir -p /opt/gpu && cp /mnt/host/gpgpusim.config /opt/gpu/ && chmod +x /mnt/host/add /mnt/host/four'));
+      mark('files in place (5.8 MB a program)', t, b);
+      for (const [n, label] of [['add', 'D. add, simulator in Linux'], ['add', 'D. again'], ['four', 'D. four kernels']]) {
+        t = Date.now(); b = s.stat.bytes;
+        const r = await p.evaluate(n => trial.run('cd /mnt/host && s=$(date +%s%N); ./' + n + '; e=$(date +%s%N); echo "in Linux: $(( (e-s)/1000000 )) ms" >&2; grep -E "VmHWM" /proc/self/status > /dev/null'), n);
+        mark(label + ' (' + r.out.trim().replace(/\n/g, ' / ') + ' | ' + r.err.trim().replace(/\n/g, ' / ') + ')', t, b);
+      }
+      const r = await p.evaluate(() => trial.run('cd /mnt/host && /usr/bin/time -v ./four 2>&1 | grep -E "Maximum resident|Elapsed" || (./four & sleep 0.5; grep VmHWM /proc/$!/status; wait)'));
+      await p.evaluate(s => trial.run(s), setup);
+      for (const label of ['E. Clang builds a changed program, Linux only', 'E. again']) {
+        t = Date.now(); b = s.stat.bytes;
+        const e = await p.evaluate(s => trial.run(s), 'mkdir -p /tmp/w && cd /tmp/w\n' + put('add.cu', here('add.cu').replace('a[i] + b[i]', 'a[i] * b[i]')) + '/opt/gpu/gpucc add.cu -o add && echo built');
+        mark(label + ' (' + (e.out.trim() || e.err.slice(0, 200)) + ')', t, b);
+      }
+    } else if (mode === 'phone') {
       for (const [name, label] of [['add', 'C. ready-made add, no Linux'], ['add', 'C. again'], ['four', 'C. ready-made four kernels']]) {
         t = Date.now(); b = s.stat.bytes;
         const r = await p.evaluate(n => trial.runReady(n), name);

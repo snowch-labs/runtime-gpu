@@ -30,3 +30,13 @@ Both runtimes are served from `/home/user/www` (their offline archives, unpacked
 | `wrong/` | Wrong programs for question 4 |
 
 `gpu-host.c` has two ways to send a line: the serial line in Linux, or `Module.gpuLine` of the page when built by Emscripten.
+
+## The simulator inside Linux (the owner's question)
+
+| File | What it is |
+|---|---|
+| `in-linux/gpu-direct.c` | The host side of `gpu.h` with GPGPU-Sim and our driver in the same program: direct calls, no page, no `runtime-gpu` |
+| `in-linux/build.sh` | Builds the simulator natively for x86-64 from the release's cut-down archive and our patches, and links `add` and `four` statically (5.8 MB each, not committed) |
+| `in-linux/gpgpusim.config` | The 2-core model GPU of the release |
+
+`q3.cjs inlinux` measures it.

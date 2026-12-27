@@ -21,3 +21,4 @@ export async function startLinux() {
 export const run = (script) => guest.run(script);
 export const putFile = (name, bytes) => vm.create_file(name, bytes);
 export const readFile = (name) => vm.read_file(name);
+export const putUrl = async (name, url) => vm.create_file(name, new Uint8Array(await (await fetch(url)).arrayBuffer()));
