@@ -635,9 +635,11 @@ def pointer_device(pointer):
 class Run:
     """Launch records, PTX and execution-trace events for one program run."""
 
-    def __init__(self, events, visible, transport, driver_version, counts=False):
+    def __init__(self, events, visible, transport, driver_version, counts=False, cycles=False):
         self.events = events
         self.counts = counts       # count idle threads and memory requests of each launch
+        self.cycles = cycles       # run each launch in the timing model of the model GPU
+        self.cycles_stopped = False  # a launch ran past CYCLE_LIMIT
         self.filename = "main.py"  # the program's file, as .file in the PTX names it
         self.source = ""         # the program, while its kernels compile with line information
         self.transport = transport   # peer-link model for two-device runs
@@ -980,13 +982,17 @@ def observed_launch(self, args, griddim, blockdim, stream=0, sharedmem=0):
     if id(self) in RUN.launched_kernels:
         RUN.mark("compileReuse", compileId=compile_id)
     RUN.kernel = (compile_id, grid, block)
-    taken = []
+    taken, timed = [], []
     try:
         result = launch_kernel(self, args, griddim, blockdim, stream, sharedmem)
     finally:
         RUN.kernel = None
         if RUN.counts:
             taken = counts_take()   # also after a failed launch, so that the next one starts empty
+        if RUN.cycles:
+            timed = timing_take()
+            if any(not launch["finished"] for launch in timed):
+                RUN.cycles_stopped = True
     RUN.launched_kernels.add(id(self))
     RUN.device_launches[device] += 1
     record = {"ordinal": len(RUN.launches) + 1, "kernel": self.py_func.__name__,
@@ -995,8 +1001,33 @@ def observed_launch(self, args, griddim, blockdim, stream=0, sharedmem=0):
     if RUN.counts:
         if record["ordinal"] <= MAX_COUNTED_LAUNCHES and len(taken) == 1:
             record["counts"] = line_counts(taken[0], self._codelibrary.get_asm_str())
+    if RUN.cycles and record["ordinal"] <= MAX_COUNTED_LAUNCHES and len(timed) == 1:
+        record["cycles"] = launch_cycles(timed[0])
     RUN.launches.append(record)
     return result
+
+
+CYCLE_LIMIT = 500_000   # cycles of one timed launch; past them the simulator must start again
+
+
+def timing_mode(mode, limit=0):
+    driver.driver.lib.gpgpusim_timing_mode(ctypes.c_int(mode), ctypes.c_uint(limit))
+
+
+def timing_take():
+    take = driver.driver.lib.gpgpusim_timing_take
+    take.restype = ctypes.c_char_p
+    return json.loads(take().decode("utf-8", "replace"))
+
+
+def launch_cycles(launch):
+    """A timed launch as the page sees it (INTERFACE.md, "Cycles")."""
+    return {"version": 1, "cycles": launch["cycles"], "threadInstructions": launch["threadInstructions"],
+            "registers": launch["registers"], "blocksPerSM": launch["blocksPerSM"], "sms": launch["sms"],
+            "blockCount": launch["blockCount"],
+            "blocks": [{"block": b, "sm": sm, "start": start, "end": end} for b, sm, start, end in launch["blocks"]],
+            "warps": launch["warps"][:MAX_COUNTED_WARPS],
+            "timeline": launch["timeline"], "caches": launch["caches"]}
 
 
 MAX_COUNTED_LAUNCHES = 64   # later launches of a run carry no counts
@@ -1234,15 +1265,20 @@ def run_program(source, filename, events=None, transport=None, visible_json=None
                 options_json="{}"):
     """Execute one program. Returns JSON with the console, launches and PTX.
     With a transport, the program runs on two simulated GPUs. options_json may
-    ask for {"counts": true}: each launch then carries the counts of each line."""
+    ask for {"counts": true}: each launch then carries the counts of each line;
+    or for {"cycles": true}: each launch runs in the timing model and carries its cycles."""
     global RUN
     console = Console()
     options = json.loads(options_json or "{}")
     visible = tuple(json.loads(visible_json)) if visible_json is not None else ((0,) if transport is None else (0, 1))
     configure_devices(visible, transport, tuple(json.loads(inventory_json)))
-    RUN = Run(events, visible, transport, driver_version, counts=bool(options.get("counts")) and bool(visible))
+    RUN = Run(events, visible, transport, driver_version, counts=bool(options.get("counts")) and bool(visible),
+              cycles=bool(options.get("cycles")) and bool(visible))
     RUN.filename = filename
     run = RUN
+    if run.cycles:
+        timing_mode(1, CYCLE_LIMIT)
+        timing_take()   # nothing left from before
     if run.counts:
         counts_mode(1)
         counts_take()   # nothing left from before
@@ -1264,10 +1300,14 @@ def run_program(source, filename, events=None, transport=None, visible_json=None
         if run.counts:
             counts_mode(0)
             counts_take()
+        if run.cycles:
+            timing_mode(0)
+            timing_take()
         RUN = None
         scope = None
     result.update(ptx="\n".join(run.ptx), launched=len(run.launches),
                   launchReport={"version": 1, "launches": run.launches},
+                  cyclesStopped=run.cycles_stopped,
                   deviceLaunches=run.device_launches)
     return json.dumps(result)
 

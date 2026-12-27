@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {validateExecutionTrace, windowTrace} from '../../runtime/js/execution-trace.mjs';
 import {open, run} from './site.mjs';
-import {validateCounts} from '../../runtime/js/launch-observation.mjs';
+import {validateCounts, validateCycles} from '../../runtime/js/launch-observation.mjs';
 
 if (!process.argv[2]) throw Error('usage: programs.mjs SITE');
 const all = process.env.ALL === '1';
@@ -251,6 +251,65 @@ print(c.copy_to_host()[:3], d.copy_to_host()[8:10])
     assert.equal(line(10).idle / line(10).warpSteps, 8);
     assert.deepEqual(counts.warps.map(w => w.warp), [0]);
     await assert.rejects(ask('run', {source, counts: 'yes'}));
+  },
+  async 'cycles of each launch in the model GPU, only when asked for'() {
+    await start();
+    const source = `import numpy as np
+from numba import cuda
+
+@cuda.jit
+def scale(a, out):
+    i = cuda.grid(1)
+    if i < a.size:
+        out[i] = a[i] * 2
+
+a = cuda.to_device(np.arange(4096, dtype=np.float32))
+out = cuda.device_array_like(a)
+scale[4, 1024](a, out)
+scale[4, 1024](a, out)
+print(out.copy_to_host()[:3], out.copy_to_host()[-1])
+`;
+    const plain = await good(source);
+    assert.equal(plain.launchReport.launches[0].cycles, undefined);
+    const timed = await good(source, {cycles: true});
+    assert.equal(timed.stdout, plain.stdout);
+    const [first, second] = timed.launchReport.launches.map(l => validateCycles(l.cycles));
+    assert.ok(first && second, JSON.stringify(timed.launchReport).slice(0, 2000));
+    assert.equal(first.blockCount, 4);
+    assert.equal(first.sms, 2);
+    assert.ok(first.blocksPerSM >= 2, String(first.blocksPerSM));
+    assert.equal(first.warps.length, 64);
+    assert.ok(first.cycles > 0 && first.threadInstructions > 4096);
+    // The second launch finds in the L2 what the first read and wrote.
+    assert.ok(first.caches.l2.misses > 0);
+    assert.ok(second.caches.l2.hits > first.caches.l2.hits);
+    assert.ok(second.cycles < first.cycles, `${first.cycles} ${second.cycles}`);
+    // A new run starts with empty caches.
+    const again = await good(source, {cycles: true});
+    assert.equal(validateCycles(again.launchReport.launches[0].cycles).caches.l2.hits, first.caches.l2.hits);
+    assert.equal((await good(source)).launchReport.launches[0].cycles, undefined);
+    await assert.rejects(ask('run', {source, cycles: 'yes'}));
+    await assert.rejects(ask('run', {source, cycles: true, counts: true}), /counts or for cycles/);
+    await assert.rejects(ask('run', {source, mode: 'multi-cuda', cycles: true}), /one simulated GPU/);
+    // A launch past 500,000 cycles ends the runtime; a new start works.
+    const spin = `from numba import cuda
+import numpy as np
+
+@cuda.jit
+def spin(x):
+    v = x[0]
+    for k in range(1000000):
+        v = v * 0.5 + 1.0
+    x[0] = v
+
+x = cuda.to_device(np.zeros(1, np.float32))
+spin[1, 1](x)
+`;
+    const stopped = await raw('run', {source: spin, mode: 'cuda', cycles: true, limit: 300000});
+    assert.equal(stopped.code, 'crash', JSON.stringify(stopped));
+    assert.match(stopped.error, /more than 500,000 cycles/);
+    await start();
+    assert.equal((await good(source, {cycles: true})).stdout, plain.stdout);
   },
   async 'the names and the advice that a page chose'() {
     const alias = `import numba

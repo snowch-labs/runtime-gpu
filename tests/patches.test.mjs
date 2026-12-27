@@ -1762,10 +1762,21 @@ ${"  fma.rn.f32 %f1, %f1, 0f3F800347, 0f3F000000;\n".repeat(n)}  cvt.rzi.u32.f32
   for (const c of [...many.caches.l1, many.caches.l2])
     assert.equal(c.hits + c.misses + c.onTheWay, c.accesses);
 
-  // Functional again: nothing more in the record.
+  // The L2 keeps lines from launch to launch; switching timing on empties it.
   const s = await newSim();
   const o = s.alloc(4096);
+  const f2 = s.fn(s.load(chain(1)), "chain");
+  const l2 = () => {
+    assert.equal(s.launch(f2, 1, 32, [["u64", o]]), 0);
+    return JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")))[0].caches.l2.misses;
+  };
   s.ok("gpgpusim_timing_mode", 1, 0);
+  const first = l2();
+  assert.ok(first > 0);
+  assert.equal(l2(), 0);
+  s.ok("gpgpusim_timing_mode", 1, 0);
+  assert.equal(l2(), first);
+  // Functional again: nothing more in the record.
   s.ok("gpgpusim_timing_mode", 0, 0);
   assert.equal(s.launch(s.fn(s.load(chain(1)), "chain"), 1, 32, [["u64", o]]), 0);
   assert.equal(s.m.UTF8ToString(s.call("gpgpusim_timing_take")), "[]");

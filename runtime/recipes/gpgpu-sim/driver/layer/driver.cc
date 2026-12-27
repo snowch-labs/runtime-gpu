@@ -1290,6 +1290,9 @@ int gpgpusim_timing_mode(int mode, unsigned int limit) {
   if (mode != 0 && mode != 1) return SIM_INVALID_VALUE;
   g_timing = mode == 1;
   g_timing_limit = limit;
+  // Each switch to mode 1 starts with empty caches: the cycles of a run do
+  // not depend on what runs before it read (spec 4.7).
+  if (g_timing && g_gpu && !g_timing_broken) g_gpu->invalidate_caches();
   return SIM_SUCCESS;
 }
 

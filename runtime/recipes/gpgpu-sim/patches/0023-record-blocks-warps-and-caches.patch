@@ -11,16 +11,17 @@ ready while its unit took nothing, waited at a barrier or fence, or had no
 decoded instruction; one letter for each cycle of the first 16 warps of
 SM 0 for the first 2000 cycles; and the L1 and L2 accesses, hits and
 misses of the launch. It only reads the model's state, so the cycles stay
-as they were. They are cycles of this model GPU, not times of a real GPU.
+as they were. gpgpu_sim::invalidate_caches() empties the L1s and the L2,
+which hold no data, only which lines are present. They are cycles of this model GPU, not times of a real GPU.
 ---
  src/gpgpu-sim/CMakeLists.txt   |   1 +
- src/gpgpu-sim/gpu-sim.cc       |  20 ++++
- src/gpgpu-sim/gpu-sim.h        |   2 +
+ src/gpgpu-sim/gpu-sim.cc       |  27 ++++++
+ src/gpgpu-sim/gpu-sim.h        |   5 +
  src/gpgpu-sim/shader.cc        |  44 +++++++++
  src/gpgpu-sim/shader.h         |   2 +
  src/gpgpu-sim/timing_record.cc | 168 +++++++++++++++++++++++++++++++++
  src/gpgpu-sim/timing_record.h  |  76 +++++++++++++++
- 7 files changed, 313 insertions(+)
+ 7 files changed, 323 insertions(+)
  create mode 100644 src/gpgpu-sim/timing_record.cc
  create mode 100644 src/gpgpu-sim/timing_record.h
 
@@ -37,7 +38,7 @@ index 8958479..bdd0688 100644
      visualizer.cc)
  if(NOT GPGPUSIM_USE_POWER_MODEL)
 diff --git a/src/gpgpu-sim/gpu-sim.cc b/src/gpgpu-sim/gpu-sim.cc
-index 7d58100..1e214f8 100644
+index 7d58100..a2e3b4d 100644
 --- a/src/gpgpu-sim/gpu-sim.cc
 +++ b/src/gpgpu-sim/gpu-sim.cc
 @@ -31,6 +31,7 @@
@@ -48,10 +49,17 @@ index 7d58100..1e214f8 100644
  
  #ifndef __EMSCRIPTEN__
  #include <execinfo.h>  // not in musl
-@@ -1548,6 +1549,19 @@ void gpgpu_sim::print_stats(unsigned long long streamID) {
+@@ -1548,6 +1549,26 @@ void gpgpu_sim::print_stats(unsigned long long streamID) {
    }
  }
  
++void gpgpu_sim::invalidate_caches() {
++  for (unsigned i = 0; i < m_shader_config->n_simt_clusters; i++)
++    m_cluster[i]->cache_invalidate();
++  for (unsigned i = 0; i < m_memory_config->m_n_mem_sub_partition; i++)
++    m_memory_sub_partition[i]->invalidateL2();
++}
++
 +void gpgpu_sim::record_caches() const {
 +  std::vector<cache_sub_stats> l1(m_shader_config->n_simt_clusters);
 +  for (unsigned i = 0; i < m_shader_config->n_simt_clusters; i++)
@@ -68,7 +76,7 @@ index 7d58100..1e214f8 100644
  void gpgpu_sim::deadlock_check() {
    if (m_config.gpu_deadlock_detect && gpu_deadlock) {
      fflush(stdout);
-@@ -2187,6 +2201,12 @@ void shader_core_ctx::issue_block2core(kernel_info_t &kernel) {
+@@ -2187,6 +2208,12 @@ void shader_core_ctx::issue_block2core(kernel_info_t &kernel) {
    // initialize the SIMT stacks and fetch hardware
    init_warps(free_cta_hw_id, start_thread, end_thread, ctaid, cta_size, kernel);
    m_n_active_cta++;
@@ -82,15 +90,18 @@ index 7d58100..1e214f8 100644
    shader_CTA_count_log(m_sid, 1);
    SHADER_DPRINTF(LIVENESS,
 diff --git a/src/gpgpu-sim/gpu-sim.h b/src/gpgpu-sim/gpu-sim.h
-index 5dc595d..5aa8090 100644
+index 5dc595d..32f9d1a 100644
 --- a/src/gpgpu-sim/gpu-sim.h
 +++ b/src/gpgpu-sim/gpu-sim.h
-@@ -629,6 +629,8 @@ class gpgpu_sim : public gpgpu_t {
+@@ -629,6 +629,11 @@ class gpgpu_sim : public gpgpu_t {
    void print_stats(unsigned long long streamID);
    void update_stats();
    void deadlock_check();
 +  // Patch 0023: L1 and L2 totals to g_timing_record.
 +  void record_caches() const;
++  // Patch 0023: empty L1 and L2 (they hold no data, only which lines are
++  // present), so that the next launch finds nothing from earlier ones.
++  void invalidate_caches();
    void inc_completed_cta() { gpu_completed_cta++; }
    void get_pdom_stack_top_info(unsigned sid, unsigned tid, unsigned *pc,
                                 unsigned *rpc);

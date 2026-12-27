@@ -4,7 +4,7 @@
 // stays in the course.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {normalizeDimensions,launchRecord,snapshotLaunches,validateLaunchReport,validateCounts,bindLaunchReport,observationState} from '../runtime/js/launch-observation.mjs';
+import {normalizeDimensions,launchRecord,snapshotLaunches,validateLaunchReport,validateCounts,validateCycles,bindLaunchReport,observationState} from '../runtime/js/launch-observation.mjs';
 
 test('dimensions, schema, safe counts, identity, snapshots and terminal states',()=>{
   assert.deepEqual(normalizeDimensions(2),[2,1,1]);
@@ -47,4 +47,25 @@ test('counts of a launch: kept when well formed, left out when not',()=>{
     assert.deepEqual(validateLaunchReport({version:1,launches:[{...launch,counts:bad}]}).launches[0],launch);
   }
   assert.deepEqual(validateLaunchReport({version:1,launches:[launch]}).launches[0],launch);
+});
+
+test('cycles of a launch: kept when well formed, left out when not',()=>{
+  const launch={ordinal:1,kernel:'k',grid:[1,1,1],block:[32,1,1],totalThreads:32};
+  const cache={accesses:2,hits:1,misses:1,onTheWay:0};
+  const cycles={version:1,cycles:900,threadInstructions:2944,registers:6,blocksPerSM:2,sms:2,blockCount:1,
+    blocks:[{block:0,sm:1,start:1,end:899}],
+    warps:[{block:0,warp:0,sm:1,issued:92,value:589,memory:254,turn:0,unit:0,barrier:0,instruction:1}],
+    timeline:[{block:0,warp:0,steps:'.FFIVVM'}],caches:{l1:[{accesses:0,hits:0,misses:0,onTheWay:0},cache],l2:cache}};
+  assert.deepEqual(validateCycles(cycles),cycles);
+  const report=validateLaunchReport({version:1,launches:[{...launch,cycles}]});
+  assert.deepEqual(report.launches[0].cycles,cycles);
+  cycles.blocks[0].sm=0;assert.equal(report.launches[0].cycles.blocks[0].sm,1);  // a copy
+  cycles.blocks[0].sm=1;
+  for(const bad of [{...cycles,version:2},{...cycles,cycles:-1},{...cycles,blocks:[{block:0,sm:2,start:1,end:2}]},
+    {...cycles,blocks:[{block:0,sm:0,start:5,end:2}]},{...cycles,warps:[{block:0,warp:0,sm:0}]},
+    {...cycles,timeline:[{block:0,warp:0,steps:'X'}]},{...cycles,caches:{l1:[cache],l2:cache}},
+    {...cycles,caches:{l1:[cache,cache],l2:{...cache,hits:2}}}]) {
+    assert.equal(validateCycles(bad),null);
+    assert.deepEqual(validateLaunchReport({version:1,launches:[{...launch,cycles:bad}]}).launches[0],launch);
+  }
 });
