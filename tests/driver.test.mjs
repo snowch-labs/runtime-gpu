@@ -824,3 +824,107 @@ it("T-29 shared-memory limit", async () => {
   assert.equal(s.launch(f, 1, 1, [["u64", out]], 49152), 701);
   assert.equal(s.launch(f, 1, 1, [["u64", out]], 49152 - 1024), 0);
 });
+
+it("T-30 timed launches", async () => {
+  const s = await newSim();
+  s.start();
+  const take = () => JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")));
+  assert.equal(s.call("gpgpusim_timing_mode", 2, 0), 1);
+  // Each thread writes its index plus one; 100 registers declared, a few used.
+  const ptx = ptxHeader + `
+.visible .func nothing()
+{
+  ret;
+}
+.visible .entry wide(.param .u64 out_param)
+{
+  .reg .b64 %rd<4>;
+  .reg .b32 %r<100>;
+  ld.param.u64 %rd1, [out_param];
+  cvta.to.global.u64 %rd1, %rd1;
+  mov.u32 %r1, %tid.x;
+  add.u32 %r2, %r1, 1;
+  mul.wide.u32 %rd2, %r1, 4;
+  add.s64 %rd3, %rd1, %rd2;
+  st.global.u32 [%rd3], %r2;
+  ret;
+}
+.visible .entry calls(.param .u64 out_param)
+{
+  .reg .b64 %rd<4>;
+  .reg .b32 %r<100>;
+  ld.param.u64 %rd1, [out_param];
+  cvta.to.global.u64 %rd1, %rd1;
+  call nothing;
+  mov.u32 %r1, 1;
+  st.global.u32 [%rd1], %r1;
+  ret;
+}
+.visible .entry spin(.param .u64 out_param)
+{
+  .reg .b32 %r<4>;
+  .reg .pred %p<2>;
+  mov.u32 %r1, 0;
+again:
+  add.u32 %r1, %r1, 1;
+  setp.lt.u32 %p1, %r1, 100000;
+  @%p1 bra again;
+  ret;
+}
+`;
+  const m = s.load(ptx);
+  const wide = s.fn(m, "wide"), calls = s.fn(m, "calls"), spin = s.fn(m, "spin");
+  const out = s.alloc(4096);
+  // Off by default: a launch adds nothing to the report.
+  assert.equal(s.launch(wide, 1, 1024, [["u64", out]]), 0);
+  const functional = [...s.dtoh(Uint32Array, out, 1024)];
+  assert.deepEqual(take(), []);
+  s.htod(out, new Uint32Array(1024));
+  s.ok("gpgpusim_timing_mode", 1, 0);
+  assert.equal(s.launch(wide, 1, 1024, [["u64", out]]), 0);
+  assert.deepEqual([...s.dtoh(Uint32Array, out, 1024)], functional);
+  assert.equal(functional[1023], 1024);
+  const [timed] = take();
+  assert.equal(timed.kernel, "wide");
+  assert.deepEqual([timed.finished, timed.stopped], [true, false]);
+  assert.ok(timed.cycles > 0);
+  assert.ok(timed.registers < 100, `registers ${timed.registers}`);
+  assert.ok(timed.blocksPerSM >= 1);
+  assert.equal(timed.threadInstructions, 1024 * 8);
+  assert.deepEqual(take(), []);
+  // A call hides the callee's registers: the declared count stays.
+  assert.equal(s.launch(calls, 1, 32, [["u64", out]]), 0);
+  assert.equal(take()[0].registers, 100 + 4);  // as O-15 counts them
+  // A guarded definition may not happen, so the old value stays alive: at the
+  // add, 7 in %r2 next to %r1, %r3 and the 64-bit address (5; 4 without it).
+  const guarded = s.fn(s.load(ptxHeader + `
+.visible .entry guarded(.param .u64 out_param)
+{
+  .reg .pred %p<2>;
+  .reg .b64 %rd<2>;
+  .reg .b32 %r<4>;
+  ld.param.u64 %rd1, [out_param];
+  cvta.to.global.u64 %rd1, %rd1;
+  mov.u32 %r2, 7;
+  mov.u32 %r1, %tid.x;
+  add.u32 %r3, %r1, 1;
+  setp.eq.u32 %p1, %r3, 1;
+  @%p1 mov.u32 %r2, 5;
+  st.global.u32 [%rd1], %r2;
+  ret;
+}
+`), "guarded");
+  assert.equal(s.launch(guarded, 1, 32, [["u64", out]]), 0);
+  assert.equal(take()[0].registers, 5);
+  // Stopped at the limit: 719, and every later timed launch too.
+  s.ok("gpgpusim_timing_mode", 1, 100);
+  assert.equal(s.launch(spin, 1, 32, [["u64", out]]), 719);
+  const [stopped] = take();
+  assert.deepEqual([stopped.finished, stopped.stopped], [false, true]);
+  assert.equal(s.launch(wide, 1, 32, [["u64", out]]), 719);
+  // The model still holds the stopped launch: a cooperative launch and a
+  // functional one are refused too.
+  assert.equal(s.launch(wide, 1, 32, [["u64", out]], 0, "gpu_launch_cooperative_kernel"), 719);
+  s.ok("gpgpusim_timing_mode", 0, 0);
+  assert.equal(s.launch(wide, 1, 32, [["u64", out]]), 719);
+});

@@ -1,0 +1,474 @@
+From: runtime-gpu <noreply@github.com>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [0023] Record blocks, warps and caches of a launch in the timing model
+
+Off by default. While g_timing_record.on is set (the driver sets it for a
+timed launch), the timing model records which block ran on which SM and
+from which cycle to which; for each warp, in how many cycles of its
+scheduler it issued, waited for a value from an earlier instruction,
+waited for memory or for its atomics, was ready while another warp of its
+scheduler issued, was ready while its unit took nothing, waited at a
+barrier or fence, had no decoded instruction, or had issued its last
+instruction while its block went on; one letter for each cycle of the
+first 16 warps of the SM that got the launch's first block, for the first
+2000 cycles; and the L1 and L2 accesses, hits and misses of the launch.
+It only reads the model's state, so the cycles stay as they were.
+gpgpu_sim::invalidate_caches() empties the L1s and the L2, which hold no
+data, only which lines are present. They are cycles of this model GPU, not
+times of a real GPU.
+---
+ src/gpgpu-sim/CMakeLists.txt   |   1 +
+ src/gpgpu-sim/gpu-sim.cc       |  27 +++++
+ src/gpgpu-sim/gpu-sim.h        |   5 +
+ src/gpgpu-sim/shader.cc        |  47 +++++++++
+ src/gpgpu-sim/shader.h         |   2 +
+ src/gpgpu-sim/timing_record.cc | 175 +++++++++++++++++++++++++++++++++
+ src/gpgpu-sim/timing_record.h  |  78 +++++++++++++++
+ 7 files changed, 335 insertions(+)
+ create mode 100644 src/gpgpu-sim/timing_record.cc
+ create mode 100644 src/gpgpu-sim/timing_record.h
+
+diff --git a/src/gpgpu-sim/CMakeLists.txt b/src/gpgpu-sim/CMakeLists.txt
+index 8958479..bdd0688 100644
+--- a/src/gpgpu-sim/CMakeLists.txt
++++ b/src/gpgpu-sim/CMakeLists.txt
+@@ -18,6 +18,7 @@ list(APPEND gpgpusim_SRC addrdec.cc
+     shader.cc
+     stack.cc
+     stat-tool.cc
++    timing_record.cc
+     traffic_breakdown.cc
+     visualizer.cc)
+ if(NOT GPGPUSIM_USE_POWER_MODEL)
+diff --git a/src/gpgpu-sim/gpu-sim.cc b/src/gpgpu-sim/gpu-sim.cc
+index 7d58100..a2e3b4d 100644
+--- a/src/gpgpu-sim/gpu-sim.cc
++++ b/src/gpgpu-sim/gpu-sim.cc
+@@ -31,6 +31,7 @@
+ // POSSIBILITY OF SUCH DAMAGE.
+ 
+ #include "gpu-sim.h"
++#include "timing_record.h"
+ 
+ #ifndef __EMSCRIPTEN__
+ #include <execinfo.h>  // not in musl
+@@ -1548,6 +1549,26 @@ void gpgpu_sim::print_stats(unsigned long long streamID) {
+   }
+ }
+ 
++void gpgpu_sim::invalidate_caches() {
++  for (unsigned i = 0; i < m_shader_config->n_simt_clusters; i++)
++    m_cluster[i]->cache_invalidate();
++  for (unsigned i = 0; i < m_memory_config->m_n_mem_sub_partition; i++)
++    m_memory_sub_partition[i]->invalidateL2();
++}
++
++void gpgpu_sim::record_caches() const {
++  std::vector<cache_sub_stats> l1(m_shader_config->n_simt_clusters);
++  for (unsigned i = 0; i < m_shader_config->n_simt_clusters; i++)
++    m_cluster[i]->get_L1D_sub_stats(l1[i]);
++  cache_sub_stats l2, part;
++  for (unsigned i = 0; i < m_memory_config->m_n_mem_sub_partition; i++) {
++    part.clear();
++    m_memory_sub_partition[i]->get_L2cache_sub_stats(part);
++    l2 += part;
++  }
++  g_timing_record.caches(l1, l2);
++}
++
+ void gpgpu_sim::deadlock_check() {
+   if (m_config.gpu_deadlock_detect && gpu_deadlock) {
+     fflush(stdout);
+@@ -2187,6 +2208,12 @@ void shader_core_ctx::issue_block2core(kernel_info_t &kernel) {
+   // initialize the SIMT stacks and fetch hardware
+   init_warps(free_cta_hw_id, start_thread, end_thread, ctaid, cta_size, kernel);
+   m_n_active_cta++;
++  if (g_timing_record.on)
++    g_timing_record.block_start(
++        m_sid, free_cta_hw_id, ctaid, start_thread / m_config->warp_size,
++        (end_thread - start_thread + m_config->warp_size - 1) /
++            m_config->warp_size,
++        m_gpu->gpu_sim_cycle);
+ 
+   shader_CTA_count_log(m_sid, 1);
+   SHADER_DPRINTF(LIVENESS,
+diff --git a/src/gpgpu-sim/gpu-sim.h b/src/gpgpu-sim/gpu-sim.h
+index 5dc595d..32f9d1a 100644
+--- a/src/gpgpu-sim/gpu-sim.h
++++ b/src/gpgpu-sim/gpu-sim.h
+@@ -629,6 +629,11 @@ class gpgpu_sim : public gpgpu_t {
+   void print_stats(unsigned long long streamID);
+   void update_stats();
+   void deadlock_check();
++  // Patch 0023: L1 and L2 totals to g_timing_record.
++  void record_caches() const;
++  // Patch 0023: empty L1 and L2 (they hold no data, only which lines are
++  // present), so that the next launch finds nothing from earlier ones.
++  void invalidate_caches();
+   void inc_completed_cta() { gpu_completed_cta++; }
+   void get_pdom_stack_top_info(unsigned sid, unsigned tid, unsigned *pc,
+                                unsigned *rpc);
+diff --git a/src/gpgpu-sim/shader.cc b/src/gpgpu-sim/shader.cc
+index c8dc920..7ec44ac 100644
+--- a/src/gpgpu-sim/shader.cc
++++ b/src/gpgpu-sim/shader.cc
+@@ -31,6 +31,7 @@
+ // POSSIBILITY OF SUCH DAMAGE.
+ 
+ #include "shader.h"
++#include "timing_record.h"
+ #include <float.h>
+ #include <limits.h>
+ #include <string.h>
+@@ -1500,6 +1501,7 @@ void scheduler_unit::cycle() {
+   bool issued_inst = false;  // of these we issued one
+ 
+   order_warps();
++  int issued_warp = -1;  // patch 0023
+   for (std::vector<shd_warp_t *>::const_iterator iter =
+            m_next_cycle_prioritized_warps.begin();
+        iter != m_next_cycle_prioritized_warps.end(); iter++) {
+@@ -1765,6 +1767,7 @@ void scheduler_unit::cycle() {
+         warp(warp_id).ibuffer_flush();
+       }
+       if (warp_inst_issued) {
++        issued_warp = (int)warp_id;
+         SCHED_DPRINTF(
+             "Warp (warp_id %u, dynamic_warp_id %u) issued %u instructions\n",
+             (*iter)->get_warp_id(), (*iter)->get_dynamic_warp_id(), issued);
+@@ -1806,6 +1809,48 @@ void scheduler_unit::cycle() {
+                                         // to memory)
+   else if (!issued_inst)
+     m_stats->shader_cycle_distro[2]++;  // pipeline stalled
++  if (g_timing_record.on) record_states(issued_warp);
++}
++
++// Patch 0023: what each warp of this scheduler did in this cycle. Reads only:
++// shd_warp_t::waiting() is not used, because it can clear a memory fence.
++void scheduler_unit::record_states(int issued_warp) {
++  const unsigned sm = m_shader->get_sid();
++  const unsigned long long cycle = m_shader->get_gpu()->gpu_sim_cycle;
++  for (std::vector<shd_warp_t *>::const_iterator iter =
++           m_supervised_warps.begin();
++       iter != m_supervised_warps.end(); ++iter) {
++    shd_warp_t *w = *iter;
++    if (w == NULL) continue;
++    const unsigned id = w->get_warp_id();
++    char what;
++    if ((int)id == issued_warp) {
++      what = timing_record::ISSUED;
++    } else if (w->done_exit() || w->functional_done()) {
++      // Issued its last instruction: counted until its block ends (the record
++      // drops a warp whose block has ended).
++      what = timing_record::FINISHING;
++    } else if (w->get_n_atomic() > 0) {
++      what = timing_record::MEMORY;  // the scheduler waits for its atomics
++    } else if (m_shader->warp_waiting_at_barrier(id) || w->get_membar()) {
++      what = timing_record::BARRIER;
++    } else if (w->ibuffer_empty() || w->ibuffer_next_inst() == NULL) {
++      what = timing_record::INSTRUCTION;
++    } else {
++      const warp_inst_t *pI = w->ibuffer_next_inst();
++      if (m_scoreboard->checkCollision(id, pI)) {
++        what = timing_record::VALUE;
++        for (unsigned k = 0; k < pI->incount; k++)
++          if (pI->in[k] > 0 && m_scoreboard->islongop(id, pI->in[k]))
++            what = timing_record::MEMORY;
++        if (pI->pred > 0 && m_scoreboard->islongop(id, pI->pred))
++          what = timing_record::MEMORY;
++      } else {
++        what = issued_warp >= 0 ? timing_record::TURN : timing_record::UNIT;
++      }
++    }
++    g_timing_record.warp_state(sm, id, what, cycle);
++  }
+ }
+ 
+ void scheduler_unit::do_on_warp_issued(
+@@ -3898,6 +3943,8 @@ void shader_core_ctx::register_cta_thread_exit(unsigned cta_num,
+   assert(m_cta_status[cta_num] > 0);
+   m_cta_status[cta_num]--;
+   if (!m_cta_status[cta_num]) {
++    if (g_timing_record.on)
++      g_timing_record.block_end(m_sid, cta_num, m_gpu->gpu_sim_cycle);
+     // Increment the completed CTAs
+     m_stats->ctas_completed++;
+     m_gpu->inc_completed_cta();
+diff --git a/src/gpgpu-sim/shader.h b/src/gpgpu-sim/shader.h
+index c1dc9a7..4b48c73 100644
+--- a/src/gpgpu-sim/shader.h
++++ b/src/gpgpu-sim/shader.h
+@@ -782,6 +782,8 @@ class scheduler_unit {  // this can be copied freely, so can be used in std
+   // modified by changing the contents of the m_next_cycle_prioritized_warps
+   // list.
+   void cycle();
++  // Patch 0023: what each warp did in this cycle, to g_timing_record.
++  void record_states(int issued_warp);
+ 
+   // These are some common ordering fucntions that the
+   // higher order schedulers can take advantage of
+diff --git a/src/gpgpu-sim/timing_record.cc b/src/gpgpu-sim/timing_record.cc
+new file mode 100644
+index 0000000..ca94960
+--- /dev/null
++++ b/src/gpgpu-sim/timing_record.cc
+@@ -0,0 +1,175 @@
++// See timing_record.h (runtime-gpu, patch 0023).
++#include "timing_record.h"
++
++#include <stdio.h>
++
++#include "gpu-cache.h"
++
++timing_record g_timing_record;
++
++namespace {
++const char kStates[] = "IVMTUBFE";
++int state_index(char what) {
++  for (int i = 0; kStates[i]; i++)
++    if (kStates[i] == what) return i;
++  return -1;
++}
++}  // namespace
++
++void timing_record::begin(unsigned sms) {
++  m_sms = sms;
++  m_timeline_sm = -1;
++  m_blocks.clear();
++  m_blocks_all = 0;
++  m_slots.clear();
++  m_hw_block.clear();
++  m_warp_index.clear();
++  m_warps.clear();
++  m_line_ids.clear();
++  m_lines.clear();
++  for (int k = 0; k < 3; k++) {
++    m_l1[k].assign(sms, 0);
++    m_l2[k] = 0;
++  }
++  m_have_before = false;
++}
++
++void timing_record::block_start(unsigned sm, unsigned slot, unsigned block,
++                                unsigned first_warp, unsigned warps,
++                                unsigned long long cycle) {
++  slot_info s = {block, first_warp, warps, (unsigned)-1};
++  if (m_blocks.size() < MAX_BLOCKS) {
++    s.record = m_blocks.size();
++    m_blocks.push_back({block, sm, cycle, cycle});
++  }
++  m_blocks_all++;
++  if (m_timeline_sm < 0) m_timeline_sm = (int)sm;
++  m_slots[{sm, slot}] = s;
++  for (unsigned w = first_warp; w < first_warp + warps; w++)
++    m_hw_block[{sm, w}] = slot;
++}
++
++void timing_record::block_end(unsigned sm, unsigned slot,
++                              unsigned long long cycle) {
++  auto it = m_slots.find({sm, slot});
++  if (it == m_slots.end()) return;
++  if (it->second.record != (unsigned)-1) m_blocks[it->second.record].end = cycle;
++  // Its warps stay done on the SM until a later block uses them: forget them.
++  for (unsigned w = it->second.first_warp;
++       w < it->second.first_warp + it->second.warps; w++)
++    m_hw_block.erase({sm, w});
++  m_slots.erase(it);
++}
++
++void timing_record::warp_state(unsigned sm, unsigned hw_warp, char what,
++                               unsigned long long cycle) {
++  auto hw = m_hw_block.find({sm, hw_warp});
++  if (hw == m_hw_block.end()) return;
++  auto slot = m_slots.find({sm, hw->second});
++  if (slot == m_slots.end()) return;
++  const unsigned block = slot->second.block;
++  const unsigned warp = hw_warp - slot->second.first_warp;
++  const int index = state_index(what);
++  if (index < 0) return;
++  auto known = m_warp_index.find({block, warp});
++  if (known == m_warp_index.end() && m_warps.size() < MAX_WARPS) {
++    warp_info w = {block, warp, sm, {0, 0, 0, 0, 0, 0, 0, 0}};
++    known = m_warp_index.emplace(std::make_pair(block, warp),
++                                 (unsigned)m_warps.size()).first;
++    m_warps.push_back(w);
++  }
++  if (known != m_warp_index.end()) m_warps[known->second].n[index]++;
++  if ((int)sm != m_timeline_sm || cycle >= TIMELINE_CYCLES) return;
++  // The timeline: the first warps that the SM of the first block runs, one
++  // letter for each cycle. (Which SM that is depends on earlier launches.)
++  unsigned line = 0;
++  while (line < m_line_ids.size() && m_line_ids[line] != std::make_pair(block, warp))
++    line++;
++  if (line == m_line_ids.size()) {
++    if (m_line_ids.size() >= TIMELINE_WARPS) return;
++    m_line_ids.push_back({block, warp});
++    m_lines.push_back(std::string());
++  }
++  std::string &text = m_lines[line];
++  if (text.size() < cycle) text.append(cycle - text.size(), ABSENT);
++  if (text.size() == cycle) text.push_back(what);
++}
++
++void timing_record::caches(const std::vector<cache_sub_stats> &l1,
++                           const cache_sub_stats &l2) {
++  // Called before and after a launch: the record keeps the difference.
++  if (!m_have_before) {
++    for (int k = 0; k < 3; k++) m_l1_before[k].assign(l1.size(), 0);
++    for (unsigned i = 0; i < l1.size(); i++) {
++      m_l1_before[0][i] = l1[i].accesses;
++      m_l1_before[1][i] = l1[i].misses;
++      m_l1_before[2][i] = l1[i].pending_hits;
++    }
++    m_l2_before[0] = l2.accesses;
++    m_l2_before[1] = l2.misses;
++    m_l2_before[2] = l2.pending_hits;
++    m_have_before = true;
++    return;
++  }
++  for (int k = 0; k < 3; k++) m_l1[k].assign(l1.size(), 0);
++  for (unsigned i = 0; i < l1.size() && i < m_l1_before[0].size(); i++) {
++    m_l1[0][i] = l1[i].accesses - m_l1_before[0][i];
++    m_l1[1][i] = l1[i].misses - m_l1_before[1][i];
++    m_l1[2][i] = l1[i].pending_hits - m_l1_before[2][i];
++  }
++  m_l2[0] = l2.accesses - m_l2_before[0];
++  m_l2[1] = l2.misses - m_l2_before[1];
++  m_l2[2] = l2.pending_hits - m_l2_before[2];
++}
++
++namespace {
++void cache_json(std::string &out, unsigned long long accesses,
++                unsigned long long misses, unsigned long long pending) {
++  char text[160];
++  // A hit is an access that found its line; a pending hit found it on its way.
++  snprintf(text, sizeof text,
++           "{\"accesses\":%llu,\"hits\":%llu,\"misses\":%llu,\"onTheWay\":%llu}",
++           accesses, accesses - misses - pending, misses, pending);
++  out += text;
++}
++}  // namespace
++
++std::string timing_record::json() const {
++  std::string out = "\"blocks\":[";
++  char text[200];
++  for (unsigned i = 0; i < m_blocks.size(); i++) {
++    const block_info &b = m_blocks[i];
++    snprintf(text, sizeof text, "%s[%u,%u,%llu,%llu]", i ? "," : "", b.block,
++             b.sm, b.start, b.end);
++    out += text;
++  }
++  snprintf(text, sizeof text, "],\"blockCount\":%llu,\"warps\":[", m_blocks_all);
++  out += text;
++  for (unsigned i = 0; i < m_warps.size(); i++) {
++    const warp_info &w = m_warps[i];
++    snprintf(text, sizeof text,
++             "%s{\"block\":%u,\"warp\":%u,\"sm\":%u,\"issued\":%llu,"
++             "\"value\":%llu,\"memory\":%llu,\"turn\":%llu,\"unit\":%llu,"
++             "\"barrier\":%llu,\"instruction\":%llu,\"finishing\":%llu}",
++             i ? "," : "", w.block, w.warp, w.sm, w.n[0], w.n[1], w.n[2],
++             w.n[3], w.n[4], w.n[5], w.n[6], w.n[7]);
++    out += text;
++  }
++  out += "],\"timeline\":[";
++  for (unsigned i = 0; i < m_lines.size(); i++) {
++    snprintf(text, sizeof text, "%s{\"block\":%u,\"warp\":%u,\"sm\":%d,\"steps\":\"",
++             i ? "," : "", m_line_ids[i].first, m_line_ids[i].second, m_timeline_sm);
++    out += text;
++    out += m_lines[i];
++    out += "\"}";
++  }
++  out += "],\"caches\":{\"l1\":[";
++  for (unsigned i = 0; i < m_l1[0].size(); i++) {
++    if (i) out += ",";
++    cache_json(out, m_l1[0][i], m_l1[1][i], m_l1[2][i]);
++  }
++  out += "],\"l2\":";
++  cache_json(out, m_l2[0], m_l2[1], m_l2[2]);
++  out += "}";
++  return out;
++}
+diff --git a/src/gpgpu-sim/timing_record.h b/src/gpgpu-sim/timing_record.h
+new file mode 100644
+index 0000000..0342a2a
+--- /dev/null
++++ b/src/gpgpu-sim/timing_record.h
+@@ -0,0 +1,78 @@
++// Records of a launch in the timing model, for a page that teaches what the
++// model GPU does (runtime-gpu, patch 0023). Off by default: begin() starts a
++// record and json() gives it. They are cycles of this model GPU, not times of
++// a real GPU.
++#ifndef TIMING_RECORD_H
++#define TIMING_RECORD_H
++
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++struct cache_sub_stats;
++
++class timing_record {
++ public:
++  // What a warp did in one cycle of its scheduler.
++  enum state : char {
++    ISSUED = 'I',       // its next instruction went to a unit
++    VALUE = 'V',        // waits for a value that an earlier instruction makes
++    MEMORY = 'M',       // waits for a read from memory, or for its atomics
++    TURN = 'T',         // ready, and another warp of its scheduler issued
++    UNIT = 'U',         // ready, but the unit it needs takes nothing this cycle
++    BARRIER = 'B',      // waits at a barrier or a memory fence
++    INSTRUCTION = 'F',  // has no decoded instruction yet (fetch, after a branch)
++    FINISHING = 'E',    // issued its last instruction; its block has not ended
++    ABSENT = '.'        // not on the SM in that cycle
++  };
++  static const unsigned MAX_BLOCKS = 1024;   // blocks with a record of their own
++  static const unsigned MAX_WARPS = 256;     // warps with totals of their own
++  static const unsigned TIMELINE_WARPS = 16; // warps in the timeline
++  static const unsigned TIMELINE_CYCLES = 2000;
++
++  bool on = false;
++
++  void begin(unsigned sms);
++  void block_start(unsigned sm, unsigned slot, unsigned block,
++                   unsigned first_warp, unsigned warps,
++                   unsigned long long cycle);
++  void block_end(unsigned sm, unsigned slot, unsigned long long cycle);
++  void warp_state(unsigned sm, unsigned hw_warp, char what,
++                  unsigned long long cycle);
++  void caches(const std::vector<cache_sub_stats> &l1,
++              const cache_sub_stats &l2);
++  std::string json() const;
++
++ private:
++  struct block_info {
++    unsigned block, sm;
++    unsigned long long start, end;
++  };
++  struct warp_info {
++    unsigned block, warp, sm;
++    unsigned long long n[8];
++  };
++  struct slot_info {
++    unsigned block, first_warp, warps, record;  // record: index in m_blocks
++  };
++  unsigned m_sms = 0;
++  int m_timeline_sm = -1;  // the SM of the launch's first block
++  std::vector<block_info> m_blocks;
++  unsigned long long m_blocks_all = 0;
++  std::map<std::pair<unsigned, unsigned>, slot_info> m_slots;  // (sm, slot)
++  std::map<std::pair<unsigned, unsigned>, unsigned> m_hw_block;  // (sm, hw warp) -> block
++  std::map<std::pair<unsigned, unsigned>, unsigned> m_warp_index;  // (block, warp)
++  std::vector<warp_info> m_warps;
++  std::vector<std::pair<unsigned, unsigned>> m_line_ids;  // (block, warp) in the timeline
++  std::vector<std::string> m_lines;
++  std::vector<unsigned long long> m_l1[3];  // accesses, misses, pending hits
++  unsigned long long m_l2[3] = {0, 0, 0};
++  std::vector<unsigned long long> m_l1_before[3];
++  unsigned long long m_l2_before[3] = {0, 0, 0};
++  bool m_have_before = false;
++};
++
++extern timing_record g_timing_record;
++
++#endif

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Successful functional launches only. There are no scheduling or timing fields.
+// Successful launches only. With cycles: true each launch also has the cycles of the model GPU.
 export const launchReportVersion = 1;
 
 export function normalizeDimensions(value) {
@@ -44,6 +44,38 @@ export function validateCounts(counts) {
     warps:counts.warps.map(w=>({warp:w.warp, lines:Object.fromEntries(Object.entries(w.lines).map(([l,v])=>[l,[...v]]))}))};
 }
 
+// The cycles of one launch, from a run with cycles: true (INTERFACE.md, "Cycles").
+// They are cycles of this model GPU, not times of a real GPU. Gives a copy, or null.
+export const warpStates = Object.freeze(['issued', 'value', 'memory', 'turn', 'unit', 'barrier', 'instruction', 'finishing']);
+const cacheKeys = ['accesses', 'hits', 'misses', 'onTheWay'];
+const cacheRow = c => c && typeof c === 'object' && cacheKeys.every(k => count(c[k])) &&
+  c.hits + c.misses + c.onTheWay === c.accesses;
+export function validateCycles(cycles) {
+  if (cycles?.version !== 1) return null;
+  const top = ['cycles', 'threadInstructions', 'registers', 'blocksPerSM', 'sms', 'blockCount'];
+  if (!top.every(k => count(cycles[k])) || !Array.isArray(cycles.blocks) || !Array.isArray(cycles.warps) ||
+      !Array.isArray(cycles.timeline) || !Array.isArray(cycles.caches?.l1) || !cacheRow(cycles.caches?.l2)) return null;
+  for (const b of cycles.blocks)
+    if (!b || !['block', 'sm', 'start', 'end'].every(k => count(b[k])) || b.sm >= cycles.sms || b.end < b.start ||
+        b.end > cycles.cycles) return null;
+  for (const w of cycles.warps) {
+    if (!w || !['block', 'warp', 'sm', ...warpStates].every(k => count(w[k])) || w.sm >= cycles.sms) return null;
+    // A warp's numbers add up to the cycles of its block, both ends included.
+    const b = cycles.blocks.find(b => b.block === w.block);
+    if (b && warpStates.reduce((n, k) => n + w[k], 0) !== b.end - b.start + 1) return null;
+  }
+  for (const t of cycles.timeline)
+    if (!t || !count(t.block) || !count(t.warp) || !count(t.sm) || t.sm >= cycles.sms || typeof t.steps !== 'string' ||
+        !/^[.IVMTUBFE]*$/.test(t.steps)) return null;
+  if (cycles.caches.l1.length !== cycles.sms || !cycles.caches.l1.every(cacheRow)) return null;
+  const pickCache = c => Object.fromEntries(cacheKeys.map(k => [k, c[k]]));
+  return {version:1, ...Object.fromEntries(top.map(k => [k, cycles[k]])),
+    blocks:cycles.blocks.map(b=>({block:b.block, sm:b.sm, start:b.start, end:b.end})),
+    warps:cycles.warps.map(w=>Object.fromEntries(['block', 'warp', 'sm', ...warpStates].map(k => [k, w[k]]))),
+    timeline:cycles.timeline.map(t=>({block:t.block, warp:t.warp, sm:t.sm, steps:t.steps})),
+    caches:{l1:cycles.caches.l1.map(pickCache), l2:pickCache(cycles.caches.l2)}};
+}
+
 // Treat missing, malformed, legacy or mismatched records as unavailable rather than
 // interpreting them as zero launches. Copy arrays at each ownership boundary.
 export function validateLaunchReport(report, count) {
@@ -57,7 +89,8 @@ export function validateLaunchReport(report, count) {
       if (copy.totalThreads !== r.totalThreads) throw new Error('Invalid total');
       // Counts that do not pass are left out; the launch itself still counts.
       const counts = r.counts === undefined ? null : validateCounts(r.counts);
-      return counts ? {...copy, counts} : copy;
+      const cycles = r.cycles === undefined ? null : validateCycles(r.cycles);
+      return {...copy, ...(counts ? {counts} : {}), ...(cycles ? {cycles} : {})};
     });
     return {version:launchReportVersion, launches};
   } catch { return null; }
