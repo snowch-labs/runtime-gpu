@@ -1,8 +1,8 @@
 # GPGPU-Sim as a library for x86-64 Linux
 
 `build.sh` builds GPGPU-Sim and the driver layer of [`../gpgpu-sim`](../gpgpu-sim/README.md) as a
-shared library, for programs in the C set of runtime-linux (Debian 12, glibc 2.36). No release of
-this repository holds it.
+shared library, for programs in the C set of runtime-linux (Debian 12, glibc 2.36). A release serves the
+files in `linux/`, with their notices in `licences/linux/`. No page of this repository uses them.
 
 ```sh
 runtime/build.sh gpgpu-sim-linux                                  # from the root of the repository
@@ -87,8 +87,7 @@ runtime-linux in Chromium.
 
 ## Licences
 
-[`notices-draft`](notices-draft/README.md) lists what goes into the library and
-holds draft notices, made by `notices.py`. The owner approved them as drafts on 2026-12-27, not for a release.
+[`NOTICES.md`](NOTICES.md) lists what goes into the library. The texts are in `licences/linux/`, made by `notices.py`.
 
 ## What the author read
 

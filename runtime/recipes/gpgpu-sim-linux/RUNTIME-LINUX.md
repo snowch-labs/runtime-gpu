@@ -39,14 +39,15 @@ Written, as a draft pull request in that repository. It changes nothing for a ve
 - `release/off.json` leaves such a set out of a deploy. Linux, the other sets, the notices and the source stay.
 - `offline/addon-check.cjs` tried all of this in headless Chromium with the files of this recipe.
 
-Still to do, when a release of runtime-gpu holds the files:
+Still to do, when a release of runtime-gpu holds the files (v0.1.0-rc.4 is made for that):
 
-1. The build takes the files, `LICENSE`, `MIT-0.txt` and the notices from that release by size and SHA-256, and
-   puts them into `gpu/` and `licences/gpu/`. Never commit them.
+1. The build takes `linux/` and `licences/linux/` of that version, each file by size and SHA-256, and
+   puts them into `gpu/` and `licences/gpu/`. Never commit them. The site serves them while the version is hosted. After
+   that they are in the offline archive on the release, a plain tar.
 2. The set itself in `release/sets.json`.
 3. Rows in `release/components.json` and `licences.json`: the simulator, the parsers and scanners, zlib, the pieces
    of GCC and glibc, and our files, with identifiers for Zlib, the Bison exception, BSL-1.0 and MIT-0.
-4. The source files of [`notices-draft/README.md`](notices-draft/README.md) on the release, and the add-on's own
+4. The source files of [`NOTICES.md`](NOTICES.md) on the release, and the add-on's own
    source, a few MB without GCC and glibc, in the version folder too, beside the files, with links.
 5. The programs of `tests/linux/programs` in the checks of the release.
 6. The courses' block "Source and licences", the save panel and the introduction at the first start name the new source files.
@@ -56,8 +57,7 @@ Still to do, when a release of runtime-gpu holds the files:
 - A release that carries the library with its source and notices, so that runtime-linux can pin it. Or
   runtime-linux builds the library itself from this repository's source. The first is simpler: one build. Both releases then hand on the library, so each carries the full
   source and notices, and each needs its review.
-- Merge this branch. Patch 0024 changes `simulated-gpu.so`, so the next release has other bytes than
-  v0.1.0-rc.3 and needs its own review.
+- Patch 0024 changes `simulated-gpu.so`, so v0.1.0-rc.4 has other bytes than v0.1.0-rc.3 and needs its own review.
 
 ## Order
 

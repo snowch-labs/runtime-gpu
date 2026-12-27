@@ -5,10 +5,9 @@
 #   runtime/build.sh [PART...]
 #   runtime/build.sh where      print the folders it would use, and build nothing
 #
-# Parts: gpgpu-sim, libm, nvptx, python-packages, and pages, which puts the
-# built files together in out/runtime. Without a PART: all, in this order. One more part,
-# gpgpu-sim-linux, is built only when it is named: the simulator as a library for x86-64
-# Linux. No release of this repository holds it. The work
+# Parts: gpgpu-sim, gpgpu-sim-linux, which is the simulator as a library for x86-64 Linux and
+# needs Docker, libm, nvptx, python-packages, and pages, which puts the
+# built files together in out/runtime. Without a PART: all, in this order. The work
 # goes to build/ (or $BUILD), the archives to downloads/ (or $DOWNLOADS).
 # README.md says what is needed and how long it takes.
 set -euo pipefail
@@ -20,7 +19,7 @@ B=$(plain "${BUILD:-$ROOT/build}"); O=$(plain "${OUT:-$ROOT/out}")
 case $B in *[!A-Za-z0-9/._+~@-]*) echo "the build folder's path has a character that the build cannot take: $B" >&2; exit 1;; esac
 if [ "${1:-}" = where ]; then printf 'build %s\nout %s\n' "$B" "$O"; exit; fi
 "$HERE/tools/check-tools.sh"
-[ $# -gt 0 ] || set -- gpgpu-sim libm nvptx python-packages pages
+[ $# -gt 0 ] || set -- gpgpu-sim gpgpu-sim-linux libm nvptx python-packages pages
 for part; do
   echo "== $part"
   case $part in

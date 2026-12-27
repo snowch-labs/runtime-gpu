@@ -12,6 +12,31 @@
       "sha256": "ad62eb77c91762db318fc0d7404d3887a3abb67c777ae4e6790cec6ee0f4b557"
     },
     {
+      "file": "linux/gpgpusim.config",
+      "size": 3486,
+      "sha256": "c92f570f7b61ae3674cba852cbfeb78c935084b02c4bb2b2b6e573be59490637"
+    },
+    {
+      "file": "linux/gpu-direct.o",
+      "size": 22944,
+      "sha256": "9d938e73e49574ab70d01b3b82a0303e4ab4c1327e435bbf6b139af47c417c45"
+    },
+    {
+      "file": "linux/gpu.h",
+      "size": 7457,
+      "sha256": "fe9f2389a8ed0027951b6a68d6acd47c1d1a7ea1e6ebed6a38185f2cfe0aefea"
+    },
+    {
+      "file": "linux/gpucc",
+      "size": 2986,
+      "sha256": "e0974dd1531925168633823c13438a05c347c81e159c8fcc3520464a55896a71"
+    },
+    {
+      "file": "linux/libsimulated-gpu.so",
+      "size": 2636632,
+      "sha256": "29553c95142142440a4ab4e861be008438e49c09ecb6d7d8827a20958fce9c1e"
+    },
+    {
       "file": "llvmlite.zip",
       "size": 85480,
       "sha256": "2fa7dcb3f4a37b2f87393b57f099da0e8a7b0c4bf8d838c95170a1a1451ed936"
@@ -53,8 +78,8 @@
     },
     {
       "file": "simulated-gpu.so",
-      "size": 2593742,
-      "sha256": "12c7890553d022c9b81b0aa85b3f5f58906ab1565eb01aa1dbf16dc0fe8116d7"
+      "size": 2593745,
+      "sha256": "bf36a5543e2859195a2869a404c8fda1205a47c3e5384ab50a59682b90ec7bcc"
     },
     {
       "file": "worker.mjs",

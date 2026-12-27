@@ -17,7 +17,8 @@ make.py calls add() first and manifest() last, over the final folder:
   file in the folder except itself. The kind lets the worker find the
   notice and licence rows, which it keeps before any other file (contract
   section 3, save rule 9). It cannot read inventory.json. This runtime has
-  one set, core, which is every file.
+  two sets: linux, the simulator for programs in Linux, and core, every other
+  file, with the notices of both.
 
 The folder's SHA256SUMS is written before the manifest, so it lists every
 file except itself and the manifest. The manifest lists SHA256SUMS. The
@@ -40,12 +41,15 @@ SCRIPTS = ('frame.mjs', 'download.mjs', 'sw.js', 'execution-trace.mjs', 'launch-
 PYTHON = ('numba-runtime.py', 'cpu-runner.py')
 BUILT = ('worker.mjs', 'simulated-gpu.so', 'gpgpusim.config', 'nvptx.wasm', 'libm-nvptx.json', 'llvmlite.zip',
          'numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl', 'numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl',
-         'pyodide.asm.js', 'pyodide.asm.wasm', 'pyodide-lock.json', 'python_stdlib.zip')
+         'pyodide.asm.js', 'pyodide.asm.wasm', 'pyodide-lock.json', 'python_stdlib.zip',
+         'linux/libsimulated-gpu.so', 'linux/gpgpusim.config', 'linux/gpu-direct.o', 'linux/gpu.h', 'linux/gpucc')
 DIRECTED = (*SCRIPTS, 'worker.mjs')
 FRAME = 'frame.html'
 MANIFEST = 'offline-manifest.json'
 PLACEHOLDERS = ('runtime', 'version', 'sources', 'archive', 'release', 'report')
-SETS = {'core': {'title': 'Everything'}}
+# No page here uses the files for Linux: runtime-linux takes them. So a save leaves them out unless it asks.
+LINUX = [n for n in BUILT if n.startswith('linux/')]
+SETS = {'core': {'title': 'Python programs'}, 'linux': {'title': 'The simulator for C programs in Linux', 'files': LINUX}}
 
 
 def e(text):
@@ -82,12 +86,13 @@ def add(folder, s, v, runtime, built, policy_sources, archive_name, root=common.
     """Write every file but the notices page, SHA256SUMS and the manifest. runtime: what runtime/build.sh made."""
     folder, runtime = Path(folder), Path(runtime)
     folder.mkdir(parents=True)
-    names = sorted(x.name for x in runtime.iterdir())
+    names = sorted(common.tree_files(runtime))
     require(names == sorted(BUILT), f'Unexpected files in the build: {names}')
     head = directions(s, v).encode()
     for source, items in ((JS, SCRIPTS), (PY, PYTHON), (runtime, BUILT)):
         for name in items:
             data = (source/name).read_bytes()
+            (folder/name).parent.mkdir(exist_ok=True)
             (folder/name).write_bytes(head + data if name in DIRECTED else data)
     (folder/FRAME).write_text(frame((JS/FRAME).read_text(), s, v, built, policy_sources, archive_name))
     shutil.copytree(root/'licences', folder/'licences')

@@ -67,6 +67,8 @@ test('a broken download does not stay, and a wrong file is fetched again', () =>
   } finally { fs.rmSync(temp, {recursive: true}); }
 });
 test('every licence text belongs to a component', () => {
+  assert.equal(fs.readFileSync(at('licences/linux/MIT.txt'), 'utf8'), fs.readFileSync(at('LICENSE'), 'utf8'));
+  assert.equal(fs.readFileSync(at('licences/linux/MIT-0.txt'), 'utf8'), fs.readFileSync(at('runtime/recipes/gpgpu-sim-linux/programs/MIT-0.txt'), 'utf8'));
   assert.deepEqual([...new Set(components.flatMap(c => c.notices))].map(name => place(name.slice('licences/'.length))).sort(),
     files.filter(name => name.startsWith('licences/') || name === 'LICENSE').sort());
 });
@@ -89,7 +91,7 @@ test('nothing from NVIDIA is in git, and the shortened archives name what was ta
 });
 test('no private address, work folder, session or model is named', () => {
   // Licence texts keep every address that their authors wrote.
-  const ours = files.filter(name => !/^(licences|runtime\/recipes\/gpgpu-sim-linux\/notices-draft)\//.test(name));
+  const ours = files.filter(name => !name.startsWith('licences/'));
   for (const name of ours) {
     const text = fs.readFileSync(at(name), 'utf8');
     for (const [address] of text.matchAll(/[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}\b/gi))

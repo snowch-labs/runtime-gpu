@@ -31,7 +31,7 @@ learner. Course and frame must have the same origin.
 | `status` | What the site says of this version. `memory` is always `null` |
 | `usage` | What is kept, the totals, and other versions of this runtime |
 | `estimate` | How much room the browser gives |
-| `save` | Saves every file for offline use, or repairs a copy. Needs a click by the learner |
+| `save` | Saves this version for offline use, or repairs a copy. Needs a click by the learner. `sets: []` saves what Python programs need. Without `sets` it also saves the set `linux`, the simulator for C programs in Linux, which no Python page uses |
 | `verify` | Checks every kept file |
 | `remove` | Removes the kept files of this version, or of another one with `version`. Needs a click |
 | `keep` | Turns keeping files on or off: `on`. Needs a click |

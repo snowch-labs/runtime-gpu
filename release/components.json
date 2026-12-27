@@ -3,17 +3,18 @@
   "notices": [
     "index.html",
     "SHA256SUMS",
-    "licences/*"
+    "licences/*",
+    "licences/linux/*"
   ],
   "sources": {
     "runtime-gpu-source.tar.gz": {
-      "title": "This repository at the release commit, with the parsers that Bison and Flex wrote: driver layer, patches, recipes, page code, Python code, build scripts and tests"
+      "title": "This repository at the release commit, with the parsers that Bison and Flex wrote and the link map of the library for Linux: driver layer, patches, recipes, page code, Python code, build scripts and tests"
     },
     "BUILD.md": {
       "title": "How to build and relink everything, where each archive comes from, and how it was checked"
     },
     "linked-objects.txt": {
-      "title": "Which object files are inside the simulator and the compiler, and which source files are in the maths library"
+      "title": "Which object files are inside the simulator, the library for Linux and the compiler, and which source files are in the maths library"
     },
     "gpgpu-sim-files-removed.txt": {
       "title": "The files taken out of the GPGPU-Sim archive, with the reasons"
@@ -91,6 +92,7 @@
       "statement": "Changed: the patches are in runtime/recipes/gpgpu-sim/patches of the source archive. The configuration is the one for SM80_A100, set to 2 cores and 2 memory partitions, with no wait before each kernel and an L2 of 256 KB, and it is not a model of that product. Files taken out: the list beside the source archive names each one with the reason.",
       "licences": [
         "BSD-3-Clause",
+        "BSD-2-Clause",
         "MIT"
       ],
       "files": [
@@ -112,7 +114,7 @@
     {
       "name": "bison-parsers",
       "title": "The parsers that GNU Bison and Flex wrote from GPGPU-Sim's grammars: PTX, and the settings of the network",
-      "statement": "The written files are in runtime/generated of the source archive.",
+      "statement": "The parsers are under GPL-3.0-or-later with the Bison exception 2.2, which lets us hand them on inside the simulator under its own terms. The written files are in runtime/generated of the source archive.",
       "licences": [
         "Bison-exception-2.2"
       ],
@@ -418,6 +420,151 @@
         "llvmlite-0.50.0.tar.gz",
         "runtime-gpu-source.tar.gz",
         "BUILD.md"
+      ]
+    },
+    {
+      "name": "linux-programs",
+      "title": "For C programs in Linux: the build command gpucc, the header gpu.h and the object gpu-direct.o",
+      "statement": "Our own files, written with AI tools from NVIDIA's public CUDA C++ Programming Guide and list of error numbers, and from the code that Clang 14 makes. runtime/recipes/gpgpu-sim-linux/README.md in the source archive says more, and what is not known. gpucc is under MIT. gpu.h and gpu-direct.o go into every program and are under MIT-0, which asks for no notice.",
+      "licences": [
+        "MIT",
+        "MIT-0"
+      ],
+      "files": [
+        "linux/gpucc",
+        "linux/gpu.h",
+        "linux/gpu-direct.o"
+      ],
+      "notices": [
+        "licences/linux/MIT.txt",
+        "licences/linux/MIT-0.txt"
+      ],
+      "source": [
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md"
+      ]
+    },
+    {
+      "name": "linux-driver-layer",
+      "title": "The driver layer around the simulator, in the library for x86-64 Linux",
+      "statement": "The code of driver-layer. We wrote it, with AI tools, from a written specification. It is not NVIDIA's driver.",
+      "licences": [
+        "MIT"
+      ],
+      "files": [
+        "linux/libsimulated-gpu.so"
+      ],
+      "notices": [
+        "licences/linux/MIT.txt"
+      ],
+      "source": [
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md"
+      ]
+    },
+    {
+      "name": "linux-gpgpu-sim",
+      "title": "GPGPU-Sim, commit c3eeb6d, with 26 patches, as a library for x86-64 Linux",
+      "statement": "Changed: the 24 patches of gpgpu-sim, and two in runtime/recipes/gpgpu-sim-linux/patches of the source archive. The configuration is that of gpgpu-sim. Files taken out: the list beside the source archive names each one with the reason.",
+      "licences": [
+        "BSD-3-Clause",
+        "BSD-2-Clause",
+        "MIT"
+      ],
+      "files": [
+        "linux/libsimulated-gpu.so",
+        "linux/gpgpusim.config"
+      ],
+      "notices": [
+        "licences/linux/gpgpu-sim.txt",
+        "licences/linux/MIT.txt"
+      ],
+      "source": [
+        "gpgpu-sim-c3eeb6d-files-removed.tar.gz",
+        "gpgpu-sim-files-removed.txt",
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md",
+        "linked-objects.txt"
+      ]
+    },
+    {
+      "name": "linux-parsers",
+      "title": "The parsers and scanners that GNU Bison and Flex wrote from GPGPU-Sim's grammars, in the library for Linux",
+      "statement": "The parsers are under GPL-3.0-or-later with the Bison exception 2.2, which lets us hand them on inside the library under its own terms. The written files are in runtime/generated-linux of the source archive. Flex puts no terms on what it writes.",
+      "licences": [
+        "Bison-exception-2.2"
+      ],
+      "files": [
+        "linux/libsimulated-gpu.so"
+      ],
+      "notices": [
+        "licences/linux/bison.txt",
+        "licences/linux/flex.txt"
+      ],
+      "source": [
+        "gpgpu-sim-c3eeb6d-files-removed.tar.gz",
+        "gpgpu-sim-files-removed.txt",
+        "runtime-gpu-source.tar.gz",
+        "BUILD.md"
+      ]
+    },
+    {
+      "name": "linux-zlib",
+      "title": "zlib 1.3.1, in the library for Linux",
+      "licences": [
+        "Zlib"
+      ],
+      "files": [
+        "linux/libsimulated-gpu.so"
+      ],
+      "notices": [
+        "licences/linux/zlib.txt"
+      ],
+      "source": [
+        "zlib-1.3.1.tar.gz",
+        "linked-objects.txt"
+      ]
+    },
+    {
+      "name": "linux-gcc",
+      "title": "Pieces of GCC 12.2.0 (Debian 12.2.0-14+deb12u1) in the library for Linux: start-up code, and code from the headers of the C++ library",
+      "statement": "Unchanged. For these pieces we rely on the GCC Runtime Library Exception. Single headers also hold notices of Hewlett-Packard, Silicon Graphics and Boost. The C++ library itself is not inside.",
+      "licences": [
+        "GPL-3.0-or-later",
+        "GCC-exception-3.1",
+        "BSL-1.0"
+      ],
+      "files": [
+        "linux/libsimulated-gpu.so"
+      ],
+      "notices": [
+        "licences/linux/gcc-and-glibc.txt",
+        "licences/linux/GPL-3.0.txt"
+      ],
+      "source": [
+        "gcc-and-glibc-debian-source.tar",
+        "BUILD.md",
+        "linked-objects.txt"
+      ]
+    },
+    {
+      "name": "linux-glibc",
+      "title": "Two small objects of the GNU C Library 2.36 (Debian 2.36-9+deb12u15) in the library for Linux: crti.o and crtn.o",
+      "statement": "Unchanged. Their own notice permits linking them into any program. The C library itself is not inside.",
+      "licences": [
+        "LGPL-2.1-or-later"
+      ],
+      "files": [
+        "linux/libsimulated-gpu.so"
+      ],
+      "notices": [
+        "licences/linux/gcc-and-glibc.txt",
+        "licences/linux/LGPL-2.1.txt"
+      ],
+      "source": [
+        "gcc-and-glibc-debian-source.tar",
+        "BUILD.md",
+        "linked-objects.txt"
       ]
     }
   ]

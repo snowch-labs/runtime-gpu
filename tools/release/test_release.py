@@ -76,7 +76,7 @@ class RealPolicy(unittest.TestCase):
         p, texts = inv.policy()
         names = ['index.html', 'SHA256SUMS', offline_files.MANIFEST, offline_files.FRAME, *offline_files.SCRIPTS,
                  *offline_files.PYTHON, *offline_files.BUILT, 'licences/MIT.txt']
-        names += ['licences/' + x.name for x in (common.ROOT/'licences').iterdir()]
+        names += ['licences/' + n for n in common.tree_files(common.ROOT/'licences')]
         return p, texts, names, *inv.components(p, texts, sorted(names, key=common.by_parts))
 
     def test_policy_covers_the_real_folder(self):
@@ -93,6 +93,18 @@ class RealPolicy(unittest.TestCase):
         _, _, _, rows, _ = self.rows()
         inside = [c['name'] for c in rows if 'simulated-gpu.so' in c['files']]
         self.assertEqual(inside, ['driver-layer', 'gpgpu-sim', 'bison-parsers', 'zlib', 'emscripten-python'])
+        inside = [c['name'] for c in rows if 'linux/libsimulated-gpu.so' in c['files']]
+        self.assertEqual(inside, ['linux-driver-layer', 'linux-gpgpu-sim', 'linux-parsers', 'linux-zlib', 'linux-gcc', 'linux-glibc'])
+
+    def test_the_files_for_linux_bring_their_notices_and_source(self):
+        _, _, names, rows, kinds = self.rows()
+        mine = [c for c in rows if any(f.startswith('linux/') for f in c['files'])]
+        self.assertTrue(all(c['name'].startswith('linux-') and all(f.startswith('linux/') for f in c['files']) for c in mine))
+        # Whoever takes linux/ and licences/linux/, has every notice.
+        self.assertEqual({n for c in mine for n in c['notices']}, {n for n in names if n.startswith('licences/linux/')})
+        self.assertIn('gcc-and-glibc-debian-source.tar', {s for c in mine for s in c['source']})
+        # A saved copy of Python's files holds these notices too.
+        self.assertTrue(all(f.startswith('linux/') for f in offline_files.SETS['linux']['files']))
 
     def test_two_archives_have_files_taken_out(self):
         p, _, _, rows, _ = self.rows()
@@ -285,7 +297,8 @@ class Release(Temp):
         self.assertEqual(listed, set(common.tree_files(folder)) - {offline_files.MANIFEST})
         self.assertIn('SHA256SUMS', listed)
         self.assertNotIn(offline_files.MANIFEST, common.read_sums((folder/'SHA256SUMS').read_text()))
-        self.assertEqual(manifest['sets'], {'core': {'title': 'Everything'}})
+        self.assertEqual(manifest['sets'], offline_files.SETS)
+        self.assertEqual({n for n in listed if n.startswith('linux/')}, set(manifest['sets']['linux']['files']))
         page = (folder/'frame.html').read_text()
         for name in fx.SOURCES:
             size, pin = report['release'][name]

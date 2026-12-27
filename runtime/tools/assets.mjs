@@ -4,7 +4,7 @@
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 const root = new URL('../../', import.meta.url), at = name => new URL(name, root);
-const built = fs.readdirSync(at('out/runtime')).sort().map(file => {
+const built = fs.readdirSync(at('out/runtime'), {recursive: true}).filter(file => fs.statSync(at('out/runtime/' + file)).isFile()).sort().map(file => {
   const bytes = fs.readFileSync(at('out/runtime/' + file));
   return {file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')};
 });

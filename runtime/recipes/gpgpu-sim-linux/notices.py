@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""The draft notices for libsimulated-gpu.so, in notices-draft/.
+"""The notices for libsimulated-gpu.so, in licences/linux/.
 
     python3 -I notices.py write DOWNLOADS WORKDIR
     python3 -I notices.py check DOWNLOADS WORKDIR
 
 DOWNLOADS holds the archives of runtime/sources.json, WORKDIR is where build.sh built. The texts are
 made by tools/licences.py, as for the WebAssembly build, with the names of the files changed. New is
-gcc-and-glibc.txt, the pieces of GCC and glibc that the compiler puts into every shared library, and
-flex.txt.
-Drafts, which the owner approved as such on 2026-12-27. No release holds them.
+gcc-and-glibc.txt, the pieces of GCC and glibc that the compiler puts into every shared library,
+flex.txt, the two GNU licences, which are those of Debian, and our own MIT-0.txt and MIT.txt.
 """
 from pathlib import Path
 import sys
@@ -20,7 +19,7 @@ import licences as l  # noqa: E402
 
 LIBRARY = 'libsimulated-gpu.so'
 BOOST = Path(__file__).resolve().parent/'BSL-1.0.txt'   # https://www.boost.org/LICENSE_1_0.txt
-TARGET = Path(__file__).resolve().parent/'notices-draft'
+TARGET = ROOT/'licences'/'linux'
 
 GCC = '''Small pieces of GCC and of the GNU C Library, inside libsimulated-gpu.so
 
@@ -51,9 +50,10 @@ this file. (The GNU Lesser General Public License restrictions do apply in other
 they cover modification of the file, and distribution when not linked into another program.)" The library
 also uses names, numbers, layouts and small inline functions of the C library's headers.
 
-The C set of runtime-linux holds the same versions of both packages. Their source is in
-complete-corresponding-source.tar.gz of its releases, and the texts of the GNU licences are in its
-licences/common-licenses/.
+The source of both packages is gcc-and-glibc-debian-source.tar on the release of runtime-gpu that holds
+the library. The C set of runtime-linux holds the same versions, and their source is also in
+complete-corresponding-source.tar.gz of its releases. The texts of the two GNU licences are beside this
+file, in GPL-3.0.txt and LGPL-2.1.txt.
 
 '''
 
@@ -86,14 +86,15 @@ def make(downloads, work):
         'bison.txt': (bison[0].replace('simulated-gpu.so', LIBRARY), []),
         'zlib.txt': ('zlib', [l.whole(f'zlib 1.3.1, inside {LIBRARY}', 'zlib-1.3.1', 'LICENSE')])}
     record = Path(work)/'out'/'record'
-    # The statistics file of the power model is compiled in. Its notice is in the text.
-    sim[1][0]['note'] = ('The two files in NOTE 1, and the power model of NOTE 3 in src/accelwattch, are not in our files. We took them '
-                         'out before the build.\nsrc/gpgpu-sim/power_stat.cc, which counts for the power model, is inside, under a notice of its own, which is below.')
     out = l.make(downloads)
     out['bison.txt'] = l.bison(record/'parsers')
     out['flex.txt'] = FLEX
 
     debian = record/'debian'
+    for name, file in (('GPL-3.0.txt', 'GPL-3'), ('LGPL-2.1.txt', 'LGPL-2.1')):
+        out[name] = (debian/'usr/share/common-licenses'/file).read_text().replace('\f', '')
+    out['MIT-0.txt'] = (Path(__file__).resolve().parent/'programs'/'MIT-0.txt').read_text()
+    out['MIT.txt'] = (ROOT/'LICENSE').read_text()
     text = (debian/'usr/share/doc/libgcc-12-dev/copyright').read_text()
     start = text.index('GCC RUNTIME LIBRARY EXCEPTION')
     last = 'requirements of the license of GCC.'
@@ -114,15 +115,16 @@ def main(args):
         raise SystemExit(__doc__)
     texts = make(args[1], args[2])
     if args[0] == 'write':
-        TARGET.mkdir(exist_ok=True)
+        TARGET.mkdir(parents=True, exist_ok=True)
         for name, text in texts.items():
             (TARGET/name).write_text(text)
             print(f'{name}: {len(text)} characters')
         return
-    wrong = [name for name, text in texts.items() if not (TARGET/name).is_file() or (TARGET/name).read_text() != text]
+    wrong = sorted({p.name for p in TARGET.iterdir()} - set(texts))
+    wrong += [name for name, text in texts.items() if not (TARGET/name).is_file() or (TARGET/name).read_text() != text]
     if wrong:
-        raise SystemExit(f'These drafts are not the ones that the build gives: {", ".join(wrong)}')
-    print('The drafts are the ones that the build gives')
+        raise SystemExit(f'These notices are not the ones that the build gives: {", ".join(wrong)}')
+    print('The notices are the ones that the build gives')
 
 
 if __name__ == '__main__':

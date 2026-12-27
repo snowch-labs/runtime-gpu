@@ -27,9 +27,10 @@ this file. (The GNU Lesser General Public License restrictions do apply in other
 they cover modification of the file, and distribution when not linked into another program.)" The library
 also uses names, numbers, layouts and small inline functions of the C library's headers.
 
-The C set of runtime-linux holds the same versions of both packages. Their source is in
-complete-corresponding-source.tar.gz of its releases, and the texts of the GNU licences are in its
-licences/common-licenses/.
+The source of both packages is gcc-and-glibc-debian-source.tar on the release of runtime-gpu that holds
+the library. The C set of runtime-linux holds the same versions, and their source is also in
+complete-corresponding-source.tar.gz of its releases. The texts of the two GNU licences are beside this
+file, in GPL-3.0.txt and LGPL-2.1.txt.
 
 ==============================================================================
 The GCC Runtime Library Exception

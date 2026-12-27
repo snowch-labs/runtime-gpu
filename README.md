@@ -35,6 +35,7 @@ A course starts all this through a frame. [INTERFACE.md](runtime/js/INTERFACE.md
 | Part | Version | Licence |
 |---|---|---|
 | Page code, driver layer, adapters | this repository | MIT |
+| The same driver layer and simulator as a library for x86-64 Linux, with `gpucc` and `gpu.h` for C programs | this repository; pieces of GCC 12.2 and glibc 2.36 | as the parts; GPL-3.0-or-later with the GCC Runtime Library Exception; LGPL-2.1-or-later with a permission to link; `gpu.h`: MIT-0 |
 | GPGPU-Sim, with our patches and without the files that came from NVIDIA | commit `c3eeb6d` | BSD-3-Clause; the parsers that Bison wrote: GPL-3.0-or-later with the Bison exception |
 | LLVM, for PTX | 23.1.0 | Apache-2.0 with the LLVM exception |
 | Maths for the device, from LLVM's C library and musl | 23.1.0, and Emscripten 4.0.20's musl | Apache-2.0 with the LLVM exception; MIT |
@@ -108,6 +109,7 @@ reader. The automatic tests use Chrome on a computer.
 | `runtime/build.sh` | From the pinned archives to the files that a page loads |
 | `runtime/sources.json` | Every archive: address, size, SHA-256, and how it was checked |
 | `runtime/recipes/gpgpu-sim/` | The driver layer, the patches and the build of the simulator |
+| `runtime/recipes/gpgpu-sim-linux/` | The simulator as a library for x86-64 Linux, for runtime-linux. No page here uses it |
 | `runtime/recipes/nvptx/`, `libm/`, `python-packages/` | The compiler, the device maths, and Numba with llvmlite |
 | `runtime/js/`, `runtime/python/` | The page's side, and the code that joins Numba to the simulator |
 | `runtime/tools/` | Checks the tools, takes files out of archives, collects sources, lists release files |
@@ -130,10 +132,12 @@ pipx install uv==0.11.32
 runtime/build.sh
 ```
 
+The library for Linux also needs Docker.
+
 The result is in `out/runtime/`. The compiler takes half an hour to a few hours, everything else about ten minutes.
-Two of the source archives are shortened. The build takes them from the release that `runtime/sources.json` names.
-When they are not there, it makes them from GPGPU-Sim's git repository and from Numba's archive. It checks their
-SHA-256 both ways.
+Two of the source archives are shortened. The build makes them from GPGPU-Sim's git repository and from Numba's archive,
+unless they are in `downloads/` already, for example from the release that `runtime/sources.json` names. A release also
+holds Debian's source of GCC and glibc, taken from an archive of runtime-linux of 790 MB. The build checks every SHA-256.
 
 The same tools give the same bytes each time. `runtime/tools/versions.txt` lists them, and the build stops when one
 differs. For a test only, `ALLOW_OTHER_TOOLS=1` turns the stop into a warning.
@@ -151,6 +155,7 @@ runtime/tools/collect-source.sh          # gather the source files, check the li
 node --test tests/tree.test.mjs tests/frame.test.mjs tests/session.test.mjs     # no build needed
 node --test tests/*.test.mjs                                   # also the driver, the patches and the simulator
 runtime/tools/provenance-check.sh build/gpgpu-sim              # nothing from NVIDIA went into the simulator
+runtime/tools/provenance-check-linux.sh build/gpgpu-sim-linux  # nor into the library for Linux
 python3 -B -m unittest discover -s tools/release
 npm ci --prefix tests/browser                                  # once
 runtime/tools/collect-source.sh own                            # needs a clean commit
