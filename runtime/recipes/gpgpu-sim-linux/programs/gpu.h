@@ -1,11 +1,14 @@
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Christopher Snow. The licence text is in the file LICENSE of runtime-gpu.
+// SPDX-License-Identifier: MIT-0
+// Copyright (c) 2026 Christopher Snow. No condition and no notice to keep: the text is in MIT-0.txt.
 // gpu.h: the words of CUDA C++ that a program for this project's simulated GPU uses.
 //
 // Written for this project from the public CUDA C++ Programming Guide and the public list of
 // error numbers, which name these words and say what they do. No header of NVIDIA and no CUDA
 // header of Clang was opened or copied. On the GPU's side the words are Clang's own builtins,
 // on the CPU's side they are functions of ours, in gpu-direct.c.
+//
+// This project is independent. NVIDIA did not make, approve or support it. CUDA is NVIDIA's name, and
+// stands here only for the language whose words these are.
 //
 // The kernels run on a simulator of a model GPU. Blocks run one after another, so a race between two
 // blocks never shows. Times say nothing about a real GPU.

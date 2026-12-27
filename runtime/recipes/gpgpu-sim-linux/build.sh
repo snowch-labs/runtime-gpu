@@ -10,7 +10,7 @@
 #                        driver/include/sim_driver.h.
 #   gpgpusim.config      the simulator's settings, made as for the WebAssembly build.
 #   gpu.h, gpucc, gpu-direct.o  what a C++ program for the simulated GPU is built with.
-#   LICENSE              the terms of these three and of the driver layer.
+#   LICENSE, MIT-0.txt   the terms of gpucc and the driver layer, and of gpu.h and gpu-direct.o.
 #   record/              the parsers that Bison and Flex wrote, the link map, the versions of the
 #                        Debian packages that compiled and linked, and Debian's headers that a
 #                        file used. notices.py reads it.
@@ -105,8 +105,8 @@ docker exec "$box" tar -chf - -C / -T "$WORK/build/debian-headers.txt" /usr/shar
   -Wl,-Map=out/record/libsimulated-gpu.map
 # 5. The files that a program is built with (programs/). They are used from one folder, with the library.
 cp build/programs/gpu-direct.o out/
-cp "$HERE"/programs/{gpu.h,gpucc} "$HERE/../../../LICENSE" out/
-chmod 644 out/gpu-direct.o out/gpu.h out/LICENSE; chmod 755 out/gpucc
+cp "$HERE"/programs/{gpu.h,gpucc,MIT-0.txt} "$HERE/../../../LICENSE" out/
+chmod 644 out/gpu-direct.o out/gpu.h out/LICENSE out/MIT-0.txt; chmod 755 out/gpucc
 
 chmod 755 out/libsimulated-gpu.so; chmod 644 out/record/libsimulated-gpu.map
 

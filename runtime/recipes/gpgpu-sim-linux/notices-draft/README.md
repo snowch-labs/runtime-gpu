@@ -29,16 +29,17 @@ of `libcuda/`, `libopencl/`, the power model of `src/accelwattch`, and any heade
 
 ## The files beside it
 
-`gpu.h`, `gpucc` and `gpu-direct.o` (from `gpu-direct.c`) are this project's own, under the MIT licence in
-`LICENSE`. A program that `gpucc` builds holds the learner's code and its PTX, with small functions of
-`gpu.h` in both, `gpu-direct.o`, the start-up code of the C library and GCC that every program in Linux
-holds, and code of the C++ library's headers if the program uses them (GCC's exception covers it). It
-loads the library and does not hold it. Who hands on such a program owes the MIT notice for our two
-files. Who hands on the library too owes all these texts.
+All three are this project's own. `gpucc` is under the MIT licence in `LICENSE`. `gpu.h` and `gpu-direct.o` (from
+`gpu-direct.c`) are under MIT-0, in `MIT-0.txt`: they go into every program, and MIT-0 asks for no notice. A
+program that `gpucc` builds holds the learner's code and its PTX, with small functions of `gpu.h` in
+both, `gpu-direct.o`, the start-up code of the C library and GCC that every program in Linux holds, and
+code of the C++ library's headers if the program uses them (GCC's exception covers it). It loads the
+library and does not hold it. So who hands on a program owes nothing for our files. Who hands on the
+library too owes all these texts.
 
 ## Conditions for a release
 
-1. All these texts and `LICENSE` stand beside the library, linked from the notices page, and go into Linux
+1. All these texts, `LICENSE` and `MIT-0.txt` stand beside the library, linked from the notices page, and go into Linux
    with it, to the same folder. So a learner who hands on a program has them.
 2. On **each** release that carries the library, of runtime-gpu and of runtime-linux, as files: `gpgpu-sim-c3eeb6d-files-removed.tar.gz`,
    `gpgpu-sim-files-removed.txt`, `zlib-1.3.1.tar.gz`, and this repository at the commit of the build
@@ -63,10 +64,9 @@ come from GCC 12.2 without link-time code, and GNU binutils linked them. On the 
 2026-12-27, "Ensure we comply with all license terms", the project relies on the exception only
 because and as long as that is so. A review is technical evidence, not a legal opinion.
 
-## For the owner to decide
+## What the owner decided on 2026-12-27
 
-1. Any release that carries the files, with the final texts.
-2. `gpu.h` and `gpu-direct.o` are in every program that a learner builds. MIT asks to keep our notice when
-   the program is handed on. MIT-0 or 0BSD would ask nothing. The files are MIT until the owner says otherwise.
-3. The wider reliance on GCC's exception: the decision of 2026-12-21 in the shared licensing record names only two
-   objects of GCC 14. Before a release the record needs this one too.
+1. The texts, as drafts. Not a release: that needs its own review and the owner's yes.
+2. MIT-0 for `gpu.h` and `gpu-direct.o`.
+3. To rely on GCC's exception for this library, under the conditions above. A draft change of the shared licensing
+   record says so.

@@ -18,7 +18,8 @@ node tests/linux/browser.mjs SITE v0.2.0-rc.3 build/gpgpu-sim-linux    # SITE: s
 | `gpucc` | builds a C++ program with GPU kernels: `gpucc add.cu -o add` |
 | `gpu.h` | the words of CUDA C++ that such a program uses |
 | `gpu-direct.o` | the CPU's side of these words. It is linked into each program |
-| `LICENSE` | the MIT licence of these three files and of the driver layer |
+| `LICENSE` | the MIT licence of `gpucc` and of the driver layer |
+| `MIT-0.txt` | the licence of `gpu.h` and `gpu-direct.o`, which go into every program. It asks for nothing |
 | `record/` | the parsers that Bison and Flex wrote, the link map, the Debian packages of the compiler, and Debian's headers that a file used |
 
 It needs what the WebAssembly build needs, except Emscripten, and Docker. The archives, the patches of `../gpgpu-sim`,
@@ -30,6 +31,10 @@ The compiler is Debian 12's own GCC 12.2, in a container of the image `buildpack
 pinned by digest. The image holds the compiler, so the build installs nothing, and the container
 has no network. `build.sh` also checks the versions of the packages. A build takes about two minutes
 on four cores. Two builds in different folders give the same bytes.
+
+This project is independent. NVIDIA did not make, approve or support it. "CUDA" and "NVIDIA" only
+describe what is taught and what the words of `gpu.h` belong to. The simulator models no product, and says
+nothing about the speed of one.
 
 ## What differs from the WebAssembly build
 
