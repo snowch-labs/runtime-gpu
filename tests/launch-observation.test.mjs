@@ -54,8 +54,8 @@ test('cycles of a launch: kept when well formed, left out when not',()=>{
   const cache={accesses:2,hits:1,misses:1,onTheWay:0};
   const cycles={version:1,cycles:900,threadInstructions:2944,registers:6,blocksPerSM:2,sms:2,blockCount:1,
     blocks:[{block:0,sm:1,start:1,end:899}],
-    warps:[{block:0,warp:0,sm:1,issued:92,value:589,memory:254,turn:0,unit:0,barrier:0,instruction:1,finishing:63}],
-    timeline:[{block:0,warp:0,sm:1,steps:'.FFIVVME'}],caches:{l1:[{accesses:0,hits:0,misses:0,onTheWay:0},cache],l2:cache}};
+    warps:[{block:0,warp:0,sm:1,issued:92,value:589,memory:154,turn:0,unit:0,barrier:0,instruction:1,finishing:63}],
+    timeline:[{block:0,warp:0,sm:1,steps:'.FIVVME'}],caches:{l1:[{accesses:0,hits:0,misses:0,onTheWay:0},cache],l2:cache}};
   assert.deepEqual(validateCycles(cycles),cycles);
   const report=validateLaunchReport({version:1,launches:[{...launch,cycles}]});
   assert.deepEqual(report.launches[0].cycles,cycles);
@@ -63,6 +63,7 @@ test('cycles of a launch: kept when well formed, left out when not',()=>{
   cycles.blocks[0].sm=1;
   for(const bad of [{...cycles,version:2},{...cycles,cycles:-1},{...cycles,blocks:[{block:0,sm:2,start:1,end:2}]},
     {...cycles,blocks:[{block:0,sm:0,start:5,end:2}]},{...cycles,warps:[{block:0,warp:0,sm:0}]},
+    {...cycles,warps:[{...cycles.warps[0],finishing:64}]},
     {...cycles,timeline:[{block:0,warp:0,sm:1,steps:'X'}]},{...cycles,timeline:[{block:0,warp:0,steps:'I'}]},
     {...cycles,timeline:[{block:0,warp:0,sm:2,steps:'I'}]},{...cycles,caches:{l1:[cache],l2:cache}},
     {...cycles,caches:{l1:[cache,cache],l2:{...cache,hits:2}}}]) {

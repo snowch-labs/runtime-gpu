@@ -1164,6 +1164,8 @@ int launch(sim_function function, unsigned gx, unsigned gy, unsigned gz,
   Context *ctx = usable_current();
   if (!ctx || f->module->owner != ctx) return SIM_INVALID_CONTEXT;
   if (!valid_stream(stream)) return SIM_INVALID_HANDLE;
+  // The model still holds a stopped timed launch (4.7): no launch can run.
+  if (g_timing_broken) return SIM_LAUNCH_FAILED;
   // 2. Dimensions.
   if (!gx || !gy || !gz || !bx || !by || !bz) return SIM_INVALID_VALUE;
   if (bx > 1024 || by > 1024 || bz > 64) return SIM_INVALID_VALUE;

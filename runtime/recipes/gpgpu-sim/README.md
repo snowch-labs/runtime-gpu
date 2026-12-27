@@ -77,7 +77,9 @@ What the layer does, in brief (the specification is the reference):
   final `ret` and splits vector stores of immediates into scalar stores
   (GPGPU-Sim's reconvergence analysis and parser need both), so Numba's and
   a CUDA C course's PTX get the same treatment. A PTX syntax error aborts (O-13).
-- **Launches** run synchronously in functional mode. Cooperative launches
+- **Launches** run synchronously in functional mode, unless
+  `gpgpusim_timing_mode(1, limit)` asks for the timing model (driver spec
+  4.7). Cooperative launches
   (at most 80 blocks, from the configuration) run every block resident, with
   grid synchronisation. Device `printf` output is buffered and returned by
   `gpgpusim_printf_take()`.
@@ -88,7 +90,8 @@ What the layer does, in brief (the specification is the reference):
   `cuMemAlloc_v2`, and so on) are exported; a CUDA C course needs the `_v2` ones.
 
 Kernels run in functional mode (`PTX_SIM_MODE_FUNC=1`): results are exact,
-cycle counts are not modelled.
+cycle counts are not modelled, unless `gpgpusim_timing_mode(1, limit)` asks
+for the timing model (driver spec 4.7, patch 0023).
 
 ## Using it
 

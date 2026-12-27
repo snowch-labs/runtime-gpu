@@ -232,6 +232,9 @@ of the program are the same as without `cycles`.
   and the next run needs a new `start`. The same happens, with another message, if the model stops a
   launch for a reason of its own.
 - Only the first 64 launches of a run carry cycles. Later launches still run in the slow timing model.
+- A cooperative launch (grid synchronisation) runs without the timing model and carries no `cycles`.
+- With many warps, the run's `limit` (60 seconds if not given) usually ends the run before 500,000
+  cycles, with `ended` and `timeout`.
 - `launch-observation.mjs` has `validateCycles`, and `validateLaunchReport` keeps `cycles` that pass it.
 
 ## Ready-made PTX

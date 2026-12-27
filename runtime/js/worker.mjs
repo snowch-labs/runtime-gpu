@@ -246,8 +246,8 @@ async function run(data) {
   const { launchReport, deviceLaunches, cyclesStopped, ...rest } = result;
   // The model GPU still holds the blocks of a launch that was stopped: only a new start frees it.
   if (cyclesStopped) throw Object.assign(Error(cyclesStopped === "limit" ?
-    "A kernel ran for more than 500,000 cycles of the model GPU, the most that one launch may run when cycles " +
-    "are counted. Start again, and try a smaller launch." :
+    "A kernel did not end within 500,000 cycles of the model GPU, the most that one launch may run when cycles " +
+    "are counted. Start again with a kernel that does less work." :
     "The model GPU stopped a kernel before it ended. Start again."), { fatal: true });
   const reports = result.error ? {} : { launchReport, ...(multi ? {
     deviceReport: { launches: deviceLaunches, independentMemory: true },

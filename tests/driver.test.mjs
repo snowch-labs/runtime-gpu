@@ -922,4 +922,9 @@ again:
   const [stopped] = take();
   assert.deepEqual([stopped.finished, stopped.stopped], [false, true]);
   assert.equal(s.launch(wide, 1, 32, [["u64", out]]), 719);
+  // The model still holds the stopped launch: a cooperative launch and a
+  // functional one are refused too.
+  assert.equal(s.launch(wide, 1, 32, [["u64", out]], 0, "gpu_launch_cooperative_kernel"), 719);
+  s.ok("gpgpusim_timing_mode", 0, 0);
+  assert.equal(s.launch(wide, 1, 32, [["u64", out]]), 719);
 });

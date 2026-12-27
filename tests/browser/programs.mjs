@@ -257,7 +257,7 @@ print(c.copy_to_host()[:3], d.copy_to_host()[8:10])
     const source = `import numpy as np
 from numba import cuda
 
-# Five arrays give the kernel a long name in the PTX (more than 300 characters).
+# Five arrays give the kernel a long name in the PTX (more than 250 characters).
 @cuda.jit
 def scale(a, b, c, d, out):
     i = cuda.grid(1)
@@ -316,7 +316,7 @@ spin[1, 1](x)
 `;
     const stopped = await raw('run', {source: spin, mode: 'cuda', cycles: true, limit: 300000});
     assert.equal(stopped.code, 'crash', JSON.stringify(stopped));
-    assert.match(stopped.error, /more than 500,000 cycles/);
+    assert.match(stopped.error, /did not end within 500,000 cycles/);
     await start();
     assert.equal((await good(source, {cycles: true})).stdout, plain.stdout);
   },

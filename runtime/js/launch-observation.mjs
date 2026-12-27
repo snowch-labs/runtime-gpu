@@ -58,8 +58,12 @@ export function validateCycles(cycles) {
   for (const b of cycles.blocks)
     if (!b || !['block', 'sm', 'start', 'end'].every(k => count(b[k])) || b.sm >= cycles.sms || b.end < b.start ||
         b.end > cycles.cycles) return null;
-  for (const w of cycles.warps)
+  for (const w of cycles.warps) {
     if (!w || !['block', 'warp', 'sm', ...warpStates].every(k => count(w[k])) || w.sm >= cycles.sms) return null;
+    // A warp's numbers add up to the cycles of its block, both ends included.
+    const b = cycles.blocks.find(b => b.block === w.block);
+    if (b && warpStates.reduce((n, k) => n + w[k], 0) !== b.end - b.start + 1) return null;
+  }
   for (const t of cycles.timeline)
     if (!t || !count(t.block) || !count(t.warp) || !count(t.sm) || t.sm >= cycles.sms || typeof t.steps !== 'string' ||
         !/^[.IVMTUBFE]*$/.test(t.steps)) return null;
