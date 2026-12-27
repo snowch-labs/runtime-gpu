@@ -15,7 +15,7 @@
 #                        Debian packages that compiled and linked, and Debian's headers that a
 #                        file used. notices.py reads it.
 #
-# The source is that of ../gpgpu-sim: the same archives, patches and driver/, and one patch more in
+# The source is that of ../gpgpu-sim: the same archives, patches and driver/, and two patches more in
 # patches/. The host's CMake, Bison and Flex run as they do there. The compiler, the C library
 # and the linker are Debian 12's
 # own, in a container without a network. Its image is pinned by digest, so nothing is installed.

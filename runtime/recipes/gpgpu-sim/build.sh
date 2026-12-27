@@ -92,6 +92,8 @@ quiet_link() { "$@" 2> >(grep -v "ptxinfo_error\|^>>>" >&2); }
 
 mkdir -p out/record/parsers
 cp build/cuda-sim/{ptx,ptxinfo}.tab.[ch] build/cuda-sim/lex.ptx*.[ch] out/record/parsers/
+mkdir -p out/record/parsers/intersim2   # the settings of the network
+cp build/intersim2/{y.tab.[ch],lex.yy.c} out/record/parsers/intersim2/
 
 # 4. Pyodide side module (simulated-gpu.so) for ctypes and Numba.
 quiet_link em++ -O2 -fPIC -fexceptions -sSIDE_MODULE=1 -sWASM_BIGINT \

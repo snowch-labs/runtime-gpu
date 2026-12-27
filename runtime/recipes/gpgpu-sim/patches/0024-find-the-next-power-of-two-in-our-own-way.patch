@@ -1,8 +1,7 @@
 Find the next power of two in our own way
 
-For the library for Linux only. The function here came with the address of a web
-site that states no terms for its text. This one is written new, from what the
-function's comment said it does. For the settings that we use, 2 memory
+The function here came with the address of a web site that states no terms for
+its text. This one is written new, from what the function's comment said it does. For the settings that we use, 2 memory
 channels, both give 2.
 
 --- a/src/gpgpu-sim/addrdec.cc

@@ -28,7 +28,7 @@ patches/
   and GPGPU-Sim's BSD sources (without the three NVIDIA-derived files),
   the PTX ISA and IEEE 754 binary16.
   docs/clean-room/patch-0018-implementation-notes.md records what was read.
-  What the authors of patches 0019 to 0023 read is in
+  What the authors of patches 0019 to 0024 read is in
   docs/clean-room/corrections.md. Patch 0022 adds two files to the
   tree, src/cuda-sim/warp_counts.cc and warp_counts.h. Patch 0023 adds
   two, src/gpgpu-sim/timing_record.cc and timing_record.h.

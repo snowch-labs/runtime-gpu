@@ -43,8 +43,7 @@ nothing about the speed of one.
   because two programs may run at the same time.
 - `patches/0001` takes out the simulator's handlers for `SIGSEGV` and `SIGABRT`. They would catch the
   faults of the learner's own program and print a backtrace of the simulator.
-- `patches/0002` replaces a short function whose text came from a web site that states no terms.
-- `patches/0003`: the simulator no longer makes a folder `checkpoint_files` where the program runs.
+- `patches/0002`: the simulator no longer makes a folder `checkpoint_files` where the program runs.
 - The build string in the simulator says `linux-driver`.
 - The library links with the C and C++ libraries that are in Linux: it needs `libstdc++.so.6`,
   `libgcc_s.so.1`, `libm.so.6` and `libc.so.6`. zlib 1.3.1 is inside, from the pinned archive.
@@ -98,7 +97,7 @@ An AI session wrote this recipe, its patch and the changes that it needed in `..
 tests and notes, and of GPGPU-Sim, from the archive with the files taken out: the `CMakeLists.txt`
 files of `src/cuda-sim`, `src/gpgpu-sim` and `src/intersim2`, `version.in`, the start of
 `statwrapper.cc`, the lines of `instructions.cc` that name `isnanf`, and the part of `gpu-sim.cc`
-that the first patch changes, and the functions that the other two change. For `gpu.h` and
+that the first patch changes, and the functions that the second one and patch 0024 change. For `gpu.h` and
 `gpu-direct.c` it read the public CUDA C++ Programming Guide and the list of error numbers in the public
 documentation of the runtime, both as web pages, and this project's own trial of these files.
 For the functions that Clang calls by itself it read the code that Clang 14 makes from a program with two

@@ -8,7 +8,7 @@ and from a build, with the tool that makes the texts of the WebAssembly build.
 
 | Part | Licence | Text | In the WebAssembly build |
 | --- | --- | --- | --- |
-| GPGPU-Sim, commit c3eeb6d, files taken out, 23 patches and three for Linux | BSD-3-Clause, also BSD-2-Clause, MIT and public domain in single files | `gpgpu-sim.txt` | the same, without the patches for Linux |
+| GPGPU-Sim, commit c3eeb6d, files taken out, 24 patches and two for Linux | BSD-3-Clause, also BSD-2-Clause, MIT and public domain in single files | `gpgpu-sim.txt` | the same, without the patches for Linux |
 | Our driver layer | MIT | the repository's `LICENSE` | the same |
 | Three parsers that GNU Bison 3.8.2 wrote | GPL-3.0-or-later with the Bison exception 2.2 | `bison.txt` | the same |
 | Three scanners that Flex 2.6.4 wrote | Flex puts no terms on them | `flex.txt` | the same |
