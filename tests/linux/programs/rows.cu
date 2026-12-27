@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT-0
 // What a small database asks of a GPU: choose rows, add up a column, count groups, join two tables.
 #include <stdio.h>
 #include "gpu.h"

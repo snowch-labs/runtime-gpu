@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT-0
 // C that a C++ compiler refuses (malloc without a cast): gpucc must give it to GCC, as C.
 #include <stdlib.h>
 #include "rows.h"

@@ -56,8 +56,8 @@ Still to do, when a release of runtime-gpu holds the files:
 - A release that carries the library with its source and notices, so that runtime-linux can pin it. Or
   runtime-linux builds the library itself from this repository's source. The first is simpler: one build. Both releases then hand on the library, so each carries the full
   source and notices, and each needs its review.
-- Merge this branch. It holds the work of v0.1.0-rc.3 already, and the WebAssembly build keeps the bytes
-  of that release.
+- Merge this branch. Patch 0024 changes `simulated-gpu.so`, so the next release has other bytes than
+  v0.1.0-rc.3 and needs its own review.
 
 ## Order
 

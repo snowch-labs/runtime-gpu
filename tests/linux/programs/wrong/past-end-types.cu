@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT-0
 // The message about a write past the end names the array's own type and index. One kernel for each
 // program run: the first failure ends the GPU's work. Run it with 0 to 5.
 #include <stdio.h>

@@ -30,7 +30,7 @@ of `libcuda/`, `libopencl/`, the power model of `src/accelwattch`, and any heade
 ## The files beside it
 
 All three are this project's own. `gpucc` is under the MIT licence in `LICENSE`. `gpu.h` and `gpu-direct.o` (from
-`gpu-direct.c`) are under MIT-0, in `MIT-0.txt`: they go into every program, and MIT-0 asks for no notice. A
+`gpu-direct.c`) are under MIT-0, in `MIT-0.txt`, with what `gpu-direct.o` takes from our `sim_driver.h`: they go into every program, and MIT-0 asks for no notice. A
 program that `gpucc` builds holds the learner's code and its PTX, with small functions of `gpu.h` in
 both, `gpu-direct.o`, the start-up code of the C library and GCC that every program in Linux holds, and
 code of the C++ library's headers if the program uses them (GCC's exception covers it). It loads the
@@ -45,8 +45,7 @@ library too owes all these texts.
    `gpgpu-sim-files-removed.txt`, `zlib-1.3.1.tar.gz`, and this repository at the commit of the build
    with `out/record/parsers` of this build (all three parsers and scanners), the link map and
    the build's instructions.
-3. The source of GCC 12.2.0-14+deb12u1 and glibc 2.36-9+deb12u15 on each such release, or the owner's recorded
-   decision that a release of runtime-gpu relies on the permissions instead. The release of
+3. The source of GCC 12.2.0-14+deb12u1 and glibc 2.36-9+deb12u15 on each such release. The release of
    runtime-linux v0.2.0-rc.3 holds both in `complete-corresponding-source.tar.gz`. A later disk with
    other versions needs the library built again, or their source added.
 4. The source stays as long as the library is served.
@@ -54,19 +53,25 @@ library too owes all these texts.
 
 ## The reviews
 
-On 2026-12-27 an independent automated reviewer, who wrote none of this, looked at four commits. It held
-`8a9f95b` and `d661af2`, and passed `a705d57` and `911fd17`. What it found in the files and these texts is
-repaired. After that the branch took in the work of runtime-gpu v0.1.0-rc.3 (patch 0023, the driver's timing
-mode and other settings), so the library is another one. A pass counts only for the exact files that were
-reviewed: task 96 of the project names them. The reviews found that the conditions of GCC's exception hold
-for this build: its files carry the exception, the simulator is not based on GCC's library, all objects
-come from GCC 12.2 without link-time code, and GNU binutils linked them. On the owner's word of
-2026-12-27, "Ensure we comply with all license terms", the project relies on the exception only
-because and as long as that is so. A review is technical evidence, not a legal opinion.
+Two independent automated reviewers, who wrote none of this, read these files on 2026-12-27:
+
+| Reviewer | Commit | Library, SHA-256 | Verdict |
+| --- | --- | --- | --- |
+| first | `8a9f95b` | `39d08fae…` | hold |
+| first | `d661af2` | `b9a73a84…` | hold |
+| first | `a705d57` | `b9a73a84…` | pass |
+| first | `911fd17` | `b9a73a84…` | pass |
+| first | `09fcd68` | `29553c95…` | pass |
+| second | `55d2ba2` | `29553c95142142440a4ab4e861be008438e49c09ecb6d7d8827a20958fce9c1e` | library, program files and texts pass as drafts; hold for wording and a missing comparison, both dealt with since |
+
+A verdict counts only for the exact files. Both found the conditions of GCC's exception met for that library: its
+files carry the exception, the simulator is not based on GCC's library, all objects come from GCC 12.2 without
+link-time code, and GNU binutils linked them. `provenance-check-linux.sh` repeats the parts that a script can check. A
+review is technical evidence, not a legal opinion.
 
 ## What the owner decided on 2026-12-27
 
 1. The texts, as drafts. Not a release: that needs its own review and the owner's yes.
 2. MIT-0 for `gpu.h` and `gpu-direct.o`.
-3. To rely on GCC's exception for this library, under the conditions above. A draft change of the shared licensing
+3. To rely on GCC's exception for this library, as the reviews found its conditions met. A draft change of the shared licensing
    record says so.

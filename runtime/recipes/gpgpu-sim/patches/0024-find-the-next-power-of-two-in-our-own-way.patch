@@ -1,7 +1,7 @@
 Find the next power of two in our own way
 
-The function here came with the address of a web site that states no terms for
-its text. This one is written new, from what the function's comment said it does. For the settings that we use, 2 memory
+The comment of the function here named a web page as its source. This one is
+written new, from what the comment said the function does. For the settings that we use, 2 memory
 channels, both give 2.
 
 --- a/src/gpgpu-sim/addrdec.cc

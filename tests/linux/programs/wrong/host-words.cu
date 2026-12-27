@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT-0
 // Mistakes on the CPU's side. Each gives a message and an error number, and the program goes on.
 #include <stdio.h>
 #include "gpu.h"

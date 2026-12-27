@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT-0
 // Every word of gpu.h that the other programs do not use, and every type of the atomic functions.
 #include <stdio.h>
 #include "gpu.h"

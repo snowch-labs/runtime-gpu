@@ -63,6 +63,15 @@ echo "$deps" | sed -E "s#^($WORK/[^/]+|$DRIVER|/usr/include|/usr/lib/gcc)/.*#  \
 for f in gpu.h gpucc; do cmp "$OUT/$f" "$PROGRAMS/$f" || fail=1; done
 cmp "$OUT/gpu-direct.o" "$WORK/build/programs/gpu-direct.o" || fail=1
 
+# For GCC's exception: every object is GCC 12.2's own output, without the compiler's inner form.
+marks=0
+while read -r o; do
+  readelf -p .comment "$o" 2>/dev/null | grep -q 'GCC: (Debian 12\.2\.0-14+deb12u1) 12\.2\.0' || bad "not made by GCC 12.2 of Debian 12:" "$o"
+  ! readelf -SW "$o" | grep -q '\.gnu\.lto_' || bad "holds link-time code:" "$o"
+  marks=$((marks + 1))
+done < <(find "$WORK/build" "$WORK/zlib" -name '*.o')
+echo "objects made by Debian's GCC 12.2 without link-time code: $marks"
+
 echo "== 4. the link"
 gcc=/usr/lib/gcc/x86_64-linux-gnu/12
 loads=$(sed -n 's/^LOAD //p' "$MAP" | LC_ALL=C sort -u | (cd "$WORK" && xargs realpath -ms))

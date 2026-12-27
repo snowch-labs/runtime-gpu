@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT-0
 #ifdef __cplusplus
 extern "C"
 #endif
