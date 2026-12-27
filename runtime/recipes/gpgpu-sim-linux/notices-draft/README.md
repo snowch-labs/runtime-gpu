@@ -62,7 +62,12 @@ Two independent automated reviewers, who wrote none of this, read these files on
 | first | `a705d57` | `b9a73a84…` | pass |
 | first | `911fd17` | `b9a73a84…` | pass |
 | first | `09fcd68` | `29553c95…` | pass |
-| second | `55d2ba2` | `29553c95142142440a4ab4e861be008438e49c09ecb6d7d8827a20958fce9c1e` | library, program files and texts pass as drafts; hold for wording and a missing comparison, both dealt with since |
+| second | `55d2ba2` | `29553c95142142440a4ab4e861be008438e49c09ecb6d7d8827a20958fce9c1e` | library, program files and texts pass as drafts; hold for wording and a missing comparison |
+| second | `45ab464` | `29553c95…` | the same, wording corrected; hold until the comparison is recorded |
+
+Still to come: the comparison of this branch's changes to the driver, the maths header and the patches with the
+three files that GPGPU-Sim derives from NVIDIA's. A separate session does it, and `docs/clean-room/corrections.md` gets
+the result. One of `gpu.h`, `gpu-direct.c`, `gpucc` and the patches for Linux, at `94ce905`, found nothing copied.
 
 A verdict counts only for the exact files. Both found the conditions of GCC's exception met for that library: its
 files carry the exception, the simulator is not based on GCC's library, all objects come from GCC 12.2 without
