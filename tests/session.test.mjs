@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAX_NEW_KERNELS, session} from '../runtime/js/session.mjs';
-import {plainNames, readyEntry, readyPtx} from '../runtime/js/ready-ptx.mjs';
+import {plainNames, readyEntry, readyPtx, steadyOrder} from '../runtime/js/ready-ptx.mjs';
 
 // A program that launches these kernels, one after the other. It prints a line for each.
 const program = (s, kernels, log = []) => () => {
@@ -84,4 +84,22 @@ test('the numbers that Numba puts into names do not change the key', () => {
   assert.equal(readyPtx(entries, ir(1).replace('void', 'i32')), undefined);
   assert.equal(readyPtx({}, 'constructor'), undefined, 'a name that every object has');
   assert.throws(() => readyEntry('nothing', ptx(3)), /not in the IR/);
+});
+
+test('the order in which Numba writes global variables does not change the key', () => {
+  // As two fresh runtimes wrote the environments of min and max for one kernel: in either order,
+  // with other numbers in the names.
+  const env = (name, n) => `@"_ZN08NumbaEnv5numba7cpython8builtins6ol_${name}B2v${n}B8c_abcE" = common global i8* null`;
+  const ir = (first, second) => ['define void @_ZN8__main__1fB2v1B8c_abc() {', '}', first, second, 'declare i32 @g()'].join('\n');
+  const one = ir(env('min', 3), env('max', 4)), other = ir(env('max', 7), env('min', 6));
+  assert.equal(plainNames(one).key, plainNames(other).key);
+  const ptx = n => `.entry _ZN8__main__1fB2v1B8c_abc { ol_minB2v${n}B8c_abc ol_maxB2v${n + 1}B8c_abc }`;
+  const entries = Object.fromEntries([readyEntry(one, ptx(3))]);
+  assert.equal(readyPtx(entries, other), ptx(6), 'each name comes back as this runtime numbers it');
+  assert.equal(steadyOrder(one).split('\n').slice(2, 4).join(), [env('max', 4), env('min', 3)].join(), 'only the run of globals is sorted');
+  assert.equal(plainNames(ir(env('min', 3), env('min', 3).replace('min', 'mid'))).key === plainNames(one).key, false);
+  // As in a kernel that calls cuda.shfl_down_sync and max: the globals with blank lines among them.
+  const spaced = (first, second) => ['}', '', first, '', '', second, '!nvvmir.version = !{ !0 }'].join('\n');
+  assert.equal(plainNames(spaced(env('min', 3), env('max', 4))).key, plainNames(['}', '', env('max', 9), env('min', 8), '', '', '!nvvmir.version = !{ !0 }'].join('\n')).key);
+  assert.equal(steadyOrder('a\n\nb'), 'a\n\nb', 'blank lines without a global stay');
 });

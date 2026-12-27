@@ -193,7 +193,8 @@ result before the compiler is there.
 2. In the lesson, give the stored entries as `ready` in `start` or `run`.
 
 The key of an entry is the kernel in the form that Numba gives to the compiler. A changed kernel has
-another key, so it is compiled and never gets old PTX. **Make the entries again for each version of
+another key, so it is compiled and never gets old PTX. The numbers that Numba puts into names, and the order of
+its global variables, are left out of the key, so one kernel has one key in every fresh runtime. **Make the entries again for each version of
 this runtime.** The entries belong to the course, not to this runtime.
 
 ## Helpers for a page
