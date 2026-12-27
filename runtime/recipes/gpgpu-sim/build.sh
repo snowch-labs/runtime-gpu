@@ -82,14 +82,8 @@ EXPORTS=$(grep -oE '^(int|const char \*)[[:space:]]*(gpu_[a-z0-9_]+|gpgpusim_[a-
             "$HERE/driver/include/sim_driver.h" |
           grep -oE '(gpu_[a-z0-9_]+|gpgpusim_[a-z_]+)' | LC_ALL=C sort -u |
           sed 's/^/_/' | paste -sd, -)
-# The configuration, without its comment lines (they hold only prose and
-# links; the option parser ignores them). The original describes 108 cores and
-# 40 memory channels, which took 748 MB of memory. With two of each, Python
-# and the simulator together took 72 MB, and the programs that we compared
-# printed the same.
-grep -v '^[[:space:]]*#' "gpgpu-sim/$CONFIG" |
-  sed -E 's/^(-gpgpu_n_clusters) 108$/\1 2/; s/^(-gpgpu_n_mem) 40$/\1 2/' >out/gpgpusim.config
-for o in gpgpu_n_clusters gpgpu_n_mem; do grep -qx -- "-$o 2" out/gpgpusim.config; done
+# The configuration (config.sh says what it changes).
+"$HERE/config.sh" "gpgpu-sim/$CONFIG" out/gpgpusim.config
 
 # wasm-ld reports one known mismatch inside GPGPU-Sim's ptxinfo parser
 # (ptxinfo_error declared int in the lexer, void in the parser; the value

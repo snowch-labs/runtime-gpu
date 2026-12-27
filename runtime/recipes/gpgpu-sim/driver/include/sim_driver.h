@@ -224,6 +224,12 @@ int gpgpusim_set_visible_devices(int count, int first, int second,
 int gpgpusim_counts_mode(int mode);
 const char *gpgpusim_counts_take(void);
 
+// Launches in GPGPU-Sim's timing model, with a limit of cycles (spec 4.7).
+// take() gives a JSON list of the timed launches since the last take(),
+// with patch 0023's record of each, and empties it.
+int gpgpusim_timing_mode(int mode, unsigned int limit);
+const char *gpgpusim_timing_take(void);
+
 #ifdef __cplusplus
 }
 #endif

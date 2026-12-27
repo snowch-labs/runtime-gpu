@@ -7,7 +7,7 @@ pinned sources, and links the same objects twice:
 | --- | --- | --- |
 | `simulated-gpu.so` | Pyodide side module (Emscripten 3.1.58) | Numba's own CUDA target, through `ctypes`, in place of NVIDIA's driver  |
 | `cuda-sim.js`, `cuda-sim.wasm` | standalone modularised Emscripten module, factory `createCudaSim`, `gpgpusim.config` embedded at `/sim/gpgpusim.config` | not in a release; `tests/driver.test.mjs` |
-| `gpgpusim.config` | the SM80_A100 configuration without its comment lines | the worker, which places it at `/sim` |
+| `gpgpusim.config` | the SM80_A100 configuration without its comment lines, with 2 cores and 2 memory channels, no wait before each kernel and an L2 of 256 KB (`build.sh` says why) | the worker, which places it at `/sim` |
 
 ```sh
 runtime/build.sh gpgpu-sim           # from the root of the repository
@@ -77,7 +77,9 @@ What the layer does, in brief (the specification is the reference):
   final `ret` and splits vector stores of immediates into scalar stores
   (GPGPU-Sim's reconvergence analysis and parser need both), so Numba's and
   a CUDA C course's PTX get the same treatment. A PTX syntax error aborts (O-13).
-- **Launches** run synchronously in functional mode. Cooperative launches
+- **Launches** run synchronously in functional mode, unless
+  `gpgpusim_timing_mode(1, limit)` asks for the timing model (driver spec
+  4.7). Cooperative launches
   (at most 80 blocks, from the configuration) run every block resident, with
   grid synchronisation. Device `printf` output is buffered and returned by
   `gpgpusim_printf_take()`.
@@ -88,7 +90,8 @@ What the layer does, in brief (the specification is the reference):
   `cuMemAlloc_v2`, and so on) are exported; a CUDA C course needs the `_v2` ones.
 
 Kernels run in functional mode (`PTX_SIM_MODE_FUNC=1`): results are exact,
-cycle counts are not modelled.
+cycle counts are not modelled, unless `gpgpusim_timing_mode(1, limit)` asks
+for the timing model (driver spec 4.7, patch 0023).
 
 ## Using it
 
@@ -178,7 +181,19 @@ own BSD files.
   `gpgpusim_counts_mode(1)`; `gpgpusim_counts_take()` gives the counts as
   JSON. They are counts in this model GPU, not times. Loads and stores in
   generic memory are not counted as memory.
-  `tests/patches.test.mjs` checks 0018, 0020, 0021 and 0022; `tests/instructions` checks
+- **0023** records a launch in the timing model: which block ran on which
+  SM, from which cycle to which; for each warp, in how many cycles of its
+  scheduler it issued, waited for a value, waited for memory or its
+  atomics, was ready while another warp of its scheduler issued, was ready
+  while its unit took nothing, waited at a barrier, had no decoded
+  instruction, or had issued its last instruction while its block went on;
+  a timeline of the first 16 warps of the SM that got the first block; and
+  the L1 and L2 accesses, hits and misses. It only reads
+  the model's state. `gpgpu_sim::invalidate_caches()` empties the caches.
+  The driver turns it on for launches after `gpgpusim_timing_mode(1, limit)`
+  (driver spec 4.7); `gpgpusim_timing_take()` gives the record as JSON.
+  They are cycles of this model GPU, not times of a real GPU.
+  `tests/patches.test.mjs` checks 0018 and 0020 to 0023; `tests/instructions` checks
   0019 and all instructions that Numba programs may use.
 
 ## Licences

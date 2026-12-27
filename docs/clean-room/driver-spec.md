@@ -1020,6 +1020,17 @@ Notes on the helpers:
 
 ---
 
+### 4.7 Timed launches (added 2026-12-27 for runtime-gpu v0.1.0-rc.3)
+
+Written by the session that also wrote the code, from GPGPU-Sim's public classes in `G:src/gpgpu-sim/gpu-sim.h`, `G:src/gpgpu-sim/shader.cc` and `G:src/cuda-sim/ptx_ir.h`; see `corrections.md`. A kernel can run in GPGPU-Sim's timing model, so that a page can show how many cycles it takes in the model GPU of `gpgpusim.config`. The cycles are cycles of this model GPU, not times of a real GPU.
+
+1. **Mode.** `gpgpusim_timing_mode(mode, limit)`: mode 1 runs the launches that follow in the timing model, mode 0 goes back to functional runs. Any other mode returns `SIM_INVALID_VALUE` and changes nothing. Mode 1 empties the L1 and L2 of the model GPU (patch 0023, `gpgpu_sim::invalidate_caches`), so that the cycles of a run do not depend on earlier runs; within a run, later launches find what earlier ones read. `limit` is the largest number of cycles of one launch; 0 means no limit. Off by default. Cooperative launches always run functionally.
+2. **Registers.** The declared count (O-15) is what the compiler named; the timing model would fit fewer blocks on an SM with it than a real compiler's allocation allows. For timed launches the layer counts the registers by liveness, for each `.entry`: the largest number of values alive after one instruction, a 64-bit register counting 2, predicates not counted, and never more than the declared count. An entry that calls a function keeps the declared count. While the timed launch runs, the entry's kernel information (`function_info::set_kernel_info`) carries the live count; after it, the declared count again. Functional launches and the occupancy functions (3.8) keep the declared count.
+3. **Fit.** If no block fits on an SM with the live count and the shared memory (3.8), the launch returns `SIM_LAUNCH_OUT_OF_RESOURCES` (701); the timing model would stop the whole simulator. While the launch runs, the entry's kernel information holds the live count and the static plus the launch's dynamic shared memory, since the timing model reads both from there (its own fit and its split of the L1); the declared values are put back after the launch.
+4. **Run.** Find the entry's reconvergence points if not yet found (`function_info::do_pdom`, `set_pdom`); the functional path does this itself, the timing model expects it done. Then `gpgpu_sim::init`, `launch(kernel)`, and `cycle()` while `active()`, stopping at the limit. Then `finished_kernel()` until it returns 0 and `update_stats()`.
+5. **Result.** A finished launch returns as in 4.5 (`SIM_NOT_SUPPORTED` for a split warp, O-18). A launch stopped at the limit returns `SIM_LAUNCH_FAILED` (719), one that stopped for another reason `SIM_UNKNOWN`; the model then still holds its blocks, so every later launch, timed, functional or cooperative, returns `SIM_LAUNCH_FAILED`.
+6. **Report.** `gpgpusim_timing_take()` returns a JSON list with one object for each timed launch since the last take, and empties it: `kernel`, `cycles`, `threadInstructions` (instructions times the threads that executed them), `finished`, `stopped` (true when the limit stopped it), `registers` (the live count), `blocksPerSM`, `sms`, and patch 0023's record (`blocks`, `blockCount`, `warps`, `timeline`, `caches`).
+
 ## 5. Interface types the header must provide
 
 The simulator sources include these headers by name: `vector_types.h`, `builtin_types.h` and `driver_types.h` (`G:src/utils.h:4`; `G:src/abstract_hardware_model.h:53`, `:820`; `G:src/cuda-sim/cuda_device_runtime.cc:10-11`). The build must provide self-written headers with these names in an include directory. They declare only what `G:src/` uses:
@@ -1443,6 +1454,7 @@ Everything else in section 1.2 and 1.3 is **Numba only**. That includes:
 - **T-27 (out-of-bounds store):** a kernel writing one element past its 256-element buffer completes with launch result 0. Reading the following 256 bytes shows the change at offset 0.
 - **T-28 (`_v2` aliases):** both `cuMemAlloc` and `cuMemAlloc_v2` (and likewise for the other four) exist and share one allocator: memory allocated with one is freed by the other.
 - **T-29 (shared-memory limit):** a launch with 49152 dynamic bytes on a kernel with 1 KiB of static shared memory returns 701.
+- **T-30 (timed launches, 4.7):** mode 2 returns 1. Off by default: a launch adds nothing to the report. In mode 1 a kernel that declares 100 32-bit registers and uses a few runs 1,024 threads in one block, gives the same result as a functional launch, and reports its live count (less than 100), at least 1 block per SM, a positive number of cycles and `finished` true. A kernel that calls a function reports its declared count. With a limit of 100 cycles a long loop returns 719, its record says `finished` false and `stopped` true, and the next timed launch, a launch in mode 0 and a cooperative launch return 719 too.
 
 ### 12.7 Files read for this section, and one deliberately not read
 

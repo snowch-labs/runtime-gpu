@@ -91,9 +91,7 @@ mkdir out/record/debian
 docker exec "$box" tar -chf - -C / -T "$WORK/build/debian-headers.txt" /usr/share/doc/libgcc-12-dev/copyright 2>/dev/null |
   tar -xf - --no-same-owner -C out/record/debian
 
-grep -v '^[[:space:]]*#' "gpgpu-sim/$CONFIG" |
-  sed -E 's/^(-gpgpu_n_clusters) 108$/\1 2/; s/^(-gpgpu_n_mem) 40$/\1 2/' >out/gpgpusim.config
-for o in gpgpu_n_clusters gpgpu_n_mem; do grep -qx -- "-$o 2" out/gpgpusim.config; done
+"$BASE/config.sh" "gpgpu-sim/$CONFIG" out/gpgpusim.config
 
 # 4. Link. Only what sim_driver.h declares can be seen from outside.
 { echo '{ global:'

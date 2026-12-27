@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Tests of GPGPU-Sim patches 0001-0013, 0017, 0018, 0020, 0021 and 0022 that run through the
+// Tests of GPGPU-Sim patches 0001-0013, 0017, 0018, 0020-0023 that run through the
 // driver: the standalone module cuda-sim.js/.wasm, as tests/driver.test.mjs
 // does. They are the "suggested new tests" of docs/clean-room/patches-spec.md
 // that need a kernel (tests/sim-units.test.mjs holds the ones that call the
@@ -1687,4 +1687,166 @@ skip:
   // Counting changes no result.
   assert.deepEqual([...s.dtoh(Uint32Array, o, 64)].slice(0, 5), [0, 32, 64, 96, 128]);
   assert.deepEqual([...s.dtoh(Uint32Array, o, 64)].slice(32, 37), [0, 1, 2, 3, 4]);
+});
+
+// ---------------------------------------------------------------- 0023
+
+it("0023", "the record of a timed launch: blocks on SMs, what each warp did in each cycle, and the caches", async () => {
+  // A chain of n dependent float multiply-adds in each thread; with load,
+  // then one read that waits for memory, and a barrier.
+  const chain = (n, load = true) => header + `
+.visible .entry chain(.param .u64 o_param)
+{
+  .reg .b64 %rd<4>;
+  .reg .b32 %r<4>;
+  .reg .f32 %f<2>;
+  ld.param.u64 %rd1, [o_param];
+  cvta.to.global.u64 %rd1, %rd1;
+  mov.u32 %r1, %tid.x;
+  cvt.rn.f32.u32 %f1, %r1;
+${"  fma.rn.f32 %f1, %f1, 0f3F800347, 0f3F000000;\n".repeat(n)}  cvt.rzi.u32.f32 %r1, %f1;
+` + (load ? `  mul.wide.u32 %rd2, %r1, 0;
+  add.s64 %rd3, %rd1, %rd2;
+  ld.global.u32 %r2, [%rd3];
+  add.u32 %r2, %r2, %r1;
+  bar.sync 0;
+  st.global.u32 [%rd3+4], %r2;
+` : `  st.global.u32 [%rd1], %r1;
+`) + `  ret;
+}
+`;
+  const timed = async (n, grid, block, load) => {
+    const s = await newSim();
+    const o = s.alloc(4096);
+    s.ok("gpgpusim_timing_mode", 1, 0);
+    assert.equal(s.launch(s.fn(s.load(chain(n, load)), "chain"), grid, block, [["u64", o]]), 0);
+    const r = JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")));
+    assert.equal(r.length, 1);
+    return r[0];
+  };
+  // One warp, each in a fresh simulator: each dependent step takes 8 cycles
+  // in this model GPU (the trial's hand count).
+  const short = await timed(16, 1, 32, false), longer = await timed(80, 1, 32, false);
+  assert.equal(longer.cycles - short.cycles, 64 * 8);
+  const long = await timed(80, 1, 32, true);
+  // Each of its instructions issued in a cycle of its own.
+  const [w] = long.warps;
+  assert.deepEqual([w.block, w.warp], [0, 0]);
+  assert.equal(w.issued, long.threadInstructions / 32);
+  assert.ok(w.value >= 80 * 7, `value ${w.value}`);   // waiting for the step before
+  assert.ok(w.memory > 100, `memory ${w.memory}`);    // waiting for the load
+  assert.deepEqual(long.blocks, [[0, w.sm, long.blocks[0][2], long.blocks[0][3]]]);
+  assert.ok(long.blocks[0][3] > long.blocks[0][2]);
+  // A warp's numbers cover its block from start to end: after its last
+  // instruction it is "finishing" until the block's store is done.
+  const span = (r, x) => { const b = r.blocks.find((b) => b[0] === x.block); return b[3] - b[2]; };
+  const sum = (x) => x.issued + x.value + x.memory + x.turn + x.unit + x.barrier + x.instruction + x.finishing;
+  assert.ok(w.finishing > 0);
+  assert.equal(sum(w), span(long, w) + 1);  // both the first and the last cycle
+  // The timeline: one letter for each cycle of the warp, on the SM of the
+  // launch's first block.
+  const [line] = long.timeline;
+  assert.deepEqual([line.block, line.warp, line.sm], [0, 0, w.sm]);
+  assert.match(line.steps, /^[.IVMTUBFE]+$/);
+  assert.equal([...line.steps].filter((c) => c === "I").length, w.issued);
+  // One read and one write of 4 bytes: two L1 accesses, and the read misses.
+  const l1 = long.caches.l1.reduce((a, c) => a + c.accesses, 0);
+  const l1Misses = long.caches.l1.reduce((a, c) => a + c.misses, 0);
+  assert.deepEqual([l1, l1Misses], [2, 1]);
+  assert.ok(long.caches.l2.accesses >= 1);
+
+  // 8 blocks of 1,024 threads on 2 SMs: 2 fit on each at once, so the last
+  // four start when the first finish. Warps of block 0 wait at the barrier.
+  const many = await timed(16, 8, 1024, true);
+  assert.equal(many.blockCount, 8);
+  assert.equal(many.blocksPerSM, 2);
+  assert.deepEqual(many.blocks.map((b) => b[0]).sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7]);
+  const starts = many.blocks.map((b) => b[2]).sort((a, b) => a - b);
+  const firstEnd = Math.min(...many.blocks.map((b) => b[3]));
+  assert.ok(starts[3] < firstEnd && starts[4] >= firstEnd, JSON.stringify(many.blocks));
+  assert.equal(many.warps.length, 256);
+  assert.ok(many.warps.some((x) => x.barrier > 0));
+  assert.ok(many.warps.every((x) => x.issued === many.warps[0].issued));
+  assert.equal(many.timeline.length, 16);
+  for (const x of many.warps) assert.equal(sum(x), span(many, x) + 1, JSON.stringify(x));
+  for (const c of [...many.caches.l1, many.caches.l2])
+    assert.equal(c.hits + c.misses + c.onTheWay, c.accesses);
+
+  // The L2 keeps lines from launch to launch; switching timing on empties it.
+  const s = await newSim();
+  const o = s.alloc(4096);
+  const f2 = s.fn(s.load(chain(1)), "chain");
+  const l2 = () => {
+    assert.equal(s.launch(f2, 1, 32, [["u64", o]]), 0);
+    return JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")))[0].caches.l2.misses;
+  };
+  s.ok("gpgpusim_timing_mode", 1, 0);
+  const first = l2();
+  assert.ok(first > 0);
+  assert.equal(l2(), 0);
+  s.ok("gpgpusim_timing_mode", 1, 0);
+  assert.equal(l2(), first);
+  // Blocks go to the SMs in turn, from launch to launch: the timeline follows
+  // the first block, so each one-block launch has one.
+  for (const r of [0, 1].map(() => { assert.equal(s.launch(f2, 1, 32, [["u64", o]]), 0);
+    return JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")))[0]; }))
+    assert.deepEqual([r.timeline.length, r.timeline[0].sm], [1, r.blocks[0][1]]);
+  // Functional again: nothing more in the record.
+  s.ok("gpgpusim_timing_mode", 0, 0);
+  assert.equal(s.launch(s.fn(s.load(chain(1)), "chain"), 1, 32, [["u64", o]]), 0);
+  assert.equal(s.m.UTF8ToString(s.call("gpgpusim_timing_take")), "[]");
+
+  // A warp that waits for its atomics waits for memory.
+  {
+    const s = await newSim();
+    const o = s.alloc(4096);
+    const f = s.fn(s.load(header + `
+.visible .entry adds(.param .u64 o_param)
+{
+  .reg .pred %p<2>;
+  .reg .b64 %rd<2>;
+  .reg .b32 %r<4>;
+  ld.param.u64 %rd1, [o_param];
+  cvta.to.global.u64 %rd1, %rd1;
+  mov.u32 %r1, 0;
+LOOP:
+  atom.global.add.u32 %r2, [%rd1], 1;
+  add.u32 %r1, %r1, 1;
+  setp.lt.u32 %p1, %r1, 20;
+  @%p1 bra LOOP;
+  ret;
+}
+`), "adds");
+    s.ok("gpgpusim_timing_mode", 1, 0);
+    assert.equal(s.launch(f, 1, 128, [["u64", o]]), 0);
+    const [r] = JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")));
+    for (const x of r.warps) assert.ok(x.memory > x.unit + x.turn, JSON.stringify(x));
+  }
+
+  // Dynamic shared memory counts in the model as in blocksPerSM: with 47 KB
+  // for each block, 3 fit on an SM, so blocks 7 and 8 wait for one to end.
+  {
+    const s = await newSim();
+    const o = s.alloc(4096);
+    const f = s.fn(s.load(chain(4)), "chain");
+    s.ok("gpgpusim_timing_mode", 1, 0);
+    assert.equal(s.launch(f, 8, 64, [["u64", o]], {shared: 47 * 1024}), 0);
+    const [r] = JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")));
+    assert.equal(r.blocksPerSM, 3);
+    const starts = r.blocks.map((b) => b[2]).sort((a, b) => a - b);
+    const firstEnd = Math.min(...r.blocks.map((b) => b[3]));
+    assert.ok(starts[5] < firstEnd && starts[6] >= firstEnd, JSON.stringify(r.blocks));
+  }
+
+  // A long name (Numba's are often 200 characters and more) keeps the record whole.
+  {
+    const s = await newSim();
+    const o = s.alloc(4096);
+    const name = "_ZN8__main__" + "x".repeat(290);
+    const f = s.fn(s.load(chain(1).replace(".entry chain(", `.entry ${name}(`)), name);
+    s.ok("gpgpusim_timing_mode", 1, 0);
+    assert.equal(s.launch(f, 1, 32, [["u64", o]]), 0);
+    const [r] = JSON.parse(s.m.UTF8ToString(s.call("gpgpusim_timing_take")));
+    assert.deepEqual([r.kernel, r.finished, r.stopped], [name, true, false]);
+  }
 });

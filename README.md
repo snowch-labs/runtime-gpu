@@ -72,7 +72,10 @@ What is **not** noticed:
   allocated on the device is noticed, after the kernel has ended. A write further away, before the start or inside another array is
   not. Nor is one that writes the byte `0xCD`, which is there already.
 - **Every wrong read,** and wrong use of shared or local arrays.
-- **Anything about speed.** There is no model of time. Streams run one after the other. The times in the trace are the browser's.
+- **The speed of a real GPU.** With `cycles: true` a launch runs in GPGPU-Sim's timing model, and its cycles are cycles of
+  this model GPU. That is slow (about 5,000 cycles a second with many warps), a launch may run at most 500,000 cycles, and
+  only one simulated GPU, not with `counts`, and only the first 64 launches of a run carry cycles. Without `cycles` there is no
+  model of time. Streams run one after the other. The times in the trace are the browser's.
 - **How full the GPU would be.** `cuda.cg_max_blocksize` and similar answers come from fixed numbers for one
   kind of GPU with 108 cores. They leave out registers and shared memory.
 

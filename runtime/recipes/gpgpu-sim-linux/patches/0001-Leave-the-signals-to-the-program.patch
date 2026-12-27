@@ -10,9 +10,9 @@ Written from GPGPU-Sim's BSD file src/gpgpu-sim/gpu-sim.cc, after the patches of
 
 --- a/src/gpgpu-sim/gpu-sim.cc
 +++ b/src/gpgpu-sim/gpu-sim.cc
-@@ -32,9 +32,6 @@
- 
+@@ -33,9 +33,6 @@
  #include "gpu-sim.h"
+ #include "timing_record.h"
  
 -#ifndef __EMSCRIPTEN__
 -#include <execinfo.h>  // not in musl
@@ -20,7 +20,7 @@ Written from GPGPU-Sim's BSD file src/gpgpu-sim/gpu-sim.cc, after the patches of
  #include <math.h>
  #include <signal.h>
  #include <stdio.h>
-@@ -1029,38 +1026,8 @@
+@@ -1030,38 +1027,8 @@
    SST_gpgpu_reply_buffer.resize(m_shader_config->n_simt_clusters);
  }
  

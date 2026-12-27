@@ -201,6 +201,9 @@ function checkRun(data) {
     throw Error("Supply distinct GPU UUIDs for every visible simulator slot.");
   }
   if (data.counts !== undefined && typeof data.counts !== "boolean") throw Error("counts is true or false.");
+  if (data.cycles !== undefined && typeof data.cycles !== "boolean") throw Error("cycles is true or false.");
+  if (data.cycles && data.counts) throw Error("Ask for counts or for cycles, not both.");
+  if (data.cycles && multi) throw Error("Cycles are for one simulated GPU.");
   const inventory = JSON.stringify(deviceUuids?.map(id => id.toLowerCase()) ?? []);
   if (mode !== "python") {
     if (boundInventory !== undefined && boundInventory !== inventory) throw Error("Stop and start the runtime to change the simulated GPU identities.");
@@ -229,7 +232,7 @@ async function run(data) {
       span: (kind, start, fields, outcome) => execution.measured(kind, start, JSON.parse(fields), outcome) };
     try {
       return JSON.parse(runProgram(data.source, filename, watch, transport, JSON.stringify(data.visibleDevices) ?? null, data.driverVersion ?? null, inventory,
-        JSON.stringify({ counts: data.counts === true && !data.unseen })));
+        JSON.stringify({ counts: data.counts === true && !data.unseen, cycles: data.cycles === true && !data.unseen })));
     } catch (error) {
       // The simulator gave up, and that ends Python too.
       throw Object.assign(Error("The simulator stopped while it ran this program.\n" + String(error?.message ?? error).slice(-1500)), { fatal: true });
@@ -240,7 +243,12 @@ async function run(data) {
   trace.mark("finish", { outcome: result.error ? "failed" : "ok" });
   if (!data.unseen) for (const event of events) post({ event: "trace", ...event });
   if (!early) await endCompiler();
-  const { launchReport, deviceLaunches, ...rest } = result;
+  const { launchReport, deviceLaunches, cyclesStopped, ...rest } = result;
+  // The model GPU still holds the blocks of a launch that was stopped: only a new start frees it.
+  if (cyclesStopped) throw Object.assign(Error(cyclesStopped === "limit" ?
+    "A kernel did not end within 500,000 cycles of the model GPU, the most that one launch may run when cycles " +
+    "are counted. Start again with a kernel that does less work." :
+    "The model GPU stopped a kernel before it ended. Start again."), { fatal: true });
   const reports = result.error ? {} : { launchReport, ...(multi ? {
     deviceReport: { launches: deviceLaunches, independentMemory: true },
     transportReport: { profile: transportProfile, ...transport.report() } } : {}) };

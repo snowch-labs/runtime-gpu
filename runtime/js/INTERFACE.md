@@ -39,7 +39,7 @@ learner. Course and frame must have the same origin.
 **Python cannot be interrupted.** So Stop ends the whole runtime, and the next run needs a new
 `start`. With kept files that takes a few seconds.
 
-`features` is `numba`, `two-gpus`, `ready`, `trace`, `network`, `memory` and `counts`. Look there before you
+`features` is `numba`, `two-gpus`, `ready`, `trace`, `network`, `memory`, `counts` and `cycles`. Look there before you
 use a command, and ignore fields that you do not know: a later version can have more of both.
 
 ### Codes
@@ -122,6 +122,7 @@ turn. `limit` does not apply to `prepare`.
 | `transportLinks` | in place of a profile: `{"0:1": {latencyUs, bandwidthGBps}, "1:0": null}` |
 | `traceId`, `traceOriginUs` | a text and a time from `clockUs()`. Both together turn the trace on |
 | `counts` | `true`: each launch carries the counts of each line of the program. See "Counts" |
+| `cycles` | `true`: each launch runs in the timing model and carries its cycles. One simulated GPU, and not with `counts`. See "Cycles" |
 
 | In the result | Meaning |
 |---|---|
@@ -130,7 +131,7 @@ turn. `limit` does not apply to `prepare`.
 | `programError` | whether the program failed |
 | `ended`, `timeout` | both `true` when the program ran longer than `limit`. A new `start` is needed |
 | `ptx` | the PTX of the kernels |
-| `launched`, `launchReport` | whether a kernel ran; each launch with its grid and block, and `counts` when they were asked for |
+| `launched`, `launchReport` | whether a kernel ran; each launch with its grid and block, and `counts` or `cycles` when they were asked for |
 | `deviceReport`, `transportReport` | for two GPUs: the launches on each, and the copies between them |
 | `kernels` | `ready` and `compiled`: how many kernels had PTX, and how many were compiled here; `starts`; `compilerMs` |
 | `entries` | with `entries: true` |
@@ -184,6 +185,58 @@ about the speed of a real GPU. Without `counts`, nothing is counted and nothing 
 - Counting takes up to about a third more time. The output of the program is the same.
 - `launch-observation.mjs` has `validateCounts`, and `validateLaunchReport` keeps `counts` that pass it.
 
+## Cycles
+
+With `cycles: true` in `run`, each launch runs in GPGPU-Sim's timing model of the model GPU in
+`gpgpusim.config`: GPGPU-Sim's SM80 configuration, cut to 2 SMs and 2 memory channels, with an L2 of
+256 KB; not a model of any real GPU. Each
+launch in `launchReport` gets `cycles`. **These are cycles of this model GPU, not times of a real
+GPU.** Write "in this model GPU" next to them, and never claim the speed of a real GPU. The results
+of the program are the same as without `cycles`.
+
+```json
+{"version": 1, "cycles": 783, "threadInstructions": 416, "registers": 8, "blocksPerSM": 32, "sms": 2,
+ "blockCount": 1, "blocks": [{"block": 0, "sm": 0, "start": 1, "end": 782}],
+ "warps": [{"block": 0, "warp": 0, "sm": 0, "issued": 13, "value": 33, "memory": 488, "turn": 0,
+            "unit": 0, "barrier": 0, "instruction": 1, "finishing": 247}],
+ "timeline": [{"block": 0, "warp": 0, "sm": 0, "steps": ".FIMMIIMMIIVVVVVIVVVVVVVI..."}],
+ "caches": {"l1": [{"accesses": 8, "hits": 0, "misses": 8, "onTheWay": 0},
+                   {"accesses": 0, "hits": 0, "misses": 0, "onTheWay": 0}],
+            "l2": {"accesses": 8, "hits": 0, "misses": 8, "onTheWay": 0}}}
+```
+
+| Field | Meaning |
+|---|---|
+| `cycles` | from the start of the launch to the end of its last block |
+| `threadInstructions` | instructions executed, counted once for each thread that executed them |
+| `registers` | registers that the model gives each thread: its own count, not a compiler's. The most values alive at one time, a 64-bit value counting 2, and at most the number the PTX declares (where a 64-bit register and a predicate count 1). A kernel that calls a function keeps the declared number |
+| `blocksPerSM` | how many blocks of this launch fit on one SM at once, with these registers and the shared memory, the launch's dynamic shared memory included |
+| `blocks`, `blockCount` | which SM ran each block, from which cycle to which, for the first 1,024 blocks; and how many blocks there were. Which SM gets the first block depends on the launches before |
+| `warps` | for the first 64 warps that the model scheduled, in that order, each numbered in its block: in how many cycles of its scheduler it `issued` an instruction, waited for a `value` that an earlier instruction makes, waited for `memory` (a read, or its atomics), was ready while another warp of its scheduler issued (`turn`), was ready while the `unit` it needs took nothing, waited at a `barrier` or a memory fence, had no decoded `instruction` yet (at the start, and after a branch), or had issued its last instruction while its block went on (`finishing`, until the block's last writes are done) |
+| `timeline` | one letter for each cycle, for the first 16 warps of the SM that got the launch's first block (`sm`) and its first 2,000 cycles: `I`, `V`, `M`, `T`, `U`, `B`, `F` and `E` in the order of the states above, `.` when the warp is not on the SM |
+| `caches` | for the L1 of each SM and for the whole L2: accesses, and of those the `hits`, the `misses`, and the accesses that found their line `onTheWay` from a miss before. A store is an access too |
+
+- Each SM has 4 schedulers, and each warp belongs to one of them. A warp's numbers add up to the cycles
+  of its block, the first and the last included: `end - start + 1`.
+- Each run starts with empty caches. In a run, each launch starts with an empty L1, but the L2 keeps
+  what earlier launches read and wrote: the same launch twice can take fewer cycles the second time.
+  Copies between the page and the GPU do not pass the L2: a line that a launch read still hits after
+  the page has copied new values into it.
+- The model keeps other state from launch to launch, such as the open rows of its memory. So the same
+  program can take a few cycles more or fewer than in the run before. In one fresh runtime, the same
+  runs give the same cycles.
+- The timing model takes far more time than a normal run: one warp about 50,000 cycles a second, 64
+  warps or more about 5,000, in Node on a desktop computer. A launch of 8 blocks of 1,024 threads, each
+  thread looping 2,000 times, took 74 seconds. Keep the launches of a lesson small.
+- A launch that runs more than 500,000 cycles is stopped. The run then fails with the code `crash`,
+  and the next run needs a new `start`. The same happens, with another message, if the model stops a
+  launch for a reason of its own.
+- Only the first 64 launches of a run carry cycles. Later launches still run in the slow timing model.
+- A cooperative launch (grid synchronisation) runs without the timing model and carries no `cycles`.
+- With many warps, the run's `limit` (60 seconds if not given) usually ends the run before 500,000
+  cycles, with `ended` and `timeout`.
+- `launch-observation.mjs` has `validateCycles`, and `validateLaunchReport` keeps `cycles` that pass it.
+
 ## Ready-made PTX
 
 A course can make the PTX of its own programs when it is built. A learner then sees the first
@@ -203,7 +256,7 @@ this runtime.** The entries belong to the course, not to this runtime.
   `validateExecutionTrace` checks the result. `traceState` says what to show for the text that is in the
   editor now. `chromeTrace` makes a file for a trace viewer. The times are those of the
   browser, never those of a GPU.
-- `launch-observation.mjs`: `validateLaunchReport` and `observationState`, the same for launches, and `validateCounts`.
+- `launch-observation.mjs`: `validateLaunchReport` and `observationState`, the same for launches, `validateCounts` and `validateCycles`.
 - `peer-transport.mjs`: `transportProfiles` and `bindPeerReport`. The times of copies between two
   GPUs come from the numbers in the profile. They are made up for teaching.
 

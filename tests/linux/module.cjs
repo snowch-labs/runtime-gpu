@@ -6,7 +6,7 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const {spawn, execFileSync} = require('child_process');
 const START = 0xA0000000, SIZE = 1 << 28;           // server.c: ARENA
 const heap = new Uint8Array(START + SIZE);          // only the used pages take memory
-const POINTERS = new Set(['gpgpusim_printf_take', 'gpgpusim_counts_take']);
+const POINTERS = new Set(['gpgpusim_printf_take', 'gpgpusim_counts_take', 'gpgpusim_timing_take']);
 const running = new Set();
 process.on('exit', () => { for (const stop of running) stop(); });
 

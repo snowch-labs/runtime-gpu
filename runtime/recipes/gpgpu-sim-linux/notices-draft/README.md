@@ -8,7 +8,7 @@ and from a build, with the tool that makes the texts of the WebAssembly build.
 
 | Part | Licence | Text | In the WebAssembly build |
 | --- | --- | --- | --- |
-| GPGPU-Sim, commit c3eeb6d, files taken out, 22 patches and three for Linux | BSD-3-Clause, also BSD-2-Clause, MIT and public domain in single files | `gpgpu-sim.txt` | the same, without the patches for Linux |
+| GPGPU-Sim, commit c3eeb6d, files taken out, 23 patches and three for Linux | BSD-3-Clause, also BSD-2-Clause, MIT and public domain in single files | `gpgpu-sim.txt` | the same, without the patches for Linux |
 | Our driver layer | MIT | the repository's `LICENSE` | the same |
 | Three parsers that GNU Bison 3.8.2 wrote | GPL-3.0-or-later with the Bison exception 2.2 | `bison.txt` | the same |
 | Three scanners that Flex 2.6.4 wrote | Flex puts no terms on them | `flex.txt` | the same |
@@ -53,11 +53,11 @@ files. Who hands on the library too owes all these texts.
 
 ## The reviews
 
-On 2026-12-27 an independent automated review of commit `8a9f95b` said hold. Its findings about the
-texts, the record of the parsers and the check are repaired since. The second review, of commit
-`d661af2`, passed the library and the texts, with small corrections, and held `gpu-direct.c` for what it said about its origin.
-The third, of commit
-`a705d57`, passed the files and these drafts, with four small corrections, which are made since. The reviews found that the conditions of GCC's exception hold
+On 2026-12-27 an independent automated reviewer, who wrote none of this, looked at four commits. It held
+`8a9f95b` and `d661af2`, and passed `a705d57` and `911fd17`. What it found in the files and these texts is
+repaired. After that the branch took in the work of runtime-gpu v0.1.0-rc.3 (patch 0023, the driver's timing
+mode and other settings), so the library is another one. A pass counts only for the exact files that were
+reviewed: task 96 of the project names them. The reviews found that the conditions of GCC's exception hold
 for this build: its files carry the exception, the simulator is not based on GCC's library, all objects
 come from GCC 12.2 without link-time code, and GNU binutils linked them. On the owner's word of
 2026-12-27, "Ensure we comply with all license terms", the project relies on the exception only
