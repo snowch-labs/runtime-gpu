@@ -112,7 +112,8 @@ test('the build uses plain paths, however the folder is given', () => {
 test('the workflows pin their actions, and a job may write only where it must', () => {
   const allowed = {
     'checks.yml': [], 'release.yml': ['publish: attestations', 'publish: contents', 'publish: id-token'],
-    'pages.yml': ['deploy: id-token', 'deploy: pages'], 'weekly.yml': ['report: actions', 'report: issues']};
+    'pages.yml': ['deploy: id-token', 'deploy: pages'], 'weekly.yml': ['report: actions', 'report: issues'],
+    'upstream.yml': ['pyodide: issues']};
   assert.deepEqual(files.filter(name => name.startsWith('.github/workflows/')).map(name => name.slice(18)).sort(), Object.keys(allowed).sort());
   for (const [name, writes] of Object.entries(allowed)) {
     const text = fs.readFileSync(at('.github/workflows/' + name), 'utf8');
@@ -165,7 +166,7 @@ test('the checks hand out no built file, and a release tests what it publishes',
 });
 
 test('a job of a workflow runs only when it may', () => {
-  // The number of this repository on GitHub goes into five places: the three workflows, tools/release/pipeline.py and its test.
+  // The number of this repository on GitHub goes into six places: the four workflows, tools/release/pipeline.py and its test.
   // It is 0 until the repository exists, and then no release job runs.
   const main = "github.repository_id == '1509599048' && github.ref == 'refs/heads/main'";
   const after = "github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha && github.event.workflow_run.head_repository.full_name == github.repository))";
@@ -181,7 +182,8 @@ test('a job of a workflow runs only when it may', () => {
       deploy: ['[plan, site]', ''], check: ['[plan, deploy]', '']},
     'weekly.yml': {
       gate: ['', main], check: ['gate', "needs.gate.outputs.run == 'true'"],
-      report: ['[gate, check]', "${{ !cancelled() && needs.gate.outputs.run == 'true' }}"]}};
+      report: ['[gate, check]', "${{ !cancelled() && needs.gate.outputs.run == 'true' }}"]},
+    'upstream.yml': {pyodide: ['', main]}};
   for (const [file, wanted] of Object.entries(jobs)) {
     const text = fs.readFileSync(at('.github/workflows/' + file), 'utf8'), found = {};
     for (const part of text.slice(text.indexOf('\njobs:\n') + 7).split(/^(?=  [\w-]+:$)/m)) {

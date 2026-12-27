@@ -1,0 +1,31 @@
+name: Upstream check
+# Weekly: is there a Pyodide release whose Python has the fixes that org task
+# tracker issue 95 waits for? If so, open or update one issue. tools/release/upstream.py
+# says how. It changes nothing in the runtime.
+on:
+  schedule:
+    - cron: '47 10 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: upstream-check
+  cancel-in-progress: false
+
+jobs:
+  pyodide:
+    if: github.repository_id == '1509599048' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Look for a Pyodide with a fixed Python, and report it
+        run: python3 -B tools/release/upstream.py report
+        env:
+          GH_TOKEN: ${{ github.token }}
