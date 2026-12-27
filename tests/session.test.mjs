@@ -102,4 +102,7 @@ test('the order in which Numba writes global variables does not change the key',
   const spaced = (first, second) => ['}', '', first, '', '', second, '!nvvmir.version = !{ !0 }'].join('\n');
   assert.equal(plainNames(spaced(env('min', 3), env('max', 4))).key, plainNames(['}', '', env('max', 9), env('min', 8), '', '', '!nvvmir.version = !{ !0 }'].join('\n')).key);
   assert.equal(steadyOrder('a\n\nb'), 'a\n\nb', 'blank lines without a global stay');
+  const t0 = Date.now(), long = `a${'\n'.repeat(50000)}b`;
+  assert.equal(steadyOrder(long), long);
+  assert.ok(Date.now() - t0 < 1000, 'a long run of blank lines takes no long time');
 });

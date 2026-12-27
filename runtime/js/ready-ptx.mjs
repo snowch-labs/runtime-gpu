@@ -18,7 +18,8 @@ export function steadyOrder(ir) {
     let end = i;
     while (end < lines.length && (GLOBAL.test(lines[end]) || BLANK.test(lines[end]))) end++;
     const run = lines.slice(i, end).filter(line => GLOBAL.test(line));
-    if (!run.length) { out.push(lines[i++]); continue; }
+    // Lines with no global among them stay as they are, all at once, so a long run costs no more.
+    if (!run.length) { out.push(...lines.slice(i, Math.max(end, i + 1))); i = Math.max(end, i + 1); continue; }
     i = end;
     const plain = line => line.replace(VERSION, "");
     out.push(...run.map((line, n) => [plain(line), n, line]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]).map(entry => entry[2]));
