@@ -14,9 +14,9 @@
 
 #include "driver_types.h"
 
-// instructions.cc calls isnanf(), a C library extension. Provide it where
-// the C library does not (Emscripten's math.h defines it as a macro).
-#ifndef isnanf
+// instructions.cc calls isnanf(), a C library extension. Provide it where the C library
+// does not. Emscripten's math.h defines it as a macro, and glibc's declares a function.
+#if !defined(isnanf) && !defined(__GLIBC__)
 static inline int isnanf(float x) { return x != x; }
 #endif
 
