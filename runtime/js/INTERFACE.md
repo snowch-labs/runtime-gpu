@@ -216,7 +216,8 @@ of the program are the same as without `cycles`.
 | `caches` | for the L1 of each SM and for the whole L2: accesses, and of those the `hits`, the `misses`, and the accesses that found their line `onTheWay` from a miss before. A store is an access too |
 
 - Each SM has 4 schedulers, and each warp belongs to one of them. A warp's numbers add up to the cycles
-  of its scheduler while the warp was on the SM.
+  from the start of its block to the cycle in which it issued its last instruction. Its block ends later,
+  once the block's writes to memory are done.
 - Each run starts with empty caches. In a run, each launch starts with an empty L1, but the L2 keeps
   what earlier launches read and wrote: the same launch twice can take fewer cycles the second time.
   Copies between the page and the GPU do not pass the L2.
