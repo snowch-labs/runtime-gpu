@@ -10,6 +10,7 @@
 #                        driver/include/sim_driver.h.
 #   gpgpusim.config      the simulator's settings, made as for the WebAssembly build.
 #   gpu.h, gpucc, gpu-direct.o  what a C++ program for the simulated GPU is built with.
+#   LICENSE              the terms of these three and of the driver layer.
 #   record/              the parsers that Bison and Flex wrote, the link map, the versions of the
 #                        Debian packages that compiled and linked, and Debian's headers that a
 #                        file used. notices.py reads it.
@@ -76,6 +77,10 @@ cmake -S "$BASE/driver" -B build -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE=Release 
   -DCMAKE_CXX_FLAGS="$FLAGS -Wno-register" -DCMAKE_C_FLAGS="$FLAGS" \
   -DZLIB_INCLUDE_DIR="$WORK/zlib" -DZLIB_LIBRARY="$WORK/zlib/libz.a" >build-configure.log
 cmake --build build -j "$JOBS" >build.log 2>&1 || { tail -50 build.log >&2; exit 1; }
+# The CPU's side of programs (programs/).
+mkdir build/programs
+"$T/gcc" -O2 -Wall -Wextra -Werror -ffile-prefix-map="$HERE"=/recipe -I"$BASE/driver/include" \
+  -MD -c "$HERE/programs/gpu-direct.c" -o build/programs/gpu-direct.o
 cp build/cuda-sim/{ptx,ptxinfo}.tab.[ch] build/cuda-sim/lex.ptx*.[ch] out/record/parsers/
 mkdir out/record/parsers/intersim2; cp build/intersim2/{y.tab.[ch],lex.yy.c} out/record/parsers/intersim2/
 
@@ -101,9 +106,6 @@ for o in gpgpu_n_clusters gpgpu_n_mem; do grep -qx -- "-$o 2" out/gpgpusim.confi
   build/gpgpu-sim/libgpgpusim.a build/intersim2/libintersim.a zlib/libz.a -Wl,--no-whole-archive \
   -Wl,-Map=out/record/libsimulated-gpu.map
 # 5. The files that a program is built with (programs/). They are used from one folder, with the library.
-mkdir build/programs
-"$T/gcc" -O2 -Wall -Wextra -Werror -ffile-prefix-map="$HERE"=/recipe -I"$BASE/driver/include" \
-  -MD -c "$HERE/programs/gpu-direct.c" -o build/programs/gpu-direct.o
 cp build/programs/gpu-direct.o out/
 cp "$HERE"/programs/{gpu.h,gpucc} "$HERE/../../../LICENSE" out/
 chmod 644 out/gpu-direct.o out/gpu.h out/LICENSE; chmod 755 out/gpucc

@@ -56,7 +56,8 @@ files. Who hands on the library too owes all these texts.
 On 2026-12-27 an independent automated review of commit `8a9f95b` said hold. Its findings about the
 texts, the record of the parsers and the check are repaired since. The second review, of commit
 `d661af2`, passed the library and the texts, with small corrections, and held `gpu-direct.c` for what it said about its origin.
-Both are repaired since. The reviews found that the conditions of GCC's exception hold
+The third, of commit
+`a705d57`, passed the files and these drafts, with four small corrections, which are made since. The reviews found that the conditions of GCC's exception hold
 for this build: its files carry the exception, the simulator is not based on GCC's library, all objects
 come from GCC 12.2 without link-time code, and GNU binutils linked them. On the owner's word of
 2026-12-27, "Ensure we comply with all license terms", the project relies on the exception only

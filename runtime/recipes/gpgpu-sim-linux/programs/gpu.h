@@ -112,7 +112,8 @@ cudaError_t cudaMemset(void *place, int value, size_t bytes);
 cudaError_t cudaDeviceSynchronize(void);
 cudaError_t cudaGetLastError(void);
 const char *cudaGetErrorString(cudaError_t error);
-// What Clang 14 calls for kernel<<<blocks, threads>>>(...), as the code that it makes shows.
+// What Clang 14 calls for kernel<<<grid, block, shared, stream>>>(...). The guide's section "Execution
+// Configuration" gives these four, their types and defaults. The code that Clang makes shows the rest.
 cudaError_t cudaConfigureCall(dim3 grid, dim3 block, size_t shared = 0, cudaStream_t stream = 0);
 cudaError_t cudaSetupArgument(const void *value, size_t bytes, size_t offset);
 cudaError_t cudaLaunch(const void *kernel);

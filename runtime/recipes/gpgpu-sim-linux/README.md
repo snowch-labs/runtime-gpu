@@ -18,6 +18,7 @@ node tests/linux/browser.mjs SITE v0.2.0-rc.3 build/gpgpu-sim-linux    # SITE: s
 | `gpucc` | builds a C++ program with GPU kernels: `gpucc add.cu -o add` |
 | `gpu.h` | the words of CUDA C++ that such a program uses |
 | `gpu-direct.o` | the CPU's side of these words. It is linked into each program |
+| `LICENSE` | the MIT licence of these three files and of the driver layer |
 | `record/` | the parsers that Bison and Flex wrote, the link map, the Debian packages of the compiler, and Debian's headers that a file used |
 
 It needs what the WebAssembly build needs, except Emscripten, and Docker. The archives, the patches of `../gpgpu-sim`,
@@ -96,10 +97,12 @@ that the first patch changes, and the functions that the other two change. For `
 `gpu-direct.c` it read the public CUDA C++ Programming Guide and the list of error numbers in the public
 documentation of the runtime, both as web pages, and this project's own trial of these files.
 For the functions that Clang calls by itself it read the code that Clang 14 makes from a program with two
-kernels and one variable (`-S -emit-llvm`): the calls, the types, and which value stands where.
+kernels and one variable: the calls, the types, and which value stands where. `tests/linux/clang-calls.sh` shows it
+again and checks it. The parameters of `cudaConfigureCall` are not in that code, which only repeats what `gpu.h`
+declares. They are those of the guide's section "Execution Configuration".
 
 The first version of `gpu-direct.c`, of the same day, said that these functions came from "the undefined names"
 in Clang's objects. That was not the whole of it. Names show no parameters. The parameters, their meanings and the layout of
 the record came from the trial, whose session wrote down no other source, and from what an AI model already
-knew. The file now holds only what Clang's output shows, and has no names for the rest. It opened none of the three files that GPGPU-Sim derives from NVIDIA's,
+knew. The file now holds only what Clang's output and the guide show, and has no names for the rest. The session opened none of the three files that GPGPU-Sim derives from NVIDIA's,
 and no header or package of NVIDIA.

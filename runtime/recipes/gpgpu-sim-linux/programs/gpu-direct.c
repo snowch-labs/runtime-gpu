@@ -4,10 +4,11 @@
 // libsimulated-gpu.so, in the same program. gpucc links this file into every program.
 //
 // Written for this project from the public CUDA C++ Programming Guide. Clang calls some functions
-// by itself: cudaConfigureCall, cudaSetupArgument, cudaLaunch and __cudaRegister.... What they get
-// is taken from the code that Clang 14 makes for a small program with two kernels, which
-// "clang -x cuda --cuda-host-only -S -emit-llvm" shows: the types, and which value stands where. No
-// header and no source of a compiler was opened for them. The README has more on this.
+// by itself. What cudaSetupArgument, cudaLaunch and __cudaRegister... get is taken from the code that
+// Clang 14 makes for a small program: tests/linux/clang-calls.sh shows it. For cudaConfigureCall that
+// code shows the name and the order of the values between <<< and >>>. The parameters are declared in
+// gpu.h, after the guide's section on them, "Execution Configuration". No header and no source of a
+// compiler was opened for any of this. The README has more on it.
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <dlfcn.h>

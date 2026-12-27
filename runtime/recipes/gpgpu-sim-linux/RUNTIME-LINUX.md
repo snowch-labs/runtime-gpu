@@ -19,7 +19,7 @@ are two ways to carry it:
 
 | | A. Files in the version folder | B. Files on the C disk |
 | --- | --- | --- |
-| How they get into Linux | the frame fetches five files when a lesson asks, and copies them to `/opt/gpu` | they are there after the start |
+| How they get into Linux | the frame fetches five files, with `LICENSE` and the notices, when a lesson asks, and copies them to `/opt/gpu` | they are there after the start |
 | Disk, `c-dev.json`, blocks, packs | unchanged | a new disk image. All blocks after the change differ |
 | Snapshot | a new capture and its review, as for every new version: a snapshot is bound to its version's address | the same, and the capture tools must accept the new disk |
 | `sets.json` | one more set, of files | made again from the new disk |
