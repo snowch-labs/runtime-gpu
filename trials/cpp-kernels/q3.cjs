@@ -39,8 +39,37 @@ function pss(dir) {
     await p.goto(s.url + 'trial/page/' + (mode === 'phone' ? 'phone' : 'index') + '.html'); await p.waitForFunction(() => window.trialReady);
     let t = Date.now(), b = s.stat.bytes;
     if (mode !== 'phone') { await p.evaluate(() => trial.startLinux()); mark('Linux ready', t, b); }
-    if (mode !== 'inlinux' && mode !== 'tcc') { t = Date.now(); b = s.stat.bytes; await p.evaluate(() => trial.startGpu()); mark('GPU ready', t, b); }
-    if (mode === 'tcc') {
+    if (!['inlinux', 'tcc', 'case'].includes(mode)) { t = Date.now(); b = s.stat.bytes; await p.evaluate(() => trial.startGpu()); mark('GPU ready', t, b); }
+    if (mode === 'case') {
+      const prog = `#include <stdio.h>
+#include <stdlib.h>
+#include <pthread.h>
+long n; int *a;
+void *work(void *x) { for (int i = 0; i < 1000000; i++) n++; return x; }
+int main(void) {
+  a = malloc(1000 * sizeof *a);
+  for (int i = 0; i < 1000; i++) a[i] = i;
+  pthread_t t[2];
+  for (int i = 0; i < 2; i++) pthread_create(&t[i], 0, work, 0);
+  for (int i = 0; i < 2; i++) pthread_join(t[i], 0);
+  printf("%ld %d\\n", n, a[999]);
+  free(a);
+  return 0;
+}`;
+      const cases = {
+        gcc: 'gcc -O2 -pthread p.c -o p && ./p',
+        gdb: 'gcc -g -O0 -pthread p.c -o p && gdb -q -batch -ex "break work" -ex run -ex bt -ex continue ./p 2>&1 | tail -3',
+        asan: 'gcc -g -fsanitize=address -pthread p.c -o p && ./p',
+        tsan: 'gcc -g -fsanitize=thread -pthread p.c -o p && ./p 2>&1 | grep -m1 -E "WARNING|^[0-9]"',
+        simd: 'gcc -O3 -mavx2 -pthread p.c -o p && ./p',
+      };
+      const c = process.argv[3];
+      for (const label of [c, c + ' again']) {
+        t = Date.now(); b = s.stat.bytes;
+        const r = await p.evaluate(s => trial.run(s), 'mkdir -p /tmp/c && cd /tmp/c\n' + put('p.c', prog) + cases[c]);
+        mark(label + ' (' + (r.out + r.err).trim().replace(/\n/g, ' / ').slice(0, 160) + ')', t, b);
+      }
+    } else if (mode === 'tcc') {
       let r = await p.evaluate(() => trial.run('ls /tmp/tiny | head -5; /tmp/tiny/tcc -v 2>&1 | head -1'));
       console.log('tcc:', r.out.trim().replace(/\n/g, ' / '), r.err.trim());
       await p.evaluate(s => trial.run(s), setup);
