@@ -21,16 +21,17 @@ are two ways to carry it:
 | --- | --- | --- |
 | How they get into Linux | the frame fetches five files when a lesson asks, and copies them to `/opt/gpu` | they are there after the start |
 | Disk, `c-dev.json`, blocks, packs | unchanged | a new disk image. All blocks after the change differ |
-| Snapshot | unchanged: no capture path is touched | a new capture and its review |
+| Snapshot | a new capture and its review, as for every new version: a snapshot is bound to its version's address | the same, and the capture tools must accept the new disk |
 | `sets.json` | one more set, of files | made again from the new disk |
-| Later changes to the simulator | five files | all of this again |
+| Later changes to the simulator | new files and a new version | a new disk as well |
 
-**A is the plan.** The disk of runtime-linux is still the one of RC.4, and the add-on is 1.1 MB.
+**A is the plan.** It saves the new disk, not the capture. The disk of runtime-linux is still the one of
+RC.4, and the add-on is 1.1 MB. For the licences A and B are the same: the library is handed on either way.
 `tests/linux/browser.mjs` already does what A does, in the released v0.2.0-rc.3.
 
 ## What changes in runtime-linux
 
-1. **`gpu/` in the version folder.** `tools/release/make.py` takes the five files from a release of
+1. **`gpu/` in the version folder.** `tools/release/make.py` takes the five files, `LICENSE` and the notices from a release of
    runtime-gpu, by pinned size and SHA-256, and adds them after the carry, like the offline files. Never
    commit them. This is outside the capture paths (`runtime/`, `tools/base/`, `tools/capture/`,
    `tools/supplement/`, `release/site.json` and the capture workflow).
@@ -39,7 +40,7 @@ are two ways to carry it:
    notices go into core, as the rules ask. `sets_from_disk.py` must keep such a set when it writes the file again.
 3. **`offline/frame.mjs`.** A command `add({set: 'gpu'})`: fetch the files with the frame's own time
    limits and retries, check each SHA-256 against `offline-manifest.json`, put them into Linux with
-   `vm.create_file`, and run a script that copies them to `/opt/gpu`. The agent's limit of 48 KB for a
+   `vm.create_file`, and run a script that copies them to `/opt/gpu`, the notices too. The agent's limit of 48 KB for a
    file must be lifted in that script (`ulimit -f unlimited`), and `gpucc` made executable. A second
    call does nothing. After a new start of Linux the files are gone, so the frame does it again when asked. `hello`
    names the command in `features`. Offline, without the set saved, the command fails with a message that names the set.
@@ -50,19 +51,23 @@ are two ways to carry it:
 5. **Tests.** The programs of `tests/linux/programs` through the new command in `offline/check.cjs`: with a
    network, saved and offline, and offline without the set.
 6. **Release notes, `offline/README.md`,** and the courses' block "Source and licences", which gets the new
-   source files.
+   source files. The save button of the add-on gets the link "Source and licences" beside it, the save panel and the
+   introduction at the first start list the new source files, and the offline archive holds them.
+7. **The release contract** names three source files for each release of runtime-linux. It must allow these, in
+   the shared repository, first.
 
 ## What changes in runtime-gpu
 
 - A release that carries the library with its source and notices, so that runtime-linux can pin it. Or
-  runtime-linux builds the library itself from this repository's source. The first is simpler: one build, one review.
+  runtime-linux builds the library itself from this repository's source. The first is simpler: one build. Both releases then hand on the library, so each carries the full
+  source and notices, and each needs its review.
 - Merge this branch after the cycles work of issue 87, because both change the simulator's recipe.
   The bytes of the WebAssembly build stay as they are.
 
 ## Order
 
 1. A passed review of the exact files, and the owner's yes to a release of runtime-gpu with them.
-2. Draft pull request in runtime-linux with points 1 to 6, checks, and its own licensing review.
+2. Draft pull request in runtime-linux with points 1 to 7, checks, and its own licensing review.
 3. The owner's yes to that version.
 
 ## Costs measured

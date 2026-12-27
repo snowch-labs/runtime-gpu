@@ -101,10 +101,12 @@ for o in gpgpu_n_clusters gpgpu_n_mem; do grep -qx -- "-$o 2" out/gpgpusim.confi
   build/gpgpu-sim/libgpgpusim.a build/intersim2/libintersim.a zlib/libz.a -Wl,--no-whole-archive \
   -Wl,-Map=out/record/libsimulated-gpu.map
 # 5. The files that a program is built with (programs/). They are used from one folder, with the library.
+mkdir build/programs
 "$T/gcc" -O2 -Wall -Wextra -Werror -ffile-prefix-map="$HERE"=/recipe -I"$BASE/driver/include" \
-  -c "$HERE/programs/gpu-direct.c" -o out/gpu-direct.o
-cp "$HERE"/programs/{gpu.h,gpucc} out/
-chmod 644 out/gpu-direct.o out/gpu.h; chmod 755 out/gpucc
+  -MD -c "$HERE/programs/gpu-direct.c" -o build/programs/gpu-direct.o
+cp build/programs/gpu-direct.o out/
+cp "$HERE"/programs/{gpu.h,gpucc} "$HERE/../../../LICENSE" out/
+chmod 644 out/gpu-direct.o out/gpu.h out/LICENSE; chmod 755 out/gpucc
 
 chmod 755 out/libsimulated-gpu.so; chmod 644 out/record/libsimulated-gpu.map
 

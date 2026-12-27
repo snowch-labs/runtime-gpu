@@ -1,5 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Christopher Snow. The licence text is in the file LICENSE of runtime-gpu.
 # gpucc: builds a C++ program with GPU kernels, for the simulated GPU.
 #
 #   gpucc [-o PROGRAM] [-g] [-Wall] [-DNAME] [-IFOLDER] FILE.cu... [FILE.c...] [FILE.o...] [-lLIBRARY...]

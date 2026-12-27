@@ -94,6 +94,12 @@ files of `src/cuda-sim`, `src/gpgpu-sim` and `src/intersim2`, `version.in`, the 
 `statwrapper.cc`, the lines of `instructions.cc` that name `isnanf`, and the part of `gpu-sim.cc`
 that the first patch changes, and the functions that the other two change. For `gpu.h` and
 `gpu-direct.c` it read the public CUDA C++ Programming Guide and the list of error numbers in the public
-documentation of the runtime, both as web pages, the undefined names in the objects that Clang 14 makes,
-and this project's own trial of these files. It opened none of the three files that GPGPU-Sim derives from NVIDIA's,
+documentation of the runtime, both as web pages, and this project's own trial of these files.
+For the functions that Clang calls by itself it read the code that Clang 14 makes from a program with two
+kernels and one variable (`-S -emit-llvm`): the calls, the types, and which value stands where.
+
+The first version of `gpu-direct.c`, of the same day, said that these functions came from "the undefined names"
+in Clang's objects. That was not the whole of it. Names show no parameters. The parameters, their meanings and the layout of
+the record came from the trial, whose session wrote down no other source, and from what an AI model already
+knew. The file now holds only what Clang's output shows, and has no names for the rest. It opened none of the three files that GPGPU-Sim derives from NVIDIA's,
 and no header or package of NVIDIA.

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Christopher Snow. The licence text is in the file LICENSE of runtime-gpu.
 // gpu-direct.c: the CPU's side of gpu.h. Each cuda... word is a call of a gpu_... function of
 // libsimulated-gpu.so, in the same program. gpucc links this file into every program.
 //
-// Written for this project from the public CUDA C++ Programming Guide. The functions that Clang
-// calls by itself (cudaConfigureCall, cudaSetupArgument, cudaLaunch and __cudaRegister...) were
-// read from the undefined names in the objects that Clang 14 makes, not from a header.
+// Written for this project from the public CUDA C++ Programming Guide. Clang calls some functions
+// by itself: cudaConfigureCall, cudaSetupArgument, cudaLaunch and __cudaRegister.... What they get
+// is taken from the code that Clang 14 makes for a small program with two kernels, which
+// "clang -x cuda --cuda-host-only -S -emit-llvm" shows: the types, and which value stands where. No
+// header and no source of a compiler was opened for them. The README has more on this.
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <dlfcn.h>
@@ -338,24 +341,23 @@ int cudaLaunch(const void *stub) {
 
 // ---- What Clang calls before main -----------------------------------------------------------
 
-// The GPU code that gpucc puts into a program is text: "PTX1", the PTX, a zero byte.
-struct wrapper { int magic, version; const char *data; void *unused; };
-void **__cudaRegisterFatBinary(void *w) {
-  const char *data = ((struct wrapper *)w)->data;
+// The GPU code that gpucc puts into a program is text: "PTX1", the PTX, a zero byte. Clang gives a
+// record of two ints and two pointers. The first pointer is to that text.
+struct record { int numbers[2]; const char *data; void *other; };
+void **__cudaRegisterFatBinary(void *given) {
+  const char *data = ((struct record *)given)->data;
   code *c = calloc(1, sizeof *c);
   if (!c) { fputs("gpu: no memory\n", stderr); exit(70); }
   if (data && !strncmp(data, "PTX1", 4)) c->ptx = data + 4;
   return (void **)c;
 }
-void __cudaRegisterFatBinaryEnd(void **c) { (void)c; }
-void __cudaUnregisterFatBinary(void **c) { (void)c; }
-int __cudaRegisterFunction(void **c, const void *stub, char *device_name, const char *name, int limit,
-                           void *thread, void *block_id, void *block_size, void *grid_size, int *warp) {
-  (void)name; (void)limit; (void)thread; (void)block_id; (void)block_size; (void)grid_size; (void)warp;
+// For each kernel: what __cudaRegisterFatBinary gave back, the function that cudaLaunch gets, and the
+// kernel's name in the PTX. Clang passes seven values more, which this does not need.
+int __cudaRegisterFunction(void **c, const void *stub, const char *name) {
   kernels = grow(kernels, kernel_count, &kernel_room, sizeof *kernels);
-  kernels[kernel_count++] = (kernel){stub, device_name, (code *)c};
+  kernels[kernel_count++] = (kernel){stub, name, (code *)c};
   return 0;
 }
-void __cudaRegisterVar(void **c, char *host, char *device, const char *name, int external, size_t size, int constant, int global) {
-  (void)c; (void)host; (void)device; (void)name; (void)external; (void)size; (void)constant; (void)global;
-}
+// Nothing to do: variables of the GPU are in the PTX, and the end of the program frees everything.
+void __cudaRegisterVar(void) {}
+void __cudaUnregisterFatBinary(void) {}

@@ -30,19 +30,22 @@ of `libcuda/`, `libopencl/`, the power model of `src/accelwattch`, and any heade
 ## The files beside it
 
 `gpu.h`, `gpucc` and `gpu-direct.o` (from `gpu-direct.c`) are this project's own, under the MIT licence in
-`LICENSE`. A program that `gpucc` builds holds the learner's code, small functions of `gpu.h`,
-`gpu-direct.o` and the start-up code of the C library and GCC that every program in Linux holds. It
+`LICENSE`. A program that `gpucc` builds holds the learner's code and its PTX, with small functions of
+`gpu.h` in both, `gpu-direct.o`, the start-up code of the C library and GCC that every program in Linux
+holds, and code of the C++ library's headers if the program uses them (GCC's exception covers it). It
 loads the library and does not hold it. Who hands on such a program owes the MIT notice for our two
 files. Who hands on the library too owes all these texts.
 
 ## Conditions for a release
 
-1. All these texts and `LICENSE` stand beside the library, linked from the notices page.
-2. On the same release, as files: `gpgpu-sim-c3eeb6d-files-removed.tar.gz`,
+1. All these texts and `LICENSE` stand beside the library, linked from the notices page, and go into Linux
+   with it, to the same folder. So a learner who hands on a program has them.
+2. On **each** release that carries the library, of runtime-gpu and of runtime-linux, as files: `gpgpu-sim-c3eeb6d-files-removed.tar.gz`,
    `gpgpu-sim-files-removed.txt`, `zlib-1.3.1.tar.gz`, and this repository at the commit of the build
    with `out/record/parsers` of this build (all three parsers and scanners), the link map and
    the build's instructions.
-3. The source of GCC 12.2.0-14+deb12u1 and glibc 2.36-9+deb12u15 on that release. The release of
+3. The source of GCC 12.2.0-14+deb12u1 and glibc 2.36-9+deb12u15 on each such release, or the owner's recorded
+   decision that a release of runtime-gpu relies on the permissions instead. The release of
    runtime-linux v0.2.0-rc.3 holds both in `complete-corresponding-source.tar.gz`. A later disk with
    other versions needs the library built again, or their source added.
 4. The source stays as long as the library is served.
@@ -51,7 +54,9 @@ files. Who hands on the library too owes all these texts.
 ## The reviews
 
 On 2026-12-27 an independent automated review of commit `8a9f95b` said hold. Its findings about the
-texts, the record of the parsers and the check are repaired since. It found that the conditions of GCC's exception hold
+texts, the record of the parsers and the check are repaired since. The second review, of commit
+`d661af2`, passed the library and the texts, with small corrections, and held `gpu-direct.c` for what it said about its origin.
+Both are repaired since. The reviews found that the conditions of GCC's exception hold
 for this build: its files carry the exception, the simulator is not based on GCC's library, all objects
 come from GCC 12.2 without link-time code, and GNU binutils linked them. On the owner's word of
 2026-12-27, "Ensure we comply with all license terms", the project relies on the exception only
@@ -62,3 +67,5 @@ because and as long as that is so. A review is technical evidence, not a legal o
 1. The texts, and any release that carries the files.
 2. `gpu.h` and `gpu-direct.o` are in every program that a learner builds. MIT asks to keep our notice when
    the program is handed on. MIT-0 or 0BSD would ask nothing. The files are MIT until the owner says otherwise.
+3. The wider reliance on GCC's exception: the decision of 2026-12-21 in the shared licensing record names only two
+   objects of GCC 14. Before a release the record needs this one too.

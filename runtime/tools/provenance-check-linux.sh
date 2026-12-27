@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 #   runtime/tools/provenance-check-linux.sh WORKDIR
 #
+# Run it from the checkout that built: the files list its paths.
+#
 # WORKDIR is the directory runtime/recipes/gpgpu-sim-linux/build.sh built in (for
 # runtime/build.sh, build/gpgpu-sim-linux). The check of provenance-check.sh, for the library
 # for Linux:
@@ -11,21 +13,21 @@
 # 2. GPGPU-Sim's three NVIDIA-derived files are absent from the tree that was compiled, as are
 #    the rest of libcuda/ and libopencl/ except the driver's own gpgpu_context.h.
 # 3. Every object file has a compiler dependency file. Every file that those list is in the
-#    patched GPGPU-Sim tree, the build folder, zlib, the recipe's driver/ or Debian's own
+#    patched GPGPU-Sim tree, the build folder, zlib, driver/, programs/ or Debian's own
 #    /usr/include and /usr/lib/gcc, and no path names NVIDIA or a CUDA toolkit.
 # 4. The link took only these objects and libraries, the library needs only the C and C++
 #    libraries of Debian 12, and it exports only functions of sim_driver.h.
 set -euo pipefail
 WORK=$(cd "$1" && pwd)
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-DRIVER="$ROOT/runtime/recipes/gpgpu-sim/driver"
+DRIVER="$ROOT/runtime/recipes/gpgpu-sim/driver"; PROGRAMS="$ROOT/runtime/recipes/gpgpu-sim-linux/programs"
 OUT="$WORK/out"; LIB="$OUT/libsimulated-gpu.so"; MAP="$OUT/record/libsimulated-gpu.map"
 TERMS="nvidia|proprietary|confidential|cuda_api|cuda_runtime_api|$WORK|$ROOT"
 fail=0
 bad() { echo "$1"; echo "$2" | head -10; fail=1; }
 
 echo "== 1. strings in the outputs"
-for f in "$LIB" "$OUT/gpgpusim.config"; do
+for f in "$LIB" "$OUT/gpgpusim.config" "$OUT/gpu-direct.o"; do
   [ -f "$f" ] || { echo "missing: $f"; exit 1; }
   hits=$( { strings -a -n 3 "$f"; strings -a -n 3 -e l "$f"; } | grep -iE "$TERMS" || true)
   raw=$(grep -aicE "$TERMS" "$f" || true)
@@ -50,13 +52,16 @@ if [ "$objects" != "$depfiles" ] || [ "$objects" = 0 ]; then bad "every object n
 deps=$(find "$WORK/build" "$WORK/zlib" -name '*.d' -print0 | xargs -0 cat | tr ' \\' '\n\n' | grep -v ':$' | grep '/' |
        (cd "$WORK" && xargs -r realpath -ms) | LC_ALL=C sort -u)
 echo "distinct files listed: $(echo "$deps" | wc -l)"
-outside=$(echo "$deps" | grep -vE "^($WORK/gpgpu-sim|$WORK/build|$WORK/zlib|$WORK/zlib-src|$DRIVER|/usr/include|/usr/lib/gcc/x86_64-linux-gnu/12/include)/" || true)
+outside=$(echo "$deps" | grep -vE "^($WORK/gpgpu-sim|$WORK/build|$WORK/zlib|$WORK/zlib-src|$DRIVER|$PROGRAMS|/usr/include|/usr/lib/gcc/x86_64-linux-gnu/12/include)/" || true)
 [ -z "$outside" ] || bad "files outside the expected roots:" "$outside"
 forbidden=$(echo "$deps" | grep -iE \
   'nvidia|/cuda/|cuda-[0-9]|/cuda_runtime|cuda\.h$|cuda_fp16|cuda_api|cuda_runtime_api|src/cuda-sim/cuda-math\.h$' || true)
 [ -z "$forbidden" ] || bad "forbidden files listed:" "$forbidden"
 echo "roots:"
 echo "$deps" | sed -E "s#^($WORK/[^/]+|$DRIVER|/usr/include|/usr/lib/gcc)/.*#  \1#; s#$WORK#WORKDIR#; s#$ROOT/##" | LC_ALL=C sort | uniq -c
+
+for f in gpu.h gpucc; do cmp "$OUT/$f" "$PROGRAMS/$f" || fail=1; done
+cmp "$OUT/gpu-direct.o" "$WORK/build/programs/gpu-direct.o" || fail=1
 
 echo "== 4. the link"
 gcc=/usr/lib/gcc/x86_64-linux-gnu/12

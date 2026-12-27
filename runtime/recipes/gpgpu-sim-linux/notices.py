@@ -88,7 +88,7 @@ def make(downloads, work):
     record = Path(work)/'out'/'record'
     # The statistics file of the power model is compiled in. Its notice is in the text.
     sim[1][0]['note'] = ('The two files in NOTE 1, and the power model of NOTE 3 in src/accelwattch, are not in our files. We took them '
-                         'out before the build.\nsrc/gpgpu-sim/power_stat.cc, which counts for the power model, is inside, under the licence of NOTE 3.')
+                         'out before the build.\nsrc/gpgpu-sim/power_stat.cc, which counts for the power model, is inside, under a notice of its own, which is below.')
     out = l.make(downloads)
     out['bison.txt'] = l.bison(record/'parsers')
     out['flex.txt'] = FLEX

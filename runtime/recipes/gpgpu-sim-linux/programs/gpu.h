@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Christopher Snow. The licence text is in the file LICENSE of runtime-gpu.
 // gpu.h: the words of CUDA C++ that a program for this project's simulated GPU uses.
 //
 // Written for this project from the public CUDA C++ Programming Guide and the public list of
@@ -6,7 +7,8 @@
 // header of Clang was opened or copied. On the GPU's side the words are Clang's own builtins,
 // on the CPU's side they are functions of ours, in gpu-direct.c.
 //
-// The kernels run on a simulator. Results are right. Times say nothing about a real GPU.
+// The kernels run on a simulator of a model GPU. Blocks run one after another, so a race between two
+// blocks never shows. Times say nothing about a real GPU.
 #pragma once
 #include <stddef.h>
 
@@ -110,7 +112,7 @@ cudaError_t cudaMemset(void *place, int value, size_t bytes);
 cudaError_t cudaDeviceSynchronize(void);
 cudaError_t cudaGetLastError(void);
 const char *cudaGetErrorString(cudaError_t error);
-// What Clang 14 calls for kernel<<<blocks, threads>>>(...), as seen in the objects it makes.
+// What Clang 14 calls for kernel<<<blocks, threads>>>(...), as the code that it makes shows.
 cudaError_t cudaConfigureCall(dim3 grid, dim3 block, size_t shared = 0, cudaStream_t stream = 0);
 cudaError_t cudaSetupArgument(const void *value, size_t bytes, size_t offset);
 cudaError_t cudaLaunch(const void *kernel);
