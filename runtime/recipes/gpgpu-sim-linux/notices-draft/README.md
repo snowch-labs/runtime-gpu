@@ -1,7 +1,7 @@
 # Draft notices for the simulator as a library for Linux
 
-**A draft. No release holds these texts or the files that they are about, and the owner has not
-approved them.** `runtime/recipes/gpgpu-sim-linux/notices.py` makes the texts from the pinned archives
+**Drafts. The owner approved the texts as drafts on 2026-12-27, as they are at commit `09fcd68`. That is not a
+yes to a release: no release holds these texts or the files that they are about.** `runtime/recipes/gpgpu-sim-linux/notices.py` makes the texts from the pinned archives
 and from a build, with the tool that makes the texts of the WebAssembly build.
 
 ## What goes into `libsimulated-gpu.so`
@@ -65,7 +65,7 @@ because and as long as that is so. A review is technical evidence, not a legal o
 
 ## For the owner to decide
 
-1. The texts, and any release that carries the files.
+1. Any release that carries the files, with the final texts.
 2. `gpu.h` and `gpu-direct.o` are in every program that a learner builds. MIT asks to keep our notice when
    the program is handed on. MIT-0 or 0BSD would ask nothing. The files are MIT until the owner says otherwise.
 3. The wider reliance on GCC's exception: the decision of 2026-12-21 in the shared licensing record names only two

@@ -9,7 +9,7 @@ DOWNLOADS holds the archives of runtime/sources.json, WORKDIR is where build.sh 
 made by tools/licences.py, as for the WebAssembly build, with the names of the files changed. New is
 gcc-and-glibc.txt, the pieces of GCC and glibc that the compiler puts into every shared library, and
 flex.txt.
-A draft: no release holds them, and the owner has not approved them.
+Drafts, which the owner approved as such on 2026-12-27. No release holds them.
 """
 from pathlib import Path
 import sys

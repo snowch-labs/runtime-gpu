@@ -84,7 +84,7 @@ runtime-linux in Chromium.
 ## Licences
 
 [`notices-draft`](notices-draft/README.md) lists what goes into the library and
-holds draft notices, made by `notices.py`. The owner has not approved them.
+holds draft notices, made by `notices.py`. The owner approved them as drafts on 2026-12-27, not for a release.
 
 ## What the author read
 
