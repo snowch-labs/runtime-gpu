@@ -8,12 +8,16 @@ this repository holds it.
 runtime/build.sh gpgpu-sim-linux                                  # from the root of the repository
 runtime/tools/provenance-check-linux.sh build/gpgpu-sim-linux
 tests/linux/run.sh build/gpgpu-sim-linux
+node tests/linux/browser.mjs SITE v0.2.0-rc.3 build/gpgpu-sim-linux    # SITE: see that file
 ```
 
 | Output | What it is |
 | --- | --- |
 | `libsimulated-gpu.so` | the driver layer and the simulator. It exports the functions of `sim_driver.h` and nothing else |
 | `gpgpusim.config` | the settings, the same bytes as in the WebAssembly build |
+| `gpucc` | builds a C++ program with GPU kernels: `gpucc add.cu -o add` |
+| `gpu.h` | the words of CUDA C++ that such a program uses |
+| `gpu-direct.o` | the CPU's side of these words. It is linked into each program |
 | `record/` | the parsers that Bison and Flex wrote, the link map, the Debian packages of the compiler, and Debian's headers that a file used |
 
 It needs what the WebAssembly build needs, except Emscripten, and Docker. The archives, the patches of `../gpgpu-sim`,
@@ -33,18 +37,48 @@ on four cores. Two builds in different folders give the same bytes.
   because two programs may run at the same time.
 - `patches/0001` takes out the simulator's handlers for `SIGSEGV` and `SIGABRT`. They would catch the
   faults of the learner's own program and print a backtrace of the simulator.
+- `patches/0002` replaces a short function whose text came from a web site that states no terms.
+- `patches/0003`: the simulator no longer makes a folder `checkpoint_files` where the program runs.
 - The build string in the simulator says `linux-driver`.
 - The library links with the C and C++ libraries that are in Linux: it needs `libstdc++.so.6`,
   `libgcc_s.so.1`, `libm.so.6` and `libc.so.6`. zlib 1.3.1 is inside, from the pinned archive.
 
-A program starts the simulator in a folder that holds `gpgpusim.config`, with
-`PTX_SIM_MODE_FUNC=1` in its environment. Results are those of a model GPU. They say nothing about
+The simulator reads `gpgpusim.config` from the folder in which it starts, with `PTX_SIM_MODE_FUNC=1`
+in the environment. `gpu-direct.c` sees to both.
+
+## Programs in C++ (`programs/`)
+
+`gpucc`, `gpu.h`, `gpu-direct.o`, the library and its settings stand in one folder, anywhere.
+`gpucc` has Clang make PTX from the kernels and compile the rest for the CPU, and takes `.c` files
+too, which GCC compiles. Clang 14 without a CUDA toolkit is enough.
+
+| Words | |
+| --- | --- |
+| Kinds of functions and memory | `__global__`, `__device__`, `__host__`, `__shared__` |
+| In a kernel | `threadIdx`, `blockIdx`, `blockDim`, `gridDim`, `__syncthreads()`, and `atomicAdd`, `atomicExch`, `atomicMin`, `atomicMax` and `atomicCAS` for the types of the programming guide with 32 and 64 bits |
+| On the CPU | `kernel<<<blocks, threads>>>(...)`, `dim3`, `cudaMalloc`, `cudaFree`, `cudaMemcpy`, `cudaMemset`, `cudaDeviceSynchronize`, `cudaGetLastError`, `cudaGetErrorString` |
+
+Not there: streams, events, textures, `printf` in a kernel, `__constant__`, and more than one GPU.
+
+A mistake gives a message in words on standard error, and the error number of the public list. After
+every kernel the program looks at 256 bytes behind each array. A kernel that wrote there is told with
+its argument, type and index, as runtime-gpu's page does. A write further away, a write before the
+array and a read past the end are not seen. Blocks run one after another, so a race between two
+blocks never shows. A kernel that never ends runs until the program is stopped.
+
+Results are those of a model GPU. They say nothing about
 the speed of a real one.
 
 ## Tests
 
 `tests/linux/run.sh` runs the driver's and the patches' tests of the WebAssembly build against the
-library, and the checks of `tests/sim-units` linked with the same objects.
+library, and the checks of `tests/sim-units` linked with the same objects. `tests/linux/browser.mjs`
+builds and runs the programs of `tests/linux/programs`, right and wrong ones, in a released
+runtime-linux in Chromium.
+
+## In runtime-linux
+
+[`RUNTIME-LINUX.md`](RUNTIME-LINUX.md) is the plan for carrying these files there.
 
 ## Licences
 
@@ -58,5 +92,8 @@ An AI session wrote this recipe, its patch and the changes that it needed in `..
 tests and notes, and of GPGPU-Sim, from the archive with the files taken out: the `CMakeLists.txt`
 files of `src/cuda-sim`, `src/gpgpu-sim` and `src/intersim2`, `version.in`, the start of
 `statwrapper.cc`, the lines of `instructions.cc` that name `isnanf`, and the part of `gpu-sim.cc`
-that the patch changes. It opened none of the three files that GPGPU-Sim derives from NVIDIA's,
+that the first patch changes, and the functions that the other two change. For `gpu.h` and
+`gpu-direct.c` it read the public CUDA C++ Programming Guide and the list of error numbers in the public
+documentation of the runtime, both as web pages, the undefined names in the objects that Clang 14 makes,
+and this project's own trial of these files. It opened none of the three files that GPGPU-Sim derives from NVIDIA's,
 and no header or package of NVIDIA.
