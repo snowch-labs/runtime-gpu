@@ -31,6 +31,8 @@ small preview server. The same inputs give the same bytes.
 
 `release/components.json` says what each part is. The build fails when a served file is in
 no part, a licence has no text, a pattern matches nothing or a source file is missing.
+`linux/` in the version folder is a set of its own in `offline-manifest.json`: the simulator for C programs, which
+runtime-linux takes from the release. No page of this runtime loads it. Its notices are in `licences/linux/`.
 The build also fails when an archive with files taken out still holds one of them, and when a
 component whose licence asks for the full source (GPL, LGPL, AGPL or MPL) names such an archive.
 

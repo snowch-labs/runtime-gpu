@@ -19,6 +19,8 @@ const at = await open(process.argv[2]), {state, manifest, base} = at;
 const {fresh, visit, raw, ask, events} = at;
 const papers = manifest.files.filter(file => file.kind !== 'runtime').map(file => file.path);
 const RUNTIME = [...START_FILES, ...COMPILER_FILES];
+// The simulator for Linux. No page here loads it, and the button does not save it.
+const LINUX = manifest.sets.linux.files, own = manifest.files.length - LINUX.length;
 
 const program = add => `import numpy as np
 from numba import cuda
@@ -64,7 +66,7 @@ await run(at, {
       `memory ${(reply.memory / 2 ** 20).toFixed(0)} MB`);
     // Nothing but the runtime's own files was asked for up to here.
     assert.deepEqual([...new Set(state.log)].filter(name => ![...RUNTIME, 'frame.html', 'frame.mjs', 'download.mjs', 'sw.js', 'offline-manifest.json'].includes(name)), []);
-    await settled(manifest.files.length - 4);           // all but the reports that a course loads itself, and sw.js
+    await settled(own - 4);           // all but the reports that a course loads itself, and sw.js
     const kept = await at.page.evaluate(async () => (await (await caches.open((await caches.keys())[0])).keys()).map(r => r.url));
     const names = kept.map(url => url.slice(base.length)), sealed = names.indexOf('offline-manifest.json');
     assert.deepEqual(names.slice(0, sealed).sort(), [...papers].sort());
@@ -113,7 +115,7 @@ await run(at, {
     await at.page.click('#save');
     await saved();
     const hello = await ask('hello');
-    assert.deepEqual([hello.saved, hello.kept.files, hello.sets], ['complete', manifest.files.length, {core: true}]);
+    assert.deepEqual([hello.saved, hello.kept.files, hello.sets], ['complete', own, {core: true, linux: false}]);
     assert.equal((await ask('verify')).complete, true);
   },
   async 'a damaged copy does not start'() {

@@ -37,6 +37,29 @@
       "confirmed": "The publisher's own site was not reachable from the build machine, so its checksum was not compared. This is the archive of the project's own GitHub release."
     },
     {
+      "name": "gcc-and-glibc",
+      "version": "GCC 12.2.0-14+deb12u1 and glibc 2.36-9+deb12u15",
+      "licence": "GCC: GPL-3.0-or-later, its runtime parts with the GCC Runtime Library Exception 3.1. glibc: LGPL-2.1-or-later. Single files have terms of their own",
+      "file": "gcc-and-glibc-debian-source.tar",
+      "url": "https://github.com/snowch-labs/runtime-gpu/releases/download/runtime-gpu-v0.1.0-rc.4/gcc-and-glibc-debian-source.tar",
+      "size": 109117440,
+      "sha256": "76616446fdec7c6b16bfb5f1716ab30dcdec88e9be64d2ec5054d2830806e32c",
+      "part": "Debian's source packages of the start-up code and the C++ headers in the library for Linux",
+      "licences": [
+        "linux/gcc-and-glibc.txt",
+        "linux/GPL-3.0.txt",
+        "linux/LGPL-2.1.txt"
+      ],
+      "verified": "signature",
+      "confirmed": "Six files of Debian 12, unchanged, put together by runtime/tools/debian-source.sh from complete-corresponding-source.tar.gz of runtime-linux v0.2.0-rc.3. The two .dsc files have good signatures of Debian's maintainers and hold the SHA-256 of the other four.",
+      "made": [
+        "debian",
+        "https://github.com/snowch-labs/runtime-linux/releases/download/runtime-linux-v0.2.0-rc.3/complete-corresponding-source.tar.gz",
+        "ad14eda8be42ba91b8c35626e9b8aba6dd160884ef2262201fd6e680023a7613"
+      ],
+      "original": "Debian 12's source packages gcc-12 and glibc"
+    },
+    {
       "name": "llvm",
       "version": "23.1.0",
       "licence": "Apache-2.0 WITH LLVM-exception; also BSD and other notices in single files",

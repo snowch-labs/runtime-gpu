@@ -84,11 +84,12 @@ mkdir build/programs
 cp build/cuda-sim/{ptx,ptxinfo}.tab.[ch] build/cuda-sim/lex.ptx*.[ch] out/record/parsers/
 mkdir out/record/parsers/intersim2; cp build/intersim2/{y.tab.[ch],lex.yy.c} out/record/parsers/intersim2/
 
-# Debian's headers that a compiled file used, and its copyright files, for notices.py.
+# Debian's headers that a compiled file used, its copyright file and two licence texts, for notices.py.
 find build zlib -name '*.d' -print0 | xargs -0 cat | tr ' \\' '\n\n' | grep -E '^/usr/(include|lib)/' | grep -v ':$' |
   xargs realpath -ms | LC_ALL=C sort -u >build/debian-headers.txt
 mkdir out/record/debian
-docker exec "$box" tar -chf - -C / -T "$WORK/build/debian-headers.txt" /usr/share/doc/libgcc-12-dev/copyright 2>/dev/null |
+docker exec "$box" tar -chf - -C / -T "$WORK/build/debian-headers.txt" /usr/share/doc/libgcc-12-dev/copyright \
+  /usr/share/common-licenses/GPL-3 /usr/share/common-licenses/LGPL-2.1 2>/dev/null |
   tar -xf - --no-same-owner -C out/record/debian
 
 "$BASE/config.sh" "gpgpu-sim/$CONFIG" out/gpgpusim.config

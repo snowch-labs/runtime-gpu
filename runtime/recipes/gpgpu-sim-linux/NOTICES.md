@@ -1,8 +1,9 @@
-# Draft notices for the simulator as a library for Linux
+# Notices for the simulator as a library for Linux
 
-**Drafts. The owner approved the texts as drafts on 2026-12-27, as they are at commit `09fcd68`. That is not a
-yes to a release: no release holds these texts or the files that they are about.** `runtime/recipes/gpgpu-sim-linux/notices.py` makes the texts from the pinned archives
-and from a build, with the tool that makes the texts of the WebAssembly build.
+The texts are in `licences/linux/`. `notices.py` makes them from the pinned archives and from a build, with the tool that
+makes the texts of the WebAssembly build. The owner approved them as drafts on 2026-12-27, as they were at commit
+`09fcd68`. Since then two things changed: `gcc-and-glibc.txt` says where the source is on a release, and the full texts of
+GPL-3.0 and LGPL-2.1 and `MIT-0.txt` stand beside it. **Merging the pull request of a release is the owner's yes to that release.**
 
 ## What goes into `libsimulated-gpu.so`
 
@@ -39,14 +40,14 @@ library too owes all these texts.
 
 ## Conditions for a release
 
-1. All these texts, `LICENSE` and `MIT-0.txt` stand beside the library, linked from the notices page, and go into Linux
-   with it, to the same folder. So a learner who hands on a program has them.
+1. All these texts and the MIT text are linked from the notices page, and go into Linux
+   with the library, to the same folder. So a learner who hands on a program has them.
 2. On **each** release that carries the library, of runtime-gpu and of runtime-linux, as files: `gpgpu-sim-c3eeb6d-files-removed.tar.gz`,
    `gpgpu-sim-files-removed.txt`, `zlib-1.3.1.tar.gz`, and this repository at the commit of the build
    with `out/record/parsers` of this build (all three parsers and scanners), the link map and
    the build's instructions.
-3. The source of GCC 12.2.0-14+deb12u1 and glibc 2.36-9+deb12u15 on each such release. The release of
-   runtime-linux v0.2.0-rc.3 holds both in `complete-corresponding-source.tar.gz`. A later disk with
+3. The source of GCC 12.2.0-14+deb12u1 and glibc 2.36-9+deb12u15 on each such release: here
+   `gcc-and-glibc-debian-source.tar`, in runtime-linux `complete-corresponding-source.tar.gz`. A later disk with
    other versions needs the library built again, or their source added.
 4. The source stays as long as the library is served.
 5. A new independent review of the exact files, and the owner's yes.
@@ -76,7 +77,7 @@ review is technical evidence, not a legal opinion.
 
 ## What the owner decided on 2026-12-27
 
-1. The texts, as drafts. Not a release: that needs its own review and the owner's yes.
+1. The texts, as drafts. A release needs its own review and the owner's yes.
 2. MIT-0 for `gpu.h` and `gpu-direct.o`.
-3. To rely on GCC's exception for this library, as the reviews found its conditions met. A draft change of the shared licensing
+3. To rely on GCC's exception for this library, as the reviews found its conditions met. The shared licensing
    record says so.

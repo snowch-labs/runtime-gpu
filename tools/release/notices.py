@@ -136,7 +136,7 @@ def page(s, v, commit, rows, texts, policy_sources, sources):
 <p>{link(common.release_page(s, v), "Release page for " + tag)}. It holds every source file below, the offline archive, <code>inventory.json</code> and <code>SHA256SUMS</code>.</p>
 <h2 id="not-nvidia">Not from NVIDIA</h2>
 <p>This is an independent project. NVIDIA did not make, sponsor or endorse it. NVIDIA and CUDA are trademarks or registered trademarks of NVIDIA Corporation. We use the names only to say what this software works with.</p>
-<p>The simulator is GPGPU-Sim, from the University of British Columbia and others. We wrote the driver layer around it, with AI tools. It answers the same function calls as NVIDIA's driver, so that Numba can use it, but it is not NVIDIA's driver.</p>
+<p>The simulator is GPGPU-Sim, from the University of British Columbia and others. We wrote the driver layer around it, with AI tools. It answers the same function calls as NVIDIA's driver, so that Numba can use it, but it is not NVIDIA's driver. The files in <code>linux/</code> are the same simulator and driver layer, built as a library for C programs in Linux. This runtime's own pages do not use them.</p>
 <p>No NVIDIA driver, compiler, library or header is in the files on this page. An earlier version of this project was compiled with NVIDIA's CUDA 12.8 headers; no program file compiled with them is offered here. {link(f"https://github.com/{s['repository']}/blob/{commit}/docs/clean-room/corrections.md", "How the driver layer was written, and what is not known")}</p>
 <h2>What runs</h2>
 <ul>

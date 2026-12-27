@@ -30,6 +30,9 @@ done
 T=$(mktemp -d); (cd "$ROOT" && git -c tar.umask=022 archive --prefix=runtime-gpu/ HEAD .) | tar xf - -C "$T"
 mkdir -p "$T/runtime-gpu/runtime/generated"
 cp -r "$B"/gpgpu-sim/out/record/parsers/* "$T/runtime-gpu/runtime/generated/"
+# Of the library for Linux: its own copies of the parsers, the link map and the versions of Debian's packages.
+mkdir -p "$T/runtime-gpu/runtime/generated-linux"
+cp -r "$B"/gpgpu-sim-linux/out/record/{parsers,libsimulated-gpu.map,packages.txt} "$T/runtime-gpu/runtime/generated-linux/"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@1704067200 -C "$T" -cf - runtime-gpu | gzip -n9 >"$S/runtime-gpu-source.tar.gz"
 rm -rf "$T"
 python3 -I "$HERE/tools/linked.py" "$B" >"$S/linked-objects.txt"

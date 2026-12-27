@@ -80,6 +80,11 @@ jobs:
         run: runtime/build.sh
       - name: Check that the simulator holds nothing from NVIDIA
         run: runtime/tools/provenance-check.sh build/gpgpu-sim
+      - name: Check the library for Linux in the same way, and that its notices are those of this build
+        run: |
+          set -euo pipefail
+          runtime/tools/provenance-check-linux.sh build/gpgpu-sim-linux
+          python3 -I runtime/recipes/gpgpu-sim-linux/notices.py check downloads build/gpgpu-sim-linux
       - name: Collect the source
         run: runtime/tools/collect-source.sh
       - name: Compare the built files with the reviewed ones

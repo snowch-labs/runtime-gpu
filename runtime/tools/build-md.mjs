@@ -17,8 +17,9 @@ You need Ubuntu 24.04 on x86-64, about 15 GB of disk, 8 GB of memory and a netwo
 sudo apt-get install bison flex clang-18 llvm-18 cmake ninja-build gzip git curl
 \`\`\`
 
-and Node.js 22 and \`uv\`. \`runtime/tools/versions.txt\` has the exact versions. The build downloads the pinned
-Emscripten, Python and Python build tools by itself and checks each one.
+and Node.js 22, \`uv\` and Docker. \`runtime/tools/versions.txt\` has the exact versions. The build downloads the pinned
+Emscripten, Python and Python build tools by itself and checks each one. The library for Linux is compiled with the GCC
+of Debian 12, in a Docker image that is pinned by digest.
 
 ## Build
 
@@ -46,6 +47,7 @@ Change what you like and run \`runtime/build.sh PART\` and then \`runtime/build.
 | Part | What it makes | Minutes on four cores |
 |---|---|---|
 | \`gpgpu-sim\` | the simulator, \`simulated-gpu.so\` | about 5 |
+| \`gpgpu-sim-linux\` | the simulator as a library for x86-64 Linux, and what C programs are built with: \`linux/\` | about 2 |
 | \`libm\` | the maths functions, \`libm-nvptx.json\` | about 1 |
 | \`nvptx\` | the compiler, \`nvptx.wasm\` | 60 to 150 |
 | \`python-packages\` | Numba and llvmlite | about 10 |
@@ -59,6 +61,19 @@ copy: it holds the old sizes and SHA-256, and the page would refuse the new file
 
 - \`preview.py\` in the offline archive refuses changed files. Serve the folder with another web server on 127.0.0.1.
 - If the browser kept or saved an earlier copy at the same address, remove that first: clear the data of that site.
+
+## The library for Linux, and the source of GCC and glibc
+
+\`linux/libsimulated-gpu.so\` holds small pieces of Debian 12's GCC 12.2.0-14+deb12u1 and glibc 2.36-9+deb12u15:
+\`crtbeginS.o\`, \`crtendS.o\`, \`crti.o\`, \`crtn.o\` and code from the headers of the C++ library.
+\`gcc-and-glibc-debian-source.tar\` has Debian's own source packages of both, with Debian's changes and build rules. To
+build them on Debian 12, unpack it and run \`dpkg-source -x\` on a \`.dsc\` file and \`dpkg-buildpackage -b\` in the new folder. We did
+not build them ourselves: the Docker image holds Debian's own binary packages.
+
+To use a changed library, put it in the place of the old one, in the folder where \`gpucc\` is. To link it again with
+other pieces, change \`runtime/recipes/gpgpu-sim-linux/build.sh\` and run that part.
+\`runtime/generated-linux\` in this project's source has the parsers of that build, the linker's map and the list of
+Debian's packages.
 
 ## Archives with files taken out
 
@@ -94,10 +109,10 @@ We did not build Pyodide from source ourselves.
 ${sources.map(r => `| ${r.name} | ${r.version} | ${r.licence} | \`${r.file}\` | ${r.size.toLocaleString('en')} | \`${r.sha256}\` | ${r.original ?? r.url} | ${r.confirmed} |`).join('\n')}
 
 Beside them: \`runtime-gpu-source.tar.gz\`, this project's own source at the release's commit, with the parsers that Bison
-and Flex wrote in \`runtime/generated\`; \`linked-objects.txt\`; and the two lists of files taken out. \`SHA256SUMS\` on the
+and Flex wrote in \`runtime/generated\` and \`runtime/generated-linux\`; \`linked-objects.txt\`; and the two lists of files taken out. \`SHA256SUMS\` on the
 release lists every file.
 
-\`linked-objects.txt\` lists the objects inside the simulator and the compiler, from the linker's own maps, and the source
+\`linked-objects.txt\` lists the objects inside the simulator, the library for Linux and the compiler, from the linker's own maps, and the source
 files of the maths library. The libraries of Emscripten come ready-made in the pinned Emscripten. Their source is in the
 two \`emscripten\` archives, in \`system/lib\`. \`embuilder build --force NAME\` makes a library again.
 `);

@@ -849,6 +849,7 @@ function page() {
       return launch(base, events);
     },
   });
+  // The button saves what a page here uses. The add-on set is for other pages.
   const button = document.getElementById('save');
   const state = document.getElementById('state');
   const show = (text) => { state.textContent = text; };
@@ -859,7 +860,7 @@ function page() {
     button.disabled = true;
     try {
       await ready;
-      const result = await handlers.save({}, (done, total) => show(`Saving: ${done} of ${total} files.`), true);
+      const result = await handlers.save({sets: []}, (done, total) => show(`Saving: ${done} of ${total} files.`), true);
       show(result.complete ? 'Saved for offline use, and every file checked.' :
         result.code === 'quota' ? 'Saving stopped: not enough storage on this device.' :
         result.code === 'removed' ? 'Saving stopped: the saved files were removed.' :

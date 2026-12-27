@@ -10,6 +10,8 @@ from pathlib import Path
 import re
 import sys
 
+# In a map of GNU ld: a section with bytes, and the object that it comes from.
+PLACED = re.compile(r'^ (?:\S+)?\s+0x[0-9a-f]+\s+0x([0-9a-f]+) (\S+?)(?:\(([^()\s]+\.o)\))?$')
 OBJECT = re.compile(r'(\S+?)\(([^()\s]+\.o(?:bj)?)\):\(|(\S+\.o):\(')
 
 
@@ -26,11 +28,22 @@ def objects(path):
     return sorted(found)
 
 
+def placed(path):
+    """The same for the library for Linux, from GNU ld's map."""
+    text = Path(path).read_text(errors='replace').split('\nLinker script and memory map\n', 1)[1]
+    found = set()
+    for hit in map(PLACED.match, text.splitlines()):
+        if hit and int(hit[1], 16) and hit[2].endswith(('.o', '.a')):
+            found.add(f'{Path(hit[2]).name}  {hit[3]}' if hit[3] else Path(hit[2]).name)
+    return sorted(found)
+
+
 def main(build):
     build = Path(build)
-    for program, listing in (('simulated-gpu.so', build/'gpgpu-sim/out/record/simulated-gpu.map'),
-                             ('nvptx.wasm', build/'nvptx/out/record/nvptx.map')):
-        rows = objects(listing)
+    for program, listing, read in (('simulated-gpu.so', build/'gpgpu-sim/out/record/simulated-gpu.map', objects),
+                                   ('linux/libsimulated-gpu.so', build/'gpgpu-sim-linux/out/record/libsimulated-gpu.map', placed),
+                                   ('nvptx.wasm', build/'nvptx/out/record/nvptx.map', objects)):
+        rows = read(listing)
         if not rows:
             sys.exit(f'{listing} names no object')
         print(f'# {program}: {len(rows)} objects')
