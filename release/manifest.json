@@ -4,8 +4,8 @@
   "notes": "notes/v0.1.0-rc.3.md",
   "expect": {
     "simulator": {
-      "sha256": "d0d42bf52ec17a9f4b607c868a176ad6f34ade3e897543bae636a87b8e5bdc2f",
-      "size": 2592975
+      "sha256": "758bdb969466101c91f39c05b8fb43c3e5f047850263fadcd4c95c879e731ce1",
+      "size": 2593725
     }
   }
 }

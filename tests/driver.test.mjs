@@ -895,6 +895,27 @@ again:
   // A call hides the callee's registers: the declared count stays.
   assert.equal(s.launch(calls, 1, 32, [["u64", out]]), 0);
   assert.equal(take()[0].registers, 100 + 4);  // as O-15 counts them
+  // A guarded definition may not happen, so the old value stays alive: at the
+  // add, 7 in %r2 next to %r1, %r3 and the 64-bit address (5; 4 without it).
+  const guarded = s.fn(s.load(ptxHeader + `
+.visible .entry guarded(.param .u64 out_param)
+{
+  .reg .pred %p<2>;
+  .reg .b64 %rd<2>;
+  .reg .b32 %r<4>;
+  ld.param.u64 %rd1, [out_param];
+  cvta.to.global.u64 %rd1, %rd1;
+  mov.u32 %r2, 7;
+  mov.u32 %r1, %tid.x;
+  add.u32 %r3, %r1, 1;
+  setp.eq.u32 %p1, %r3, 1;
+  @%p1 mov.u32 %r2, 5;
+  st.global.u32 [%rd1], %r2;
+  ret;
+}
+`), "guarded");
+  assert.equal(s.launch(guarded, 1, 32, [["u64", out]]), 0);
+  assert.equal(take()[0].registers, 5);
   // Stopped at the limit: 719, and every later timed launch too.
   s.ok("gpgpusim_timing_mode", 1, 100);
   assert.equal(s.launch(spin, 1, 32, [["u64", out]]), 719);

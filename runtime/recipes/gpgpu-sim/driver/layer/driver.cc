@@ -805,7 +805,11 @@ unsigned count_entry(const std::vector<std::string> &body, bool &calls) {
       std::set<std::string> uses(regs.begin(), regs.end());
       for (const std::string &d : insn.defs)
         if (std::count(regs.begin(), regs.end(), d) == 1) uses.erase(d);
-      if (!guard.empty()) uses.insert(guard);
+      if (!guard.empty()) {
+        uses.insert(guard);
+        // A guarded definition may not happen: the old value lives on.
+        uses.insert(insn.defs.begin(), insn.defs.end());
+      }
       insn.uses.assign(uses.begin(), uses.end());
       insn.branch = starts(op, "bra");
       if (insn.branch) {
@@ -820,7 +824,9 @@ unsigned count_entry(const std::vector<std::string> &body, bool &calls) {
   const size_t n = insns.size();
   std::vector<std::vector<size_t>> next(n);
   for (size_t i = 0; i < n; i++) {
-    if (insns[i].branch && labels.count(insns[i].target)) next[i].push_back(labels[insns[i].target]);
+    // A label before the closing brace names no instruction: nothing is live there.
+    if (insns[i].branch && labels.count(insns[i].target) && labels[insns[i].target] < n)
+      next[i].push_back(labels[insns[i].target]);
     if ((!insns[i].ends || insns[i].guarded) && i + 1 < n &&
         std::find(next[i].begin(), next[i].end(), i + 1) == next[i].end())
       next[i].push_back(i + 1);
