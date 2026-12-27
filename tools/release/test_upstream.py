@@ -111,6 +111,17 @@ class Report(unittest.TestCase):
         self.assertEqual(self.run_report(gh), 'updated')
         self.assertIn(('PATCH', '/repos/o/r/issues/5'), gh.calls)
 
+    def test_a_new_line_on_an_open_issue_gets_a_comment(self):
+        gh = GitHub(issue(5, 'open', upstream.body('0.27.7', '3.12.7', [('314.0.8', '3.14.2', True)])))
+        rows = [('0.29.6', '3.13.9', True), ('314.0.8', '3.14.2', True)]
+        self.assertEqual(self.run_report(gh, rows=rows), 'updated')
+        self.assertIn(('POST', '/repos/o/r/issues/5/comments'), gh.calls)
+
+    def test_a_newer_release_of_a_named_line_gets_no_comment(self):
+        gh = GitHub(issue(5, 'open', upstream.body('0.27.7', '3.12.7', [('314.0.8', '3.14.2', True)])))
+        self.assertEqual(self.run_report(gh, rows=[('314.0.9', '3.14.3', True)]), 'updated')
+        self.assertNotIn('POST', [c[0] for c in gh.calls])
+
     def test_leaves_an_unchanged_issue(self):
         text = upstream.body('0.27.7', '3.12.7', ROWS)
         gh = GitHub(issue(5, 'open', text))

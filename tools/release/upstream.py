@@ -185,8 +185,13 @@ def report(pinned, python, rows, call=github, repo=None):
             return 'unchanged'
         call('PATCH', f'/repos/{repo}/issues/{still[0]["number"]}', {'body': text})
         print('Updated', still[0]['html_url'])
+        # An edit sends no notification. A newly fixed line is worth one, so say it in a comment.
+        new = [ln for ln in fixed_lines(rows) if ln not in named_lines(still[0]['body'])]
+        if new:
+            p, py = fixed_lines(rows)[new[0]]
+            call('POST', f'/repos/{repo}/issues/{still[0]["number"]}/comments',
+                 {'body': f'Newly fixed: Python {", ".join(new)}. The smallest move: Pyodide {p}, with Python {py}.'})
         return 'updated'
-    # The owner closed it: done, or decided against. Ask again only for a newer Python line.
     # The owner closed it: done, or decided against. Ask again only for a fixed line that no closed issue named.
     if mine:
         named = set().union(*(named_lines(i['body']) for i in mine))
