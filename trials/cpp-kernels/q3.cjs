@@ -39,8 +39,19 @@ function pss(dir) {
     await p.goto(s.url + 'trial/page/' + (mode === 'phone' ? 'phone' : 'index') + '.html'); await p.waitForFunction(() => window.trialReady);
     let t = Date.now(), b = s.stat.bytes;
     if (mode !== 'phone') { await p.evaluate(() => trial.startLinux()); mark('Linux ready', t, b); }
-    if (mode !== 'inlinux') { t = Date.now(); b = s.stat.bytes; await p.evaluate(() => trial.startGpu()); mark('GPU ready', t, b); }
-    if (mode === 'inlinux') {
+    if (mode !== 'inlinux' && mode !== 'tcc') { t = Date.now(); b = s.stat.bytes; await p.evaluate(() => trial.startGpu()); mark('GPU ready', t, b); }
+    if (mode === 'tcc') {
+      let r = await p.evaluate(() => trial.run('ls /tmp/tiny | head -5; /tmp/tiny/tcc -v 2>&1 | head -1'));
+      console.log('tcc:', r.out.trim().replace(/\n/g, ' / '), r.err.trim());
+      await p.evaluate(s => trial.run(s), setup);
+      const dev = 'mkdir -p /tmp/w && cd /tmp/w\n' + put('add.cu', here('add.cu')) + 'clang -x cuda --cuda-device-only -nocudainc -nocudalib --cuda-gpu-arch=sm_70 -O2 -S -I/opt/gpu add.cu -o add.ptx 2>/dev/null && echo ptx';
+      for (const label of ['F. Clang, GPU part only', 'F. again']) {
+        t = Date.now(); b = s.stat.bytes; r = await p.evaluate(s => trial.run(s), dev); mark(label + ' (' + r.out.trim() + ')', t, b);
+      }
+      const host = 'cd /tmp/w\n' + put('h.c', '#include <stdio.h>\nint gpu_launch(const char*, int, int, ...);\nint main(void){ float a[1000]; for (int i = 0; i < 1000; i++) a[i] = i; printf("%g\\n", a[999]); return 0; }') +
+        's=$(date +%s%N); /tmp/tiny/tcc -B/tmp/tiny -nostdlib -nostdinc -I/tmp/tiny/include -I/usr/include/x86_64-linux-gnu -I/usr/include /usr/lib/x86_64-linux-gnu/crt1.o /usr/lib/x86_64-linux-gnu/crti.o h.c -lc /tmp/tiny/libtcc1.a /usr/lib/x86_64-linux-gnu/crtn.o -o h && ./h; e=$(date +%s%N); echo "tcc build+run $(( (e-s)/1000000 )) ms"; s=$(date +%s%N); gcc h.c -o h2 && ./h2; e=$(date +%s%N); echo "gcc build+run $(( (e-s)/1000000 )) ms"';
+      t = Date.now(); b = s.stat.bytes; r = await p.evaluate(s => trial.run(s), host); mark('G. a C host file (' + (r.out + r.err).trim().replace(/\n/g, ' / ') + ')', t, b);
+    } else if (mode === 'inlinux') {
       // The simulator inside Linux: the program carries GPGPU-Sim and our driver (in-linux/). No runtime-gpu.
       t = Date.now(); b = s.stat.bytes;
       for (const f of ['add', 'four', 'gpgpusim.config']) await p.evaluate(f => trial.putUrl(f, '/trial/in-linux/' + f), f);
