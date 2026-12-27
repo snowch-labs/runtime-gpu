@@ -151,6 +151,7 @@ then no longer runs, and nothing here can notice. To start it again, open
 | `watch.py` | What the hosting check does with its result |
 | `fetch.py` | Downloads without signing in, only from GitHub's hosts |
 | `release_state.py` | The form of the state files in `release/` |
+| `upstream.py` | The upstream check: a Pyodide with a fixed Python |
 
 ```sh
 python3 -B -m unittest discover -s tools/release
@@ -163,4 +164,7 @@ The tests use a stand-in for GitHub. They cannot prove a real release, attestati
 `upstream.py` looks for a Pyodide release whose Python has the fixes that org task tracker issue 95
 waits for. The runtime takes Python, bzip2 and zlib from Pyodide's built files. `upstream.yml` runs it
 each Monday and opens or updates one issue, "Pyodide release with a fixed Python", when there is one.
+Only the workflow's own issues count. A closed issue stays closed until a release with a newer Python line
+is fixed, and nothing is reported once the runtime's own Python is fixed. GitHub turns off a scheduled
+workflow after 60 days without activity in the repository, this one too.
 `python3 -B tools/release/upstream.py check` prints what it finds and changes nothing.
