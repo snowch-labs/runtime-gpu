@@ -43,11 +43,12 @@ library too owes all these texts.
 1. All these texts are linked from the notices page, and go into Linux
    with the library, to the same folder. So a learner who hands on a program has them.
 2. On **each** release that carries the library, of runtime-gpu and of runtime-linux, as files: `gpgpu-sim-c3eeb6d-files-removed.tar.gz`,
-   `gpgpu-sim-files-removed.txt`, `zlib-1.3.1.tar.gz`, and this repository at the commit of the build
+   `gpgpu-sim-files-removed.txt`, zlib, and this repository at the commit of the build
    with `out/record/parsers` of this build (all three parsers and scanners), the link map and
-   the build's instructions.
+   the build's instructions. zlib is `zlib-1.3.1.tar.gz` here. runtime-linux may carry `zlib-1.3.1-files-removed.tar`
+   and its list instead: only the files at the top of that archive, which are all that the build uses (contract decision 60).
 3. The source of GCC 12.2.0-14+deb12u1 and glibc 2.36-9+deb12u15 on each such release: here
-   `gcc-and-glibc-debian-source.tar`, in runtime-linux `complete-corresponding-source.tar.gz`. A later disk with
+   `gcc-and-glibc-debian-source.tar`, in runtime-linux its base source, `linux-base-source.tar`. A later disk with
    other versions needs the library built again, or their source added.
 4. The source stays as long as the library is served.
 5. A new independent review of the exact files, and the owner's yes.
