@@ -285,24 +285,49 @@ Kept here so that it is not forgotten. It is work in gpu-python-lab, not in the 
   of chapters 2 and 3 and compares the ratios with the model: does the copy take about as long as the kernel,
   does the CPU's work decide the time where the model says so. Only ratios are compared, and no measured
   figure goes into the course or into this repository. The numbers are recorded as chosen "for teaching ratios,
-  not to match any product", without naming the GPU or disk of the check. Before any comparison with a real
-  product is published, read the licence terms of the software used for the check on publishing benchmarks.
+  not to match any product", without naming the GPU or disk of the check.
+
+  NVIDIA's licences on publishing results, read on 2026-12-29:
+  - The [CUDA Toolkit EULA](https://docs.nvidia.com/cuda/eula/index.html) (updated January 26, 2026) has no
+    clause on benchmarks or on publishing results. It covers cuFile: its Attachment A lists the "CUDA File IO
+    Libraries". Its Supplement licenses the SDK "only for use in systems with NVIDIA GPUs". Its section 1.2
+    forbids saying that an application made with it is sponsored or endorsed by NVIDIA. No separate licence
+    for GPUDirect Storage was found.
+  - The [NVIDIA Driver License Agreement](https://www.nvidia.com/en-us/drivers/nvidia-license/) has no such
+    clause either. Its section 2.8 licenses GeForce and Titan software only on hardware you own, and not for
+    datacenter deployment, which matters if the check runs on a rented GPU with that driver.
+  - The licence of [Nsight Systems](https://docs.nvidia.com/nsight-systems/CopyrightAndLicenses/index.html)
+    (v2026.6), section 2.11: "You may not distribute or disclose to third parties results of benchmarking,
+    competitive analysis, or regression or performance data relating to the Software or NVIDIA GPUs if
+    comparing directly with non-NVIDIA platforms unless you have prior written permission from NVIDIA."
+
+  So the check compares ratios on NVIDIA GPUs only, never with another vendor's hardware or a CPU-only
+  platform, and uses the public release of Nsight Systems, whose output is not "Confidential Information"
+  under that licence (its NDA and Pro versions' output is). Not read: the licence inside the driver package,
+  that of the `nvidia-fs` module, Nsight Compute's, older Nsight versions', and any cloud provider's terms.
 - **The notice of independence, before part 3 goes online.** It is fixed text in five places: the README,
   `INDEPENDENT` in `layout.mjs` (on every page), the footer of the home page in `layout.mjs`, the rule for
   authors in `content/README.md`, and the test in `tests/site.test.mjs` that keeps NVIDIA's names out of
   titles. All five change together. A proposal for the text, in the course's style:
 
   > This is an independent project. NVIDIA did not make, sponsor or endorse it. Your programs run on a
-  > simulator, GPGPU-Sim, not on an NVIDIA GPU, and no NVIDIA software runs here. NVIDIA, CUDA, GPUDirect,
-  > RAPIDS and Nsight are trademarks or registered trademarks of NVIDIA Corporation in the U.S. and other
-  > countries. Other names of NVIDIA software in this course, such as cuFile and KvikIO, may be trademarks of
-  > NVIDIA too. The course uses these names only to say what it teaches and what a real program would use.
+  > simulator, GPGPU-Sim, not on an NVIDIA GPU. NVIDIA, CUDA, GPUDirect, RAPIDS and Nsight are trademarks or
+  > registered trademarks of NVIDIA Corporation or its affiliates in the U.S. and other countries. Other
+  > names of NVIDIA software, such as cuFile and KvikIO, may be trademarks of NVIDIA too. This course uses
+  > the names only to say what it teaches and which programs run here.
 
-  The test's pattern grows from `/nvidia|cuda/i` to also catch GPUDirect, cuFile, KvikIO, RAPIDS, Magnum and
-  Nsight, and is shown to fail on a planted title. The names stay inside sentences ("what NVIDIA calls
+  This text is in gpu-python-lab now (pull request 49). An earlier draft said "no NVIDIA software runs here".
+  That is not true: Numba, which runs in the browser, holds code copyrighted by NVIDIA (`licences/numba.txt`,
+  the part on numba-cuda) and two headers of the CUDA Toolkit. "Or its affiliates" is there because the
+  register lists GPUDirect under Mellanox (question 4).
+
+  The test's pattern grew from `/nvidia|cuda/i` to also catch GPUDirect, cuFile, KvikIO, RAPIDS, Magnum and
+  Nsight. A test of its own checks that it catches each name, and the test failed on a planted title. The names stay inside sentences ("what NVIDIA calls
   GPUDirect Storage"), out of titles of chapters, names of folders and headings of Manuals. No NVIDIA logo,
   no NVIDIA green and no imitation of NVIDIA's visual style.
-- **A sentence on the model, at the top of part 3**, and in `INDEPENDENT` once times appear anywhere:
+- **A sentence on the model, at the top of part 3**, and in `INDEPENDENT` once times appear anywhere. Part 3
+  has no lessons yet, so for now the sentence is a rule in `content/README.md`, for the first lesson that
+  shows a time:
 
   > Times in this course come from a model with numbers we chose. They are not measurements of any GPU, disk
   > or NVIDIA product. The simulated path straight from a disk follows NVIDIA's public documentation; it is not
@@ -331,6 +356,22 @@ Kept here so that it is not forgotten. It is work in gpu-python-lab, not in the 
      ([CUDA-X for Data Science](https://developer.nvidia.com/topics/ai/data-science/cuda-x-for-data-science),
      where `rapids.ai` now leads). No page that was read marks cuFile or KvikIO.
    - The [RAPIDS documentation](https://docs.rapids.ai/) and its notices say nothing about the names.
+   - The register of the USPTO, searched on 2026-12-29 through
+     [its search](https://tmsearch.uspto.gov/search/search-information), for exact word marks:
+     | name | what the register shows |
+     | --- | --- |
+     | NVIDIA | registered to NVIDIA Corporation, many registrations, live |
+     | CUDA | registered to NVIDIA Corporation in class 9 (3832278, 3893575), live; other owners hold "CUDA" for unrelated goods |
+     | GPUDIRECT | registered to Mellanox Technologies, Ltd. (4190775), class 9, live |
+     | RAPIDS, NVIDIA RAPIDS | registered to NVIDIA Corporation (7127484, 7127485), classes 9 and 42, live |
+     | CUDA-X AI | registered to NVIDIA Corporation (7231005); no "CUDA-X" alone |
+     | MAGNUM IO | an application of NVIDIA Corporation (90656132), dead |
+     | NSIGHT | nothing of NVIDIA's; other companies hold it for other goods |
+     | CUFILE, KVIKIO, GPUDIRECT STORAGE | nothing |
+
+     Not searched: the registers of other countries (EUIPO, WIPO), marks in stylised form, and common-law
+     marks, which need no registration. A name with no registration can still be a trademark: NVIDIA uses
+     Nsight as one.
 
    The first two are NVIDIA's terms for its website and its policy for its brand. Naming a product to say
    what a course teaches is a matter of the law on trademarks, not of those pages. The course follows the
