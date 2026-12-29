@@ -421,11 +421,12 @@ Kept here so that it is not forgotten. It is work in gpu-python-lab, not in the 
        Australia (filed November 2026). Owners not shown.
      - **CUDA:** the first page of 2,733 shows registrations in classes 9 or 42 in the US (2007, NVIDIA's) and
        Brazil (2007); the rest are other goods (knives, vehicles, clothes).
-     - **GPUDIRECT:** not searched.
+     - **GPUDIRECT:** one result in all of TMview: the US registration of 1 February 2012, class 9, live. That
+       is Mellanox's (4190775, above). No office outside the US has the mark.
 
      For the course this changes nothing: it names each of these only as NVIDIA's product, in plain text,
      never as its own name, so a third party's mark for the same word is not something it uses. Not checked:
-     the owners of the live marks above, pages after the first, and GPUDIRECT.
+     the owners of the live marks above, and pages after the first.
 
    The first two are NVIDIA's terms for its website and its policy for its brand. Naming a product to say
    what a course teaches is a matter of the law on trademarks, not of those pages. The course follows the
