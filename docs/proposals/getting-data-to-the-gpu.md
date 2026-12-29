@@ -303,8 +303,29 @@ Kept here so that it is not forgotten. It is work in gpu-python-lab, not in the 
 
   So the check compares ratios on NVIDIA GPUs only, never with another vendor's hardware or a CPU-only
   platform, and uses the public release of Nsight Systems, whose output is not "Confidential Information"
-  under that licence (its NDA and Pro versions' output is). Not read: the licence inside the driver package,
-  that of the `nvidia-fs` module, Nsight Compute's, older Nsight versions', and any cloud provider's terms.
+  under that licence (its NDA and Pro versions' output is).
+
+  Read the same day, as well:
+  - **The driver's licence as shipped.** Debian's `debian/copyright` for drivers 555.58.02 and 550.163.01
+    (identical) reproduces the same "NVIDIA Driver License Agreement": no clause on results. Section 2.1
+    limits it to NVIDIA's own processors and GPUs, 2.7 forbids "commercial hosting services", and 2.8 is the
+    GeForce and Titan clause above. Driver 470's older "License For Customer Use of NVIDIA Software" has no
+    such clause either. The open kernel modules (620.85.02) are MIT, or MIT/GPLv2 once linked.
+  - **`nvidia-fs`**, the kernel module of GPUDirect Storage (1.20.0): MIT, no restriction on use or results.
+    The cuFile library itself ships with the CUDA Toolkit, under its EULA.
+  - **Nsight Compute** (v2026.4.1): the same section 2.11 as Nsight Systems, the same "Pro"/"NDA" rule on
+    output, and section 2.8 against implying NVIDIA's sponsorship or endorsement. The plan does not use it.
+  - **Older Nsight Systems** (2020.4, 2022.4 and 2023.4, from Debian's packages, all under NVIDIA's software
+    licence of November 7, 2017): no clause on benchmarks. But under that licence an educational,
+    evaluation or test licence is "for internal use" and gives no right to put the tool's output "in any
+    public release", and the output of "Pro" versions is confidential. The clause on non-NVIDIA
+    comparisons came in between 2023.4 and 2026; the exact version was not found.
+
+  So the check uses a current public release of Nsight Systems under its general licence, not an
+  educational, evaluation or Pro one, and the course publishes only ratios on NVIDIA GPUs. Not read: the
+  licence file inside NVIDIA's own driver archive (Debian's copy was read), the Nsight licences of 2024 to
+  2026.5 (NVIDIA's archive of them is not reachable from here), and the terms of the cloud provider, if one
+  is used: that depends on who runs the check, and where.
 - **The notice of independence, before part 3 goes online.** It is fixed text in five places: the README,
   `INDEPENDENT` in `layout.mjs` (on every page), the footer of the home page in `layout.mjs`, the rule for
   authors in `content/README.md`, and the test in `tests/site.test.mjs` that keeps NVIDIA's names out of
@@ -365,13 +386,22 @@ Kept here so that it is not forgotten. It is work in gpu-python-lab, not in the 
      | GPUDIRECT | registered to Mellanox Technologies, Ltd. (4190775), class 9, live |
      | RAPIDS, NVIDIA RAPIDS | registered to NVIDIA Corporation (7127484, 7127485), classes 9 and 42, live |
      | CUDA-X AI | registered to NVIDIA Corporation (7231005); no "CUDA-X" alone |
-     | MAGNUM IO | an application of NVIDIA Corporation (90656132), dead |
+     | NVIDIA MAGNUM IO | registered to NVIDIA Corporation (7495638), classes 9 and 42, live; "MAGNUM IO" alone was an application (90656132), now dead |
      | NSIGHT | nothing of NVIDIA's; other companies hold it for other goods |
      | CUFILE, KVIKIO, GPUDIRECT STORAGE | nothing |
 
-     Not searched: the registers of other countries (EUIPO, WIPO), marks in stylised form, and common-law
-     marks, which need no registration. A name with no registration can still be a trademark: NVIDIA uses
-     Nsight as one.
+     A second search listed every US mark owned by NVIDIA Corporation (415) and by Mellanox Technologies
+     (131) and kept those holding any of the course's names, in any spacing. It found only the rows above,
+     all standard character marks: no stylised form of these names is registered.
+
+     Marks need no registration. NVIDIA publishes no list of its marks: its terms name only "NVIDIA and the
+     NVIDIA logo". How NVIDIA marks the names on its own pages, read the same day: Nsight™ (the Nsight
+     Systems and developer tools pages), GPUDirect® and Magnum IO™ (the GPUDirect Storage and Magnum IO
+     pages). cuFile is never marked in the cuFile API reference, nor KvikIO in KvikIO's documentation.
+
+     Not searched: registers outside the US. TMview (EU, UK, many national offices and WIPO's international
+     registrations) refuses automated requests, so it needs a person with a browser:
+     <https://www.tmdn.org/tmview/>, for each name in the table.
 
    The first two are NVIDIA's terms for its website and its policy for its brand. Naming a product to say
    what a course teaches is a matter of the law on trademarks, not of those pages. The course follows the
