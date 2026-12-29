@@ -338,8 +338,9 @@ Kept here so that it is not forgotten. It is work in gpu-python-lab, not in the 
   > the names only to say what it teaches and which programs run here.
 
   This text is in gpu-python-lab now (pull request 49). An earlier draft said "no NVIDIA software runs here".
-  That is not true: Numba, which runs in the browser, holds code copyrighted by NVIDIA (`licences/numba.txt`,
-  the part on numba-cuda) and two headers of the CUDA Toolkit. "Or its affiliates" is there because the
+  That is not true: Numba, which runs in the browser, holds code copyrighted by NVIDIA under a BSD licence
+  (`licences/numba.txt`, the part on numba-cuda). Numba's two headers from the CUDA Toolkit are not shipped:
+  the build takes them out (`runtime/recipes/python-packages/`). "Or its affiliates" is there because the
   register lists GPUDirect under Mellanox (question 4).
 
   The test's pattern grew from `/nvidia|cuda/i` to also catch GPUDirect, cuFile, KvikIO, RAPIDS, Magnum and
