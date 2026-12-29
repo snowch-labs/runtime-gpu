@@ -72,6 +72,12 @@ and no others from NVIDIA. It does not open `cufile.h`, NVIDIA's packages or sam
 or the C++ sources of KvikIO. It copies no type name, error code or structure of cuFile. It records what it
 read, as `docs/clean-room/corrections.md` does.
 
+A test in `tests/tree.test.mjs`, which every change runs, fails when a file of code (not `docs/`, `licences/`
+or Markdown) has a name or a word from cuFile, KvikIO or `nvidia-fs`: `cufile` in any form, `CU_FILE_`,
+`kvikio`, `nvfs_`, `gds_stats`, `gdscheck`, `gdsio`. It catches a copied name, and an include of `cufile.h`.
+It cannot catch a structure or an error code copied under another name; the record of what was read is
+for that.
+
 ## What the runtime does today
 
 Read in runtime-gpu at the commit cloned on 2026-12-29. Not run.
