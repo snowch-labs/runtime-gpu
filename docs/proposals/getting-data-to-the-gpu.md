@@ -168,8 +168,29 @@ This is the largest change, and the one that has a trap.
   - The report gives, for each engine, how long it was busy and how long it waited. "The GPU waited 70% of
     the time, for the CPU" is the sentence that a lesson needs.
   - A lesson shows a program where more streams change nothing, because the CPU is the slowest part.
-- **The declared numbers can be changed** by the page, for each run: each link, the CPU's work, and the
-  clock that turns cycles into time. As in `transportLinks` today. The report names the numbers that it used.
+- **The declared numbers are set in the program, and a chart shows them all at once.** The page has no
+  controls for them: no slider and no list to pick from.
+  - The first lines of a program set the numbers, through a module of the course's own, for example
+    `from course import model` and `model.copy_cost_us = 10`. They are not under `cuda.`, so they do not
+    look like part of Numba. The Manuals say that the module is the course's and is not on a real machine.
+    The numbers are each link, the fixed cost of a copy, the CPU's work, and the clock that turns cycles
+    into time. The report names the numbers it used. A saved program gives its own result again.
+  - A program can name one number to vary, for example `model.vary('copy_cost_us', 0, 50)`. The report
+    then gives the total time, and each engine's busy and waiting time, for each value. The page draws it as
+    a line chart (total time against the number) and as bars cut into the parts of the time. The value the
+    program set is marked on the chart.
+  - The simulator runs the program once. The modelled timeline is worked out again from the same record
+    of operations for each value, which is cheap, because the results do not depend on the declared numbers
+    (see "The results stay in the order of the calls" below). The kernel's cycles do not change with the
+    numbers: only the clock turns them into a different time.
+  - Why a chart and not a run for each value: after several runs the learner has to remember what each
+    gave. A chart shows the whole relationship, and where the slowest step changes, which is what the
+    chapter teaches. The lesson asks for a guess of the shape before it shows the chart.
+  - The fixed cost and bytes of a copy need no streams. That part of the model could come before the rest
+    of R3, for chapter 1, if the course decides chapter 1 shows a time (open question 1). R1 alone gives
+    chapter 1 counts and no time.
+  - A prototype of chapter 1 in this shape was made by hand, as one page with the charts drawn in advance
+    and nothing run. Its kernel time is a number the program sets, which is choice 3 below.
 - **The time of a kernel.** Functional mode has no time. Choices:
   1. cycles of the timing model, turned into time with a declared clock. Exact for this model GPU, but slow,
      one GPU only, and the first 64 launches only;
@@ -195,7 +216,7 @@ This is the largest change, and the one that has a trap.
   time; a real GPU does not find it, and a program may pass a thousand runs and fail on the next.
 - `cudaEventElapsedTime` (in Numba, `cuda.event_elapsed_time`) gives the modelled time between two events.
 
-Tests: two pieces with two streams take less modelled time than with one stream. With the CPU's work made
+Tests: a program that varies the fixed cost of a copy runs the simulator once, gives the same results for every value, and its total time grows by the number of copies for each microsecond. Two pieces with two streams take less modelled time than with one stream. With the CPU's work made
 slow enough, two streams take the same time as one, and the report says that the GPU waited for the CPU.
 The same program without the wait between a copy and the kernel that reads it gets the error, and still
 gets it with a link so fast that, on the timeline, the copy ends before the kernel starts. Arm all four.
