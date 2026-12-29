@@ -22,6 +22,28 @@ can teach only a difference that the runtime can show. If two programs give the 
 about the difference between them teaches the wrong thing. Each change below exists so that one
 chapter can show a difference.
 
+## How the part teaches: four steps
+
+Each chapter of part 3 has the same four steps (gpu-python-lab, `content/README.md`):
+
+1. **Think.** Draw the path of the data (disk, CPU memory, the link to the GPU, GPU memory, the kernel) and
+   guess which step decides the time: how many bytes cross it, how fast it is, and whether the CPU works on
+   the data on the way.
+2. **Measure on the simulated GPU.** Run the program, read the copies and the modelled timeline, and find
+   the step that decides the time. Then change one declared number and see the slow step move. This is
+   what R1 to R4 are for.
+3. **What removes it.** The technique or technology that takes that step away, said as what it removes
+   from the path. Names of products and calls go in a short box with the date it was last checked and a
+   link to NVIDIA's documentation, because they change faster than the idea.
+4. **On your own machine.** What to look at to find the same step on a real computer, and what the
+   simulator does not show (other programs on the machine, a real disk, drivers). Shorter than the other
+   steps.
+
+The method of step 1 is what lasts. The simulator is where the learner practises it; their own machine is
+where they use it. So the course does not need real GPUs to be right: no lesson rests on one ratio, because
+step 2 shows both cases (the copy decides the time, or the kernel does) and the rule is to find out which
+case a program is in.
+
 ## What is real here, and what is a model
 
 The part is worth building only if a learner can tell the two apart.
@@ -281,19 +303,23 @@ Kept here so that it is not forgotten. It is work in gpu-python-lab, not in the 
   under the names of folders, so none is lost. Words such as "part 1" in the hints of lessons name parts of a
   program, not of the course, and did not change.
 - A project at the end of the part, later: a loader that keeps the GPU busy, with two buffers that take turns.
-- **"On a real GPU", at the end of each chapter, optional.** The same program, and what to look at when it
-  runs on a real GPU: the timeline of NVIDIA's profiler, Nsight Systems, where copies, kernels and the CPU's
-  work stand in rows as in the picture of the course. The course's picture keeps its own colours and layout,
-  and does not imitate the look of Nsight Systems. The course needs no GPU, so this is for those who have
-  one. It is where a learner finds out whether the ideas hold. The course has no such part yet; it needs a
-  rule in `content/README.md`.
-- **A check of the declared numbers before the part goes online.** Someone with real GPUs runs the programs
-  of chapters 2 and 3 and compares the ratios with the model: does the copy take about as long as the kernel,
-  does the CPU's work decide the time where the model says so. Only ratios are compared, and no measured
-  figure goes into the course or into this repository. The numbers are recorded as chosen "for teaching ratios,
-  not to match any product", without naming the GPU or disk of the check.
+- **Step 4, "On your own machine", in every chapter.** What to look at when the program runs on a real
+  computer: the timeline of NVIDIA's profiler, Nsight Systems, where copies, kernels and the CPU's work stand
+  in rows as in the picture of the course; for a disk, KvikIO's check of whether the direct path is there,
+  and cuFile's counters of which path the reads took. The course's picture keeps its own colours and layout,
+  and does not imitate the look of Nsight Systems. The learner measures on their own machine, and the
+  course publishes nothing they measure. The rule is in `content/README.md`.
+- **Default numbers from published specifications, not from measurements.** The link between CPU and GPU
+  gets the rate of a PCI Express generation from its specification; the disk, a rate that NVMe drives are
+  sold at. Each is labelled as a specification's figure, not a measurement. The kernel's time is the
+  simulator's cycles at the clock its configuration declares. Every number can be changed, and step 2 shows
+  both cases, so no lesson depends on the defaults being typical.
+- **A check on real GPUs, optional.** Someone with real GPUs may run the programs of chapters 2 and 3 and
+  compare the ratios with the model. It is not needed before the part goes online. If it is done: only
+  ratios, on NVIDIA GPUs only, no measured figure in the course or this repository, and the GPU and disk not
+  named.
 
-  NVIDIA's licences on publishing results, read on 2026-12-29:
+  NVIDIA's licences on publishing results, which matter only if that check is done, read on 2026-12-29:
   - The [CUDA Toolkit EULA](https://docs.nvidia.com/cuda/eula/index.html) (updated January 26, 2026) has no
     clause on benchmarks or on publishing results. It covers cuFile: its Attachment A lists the "CUDA File IO
     Libraries". Its Supplement licenses the SDK "only for use in systems with NVIDIA GPUs". Its section 1.2
@@ -360,8 +386,8 @@ Kept here so that it is not forgotten. It is work in gpu-python-lab, not in the 
   > Times in this course come from a model with numbers we chose. They are not measurements of any GPU, disk
   > or NVIDIA product. The simulated path straight from a disk follows NVIDIA's public documentation; it is not
   > NVIDIA's software and may differ from it. Check NVIDIA's documentation before relying on any behaviour.
-- **The summary of chapter 2 in `plan.mjs`** says nothing yet about the GPU waiting for the CPU. Change it
-  when the chapter is planned in full.
+- **The summaries in `plan.mjs`** follow the four steps (gpu-python-lab pull request 49). Chapter 1 is "Where
+  does the time go?", and chapter 2's summary names the GPU waiting for the CPU.
 
 ## Open questions
 
@@ -432,5 +458,7 @@ Kept here so that it is not forgotten. It is work in gpu-python-lab, not in the 
    what a course teaches is a matter of the law on trademarks, not of those pages. The course follows the
    rules in "The notice of independence" above. Whether that is enough is a decision for the owner of the
    course. This draft is not legal advice.
-5. Who checks the declared numbers on real GPUs, and on which? (Before the part goes online.)
-6. May the course have an optional "On a real GPU" part at the end of a chapter? (A rule for all chapters.)
+5. ~~Who checks the declared numbers on real GPUs?~~ Answered: the check is optional. The defaults come from
+   published specifications, and no lesson depends on them (see "What the course needs besides").
+6. ~~May the course have an "On a real GPU" part?~~ Answered: yes, as step 4 of every chapter of part 3,
+   "On your own machine".
