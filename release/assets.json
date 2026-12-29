@@ -17,9 +17,9 @@
       "sha256": "c92f570f7b61ae3674cba852cbfeb78c935084b02c4bb2b2b6e573be59490637"
     },
     {
-      "file": "linux/gpu-direct.o",
+      "file": "linux/gpu-host.o",
       "size": 22944,
-      "sha256": "9d938e73e49574ab70d01b3b82a0303e4ab4c1327e435bbf6b139af47c417c45"
+      "sha256": "eb52499714c72581b6152d7f2f64c24fa7dc3ff2692193c847bdbe85ee9e6743"
     },
     {
       "file": "linux/gpu.h",

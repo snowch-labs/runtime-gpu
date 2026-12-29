@@ -5,7 +5,7 @@
 // Written for this project from the public CUDA C++ Programming Guide and the public list of
 // error numbers, which name these words and say what they do. No header of NVIDIA and no CUDA
 // header of Clang was opened or copied. On the GPU's side the words are Clang's own builtins,
-// on the CPU's side they are functions of ours, in gpu-direct.c.
+// on the CPU's side they are functions of ours, in gpu-host.c.
 //
 // This project is independent. NVIDIA did not make, approve or support it. CUDA is NVIDIA's name, and
 // stands here only for the language whose words these are.

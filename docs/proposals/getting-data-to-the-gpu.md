@@ -9,7 +9,7 @@ course's repository; paths such as `runtime/js/` are in this one.
 repository. It read, in this repository: `README.md`, `runtime/js/INTERFACE.md`, `runtime/js/peer-transport.mjs`,
 parts of `runtime/js/worker.mjs` and `runtime/python/numba-runtime.py`, the READMEs of
 `runtime/recipes/gpgpu-sim/` and `runtime/recipes/gpgpu-sim-linux/`, the first 60 lines of
-`runtime/recipes/gpgpu-sim-linux/programs/gpu-direct.c`, and `docs/clean-room/corrections.md`. Outside it:
+`runtime/recipes/gpgpu-sim-linux/programs/gpu-host.c` (then called `gpu-direct.c`), and `docs/clean-room/corrections.md`. Outside it:
 the pages listed in "Sources for chapter 3", and the course's repository. It opened no NVIDIA header, package
 or sample, and no source of KvikIO. A model may have seen any of these in training; a list of what was read
 cannot rule that out. A separate session reviewed the proposal for licences, trademarks and liability, and its

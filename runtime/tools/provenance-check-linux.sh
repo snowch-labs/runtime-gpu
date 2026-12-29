@@ -27,7 +27,7 @@ fail=0
 bad() { echo "$1"; echo "$2" | head -10; fail=1; }
 
 echo "== 1. strings in the outputs"
-for f in "$LIB" "$OUT/gpgpusim.config" "$OUT/gpu-direct.o"; do
+for f in "$LIB" "$OUT/gpgpusim.config" "$OUT/gpu-host.o"; do
   [ -f "$f" ] || { echo "missing: $f"; exit 1; }
   hits=$( { strings -a -n 3 "$f"; strings -a -n 3 -e l "$f"; } | grep -iE "$TERMS" || true)
   raw=$(grep -aicE "$TERMS" "$f" || true)
@@ -61,7 +61,7 @@ echo "roots:"
 echo "$deps" | sed -E "s#^($WORK/[^/]+|$DRIVER|/usr/include|/usr/lib/gcc)/.*#  \1#; s#$WORK#WORKDIR#; s#$ROOT/##" | LC_ALL=C sort | uniq -c
 
 for f in gpu.h gpucc; do cmp "$OUT/$f" "$PROGRAMS/$f" || fail=1; done
-cmp "$OUT/gpu-direct.o" "$WORK/build/programs/gpu-direct.o" || fail=1
+cmp "$OUT/gpu-host.o" "$WORK/build/programs/gpu-host.o" || fail=1
 
 # For GCC's exception: every object is GCC 12.2's own output, without the compiler's inner form.
 marks=0

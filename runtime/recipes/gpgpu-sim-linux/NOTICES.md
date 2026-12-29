@@ -30,10 +30,10 @@ of `libcuda/`, `libopencl/`, the power model of `src/accelwattch`, and any heade
 
 ## The files beside it
 
-All three are this project's own. `gpucc` is under the MIT licence in `LICENSE`. `gpu.h` and `gpu-direct.o` (from
-`gpu-direct.c`) are under MIT-0, in `MIT-0.txt`, with what `gpu-direct.o` takes from our `sim_driver.h`: they go into every program, and MIT-0 asks for no notice. A
+All three are this project's own. `gpucc` is under the MIT licence in `LICENSE`. `gpu.h` and `gpu-host.o` (from
+`gpu-host.c`) are under MIT-0, in `MIT-0.txt`, with what `gpu-host.o` takes from our `sim_driver.h`: they go into every program, and MIT-0 asks for no notice. A
 program that `gpucc` builds holds the learner's code and its PTX, with small functions of `gpu.h` in
-both, `gpu-direct.o`, the start-up code of the C library and GCC that every program in Linux holds, and
+both, `gpu-host.o`, the start-up code of the C library and GCC that every program in Linux holds, and
 code of the C++ library's headers if the program uses them (GCC's exception covers it). It loads the
 library and does not hold it. So who hands on a program owes nothing for our files. Who hands on the
 library too owes all these texts.
@@ -68,7 +68,7 @@ Two independent automated reviewers, who wrote none of this, read these files on
 | second | `45ab464` | `29553c95…` | the same, wording corrected; hold until the comparison is recorded |
 
 The comparison is recorded since, in `docs/clean-room/corrections.md`: a separate session compared `gpu.h`,
-`gpu-direct.c` and this branch's changes to the driver, the maths header and the patches with the three files that
+`gpu-host.c` and this branch's changes to the driver, the maths header and the patches with the three files that
 GPGPU-Sim derives from NVIDIA's, at `45ab464`. Nothing looked copied.
 
 A verdict counts only for the exact files. Both found the conditions of GCC's exception met for that library: its
@@ -79,6 +79,6 @@ review is technical evidence, not a legal opinion.
 ## What the owner decided on 2026-12-27
 
 1. The texts, as drafts. A release needs its own review and the owner's yes.
-2. MIT-0 for `gpu.h` and `gpu-direct.o`.
+2. MIT-0 for `gpu.h` and `gpu-host.o`.
 3. To rely on GCC's exception for this library, as the reviews found its conditions met. The shared licensing
    record says so.

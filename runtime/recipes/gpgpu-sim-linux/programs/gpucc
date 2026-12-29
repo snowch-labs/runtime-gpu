@@ -7,7 +7,7 @@
 #   gpucc -S FILE.cu      writes the GPU's code, FILE.ptx, and builds no program
 #
 # Clang compiles each .cu file twice: the kernels to PTX, and the rest for the CPU, with that PTX
-# inside. GCC compiles .c files, as C. gpu.h, gpu-direct.o and libsimulated-gpu.so are beside this
+# inside. GCC compiles .c files, as C. gpu.h, gpu-host.o and libsimulated-gpu.so are beside this
 # file, and the program finds the library there.
 here=$(dirname "$(readlink -f "$0")")
 out=a.out; strip=-s; only=; files=; flags=; libs=; NL='
@@ -56,4 +56,4 @@ for file in $files; do
 done
 [ -z "$only" ] || exit 0
 # A small program: a course's Linux may limit the size of a file (runtime-linux: 48 KB).
-eval "clang -o \"\$out\" $objects \"\$here/gpu-direct.o\" -L\"\$here\" -lsimulated-gpu -Wl,-rpath,\"\$here\" -Wl,-z,noseparate-code $strip $libs"
+eval "clang -o \"\$out\" $objects \"\$here/gpu-host.o\" -L\"\$here\" -lsimulated-gpu -Wl,-rpath,\"\$here\" -Wl,-z,noseparate-code $strip $libs"
