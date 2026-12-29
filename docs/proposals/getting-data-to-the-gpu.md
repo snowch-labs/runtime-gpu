@@ -406,9 +406,26 @@ Kept here so that it is not forgotten. It is work in gpu-python-lab, not in the 
      Systems and developer tools pages), GPUDirect® and Magnum IO™ (the GPUDirect Storage and Magnum IO
      pages). cuFile is never marked in the cuFile API reference, nor KvikIO in KvikIO's documentation.
 
-     Not searched: registers outside the US. TMview (EU, UK, many national offices and WIPO's international
-     registrations) refuses automated requests, so it needs a person with a browser:
-     <https://www.tmdn.org/tmview/>, for each name in the table.
+     Outside the US: TMview (EU, UK, many national offices and WIPO's international registrations) refuses
+     automated requests. The owner of this repository searched it on 2026-12-29 and saved the first page of
+     results (30 rows) for each name. Those lists show office, status, date and classes, but not the owner.
+     - **CUFILE, KVIKIO, CUDA-X:** no mark of exactly that name (KVIKIO: no results at all).
+     - **MAGNUM IO:** ten filings, all made between 17 and 26 April 2021, in classes 9 and 42: registered in the
+       EU, the UK, Canada, Israel, China and Brazil, filed in Korea. One filing date for all offices points to one
+       owner; with the US filing of the same week being NVIDIA's (90656132), it is most likely NVIDIA's.
+       Not confirmed: the owner is not on the page.
+     - **NSIGHT:** many owners for many goods. Live in classes 9 or 42: the US (five), India, Australia, and an
+       international registration and a Canadian filing both dated 21 July 2026. Owners not shown, so it is not
+       known whether any is NVIDIA's.
+     - **RAPIDS:** live in class 9 or 42 in the US (three, one of which matches NVIDIA's of 2019), China and
+       Australia (filed November 2026). Owners not shown.
+     - **CUDA:** the first page of 2,733 shows registrations in classes 9 or 42 in the US (2007, NVIDIA's) and
+       Brazil (2007); the rest are other goods (knives, vehicles, clothes).
+     - **GPUDIRECT:** not searched.
+
+     For the course this changes nothing: it names each of these only as NVIDIA's product, in plain text,
+     never as its own name, so a third party's mark for the same word is not something it uses. Not checked:
+     the owners of the live marks above, pages after the first, and GPUDIRECT.
 
    The first two are NVIDIA's terms for its website and its policy for its brand. Naming a product to say
    what a course teaches is a matter of the law on trademarks, not of those pages. The course follows the
