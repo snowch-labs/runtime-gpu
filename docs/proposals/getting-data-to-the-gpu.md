@@ -80,7 +80,7 @@ Python API and runtime settings; NVIDIA's legal notices and brand rules; the RAP
 notices; NVIDIA's developer pages on GPUDirect Storage and on CUDA-X for Data Science, where `rapids.ai` now
 leads. Not read: NVIDIA's guide to `O_DIRECT`, the full cuFile API specification, the list of
 `cufile.json` settings, and the page on `gdscheck`.
-What R4 says about those is not checked.
+What chapter 3 says about those is not checked.
 
 **Quoting NVIDIA's documentation.** Its [notice](https://docs.nvidia.com/gpudirect-storage/overview-guide/notices.html)
 says: "Reproduction of information in this document is permissible only if approved in advance by NVIDIA in
@@ -200,91 +200,77 @@ slow enough, two streams take the same time as one, and the report says that the
 The same program without the wait between a copy and the kernel that reads it gets the error, and still
 gets it with a link so fast that, on the timeline, the copy ends before the kernel starts. Arm all four.
 
-### R4. A simulated disk, and reading into the GPU without the CPU (chapter 3)
+### R4. A simulated disk, the path through the CPU, and a direct path to switch on (chapter 3)
+
+R4 simulates what the learner measures in step 2 and nothing more. The details of a real direct path
+(compatibility mode, alignment, registration) are taught as text in steps 3 and 4, with links to NVIDIA's
+documentation, because a simulation of them would only show our own reading of that documentation back to
+the learner.
 
 - **The disk.** A few files that the lesson gives, in a folder that the program can read. A declared
-  bandwidth and latency, as for the other links.
-- **Two ways in:**
-  1. the usual way: read the file into CPU memory, then copy it to the GPU. Two copies, and the bytes go
-     through CPU memory;
-  2. straight: the disk writes into GPU memory, and no byte goes through CPU memory. This is what NVIDIA
-     calls GPUDirect Storage.
-- **The call for way 2: a name of the course's own, not `kvikio`.** Numba has no call for it. KvikIO, from
-  RAPIDS, has one: `kvikio.CuFile(path, "r")` opens a file, and `.read(buf)` "Reads specified bytes from the
-  file into the device memory in parallel" ([KvikIO quickstart](https://docs.nvidia.com/kvikio/latest/quickstart/),
-  [Python API](https://docs.nvidia.com/kvikio/latest/python/)). A module named `kvikio` that is not KvikIO would make a
-  learner think that KvikIO runs, and would use another project's name for our own code. KvikIO is under the
-  Apache License 2.0, whose section 6 "does not grant permission to use the trade names, trademarks, service
-  marks, or product names of the Licensor, except as required for reasonable and customary use in describing
-  the origin of the Work and reproducing the content of the NOTICE file"
-  ([LICENSE](https://github.com/rapidsai/kvikio/blob/main/LICENSE)). So the runtime gives the call a name of the
-  course's own, with the same shape (open a file, read into a GPU array), and the Manuals entry says which
-  KvikIO call it stands for, with a link. The name holds no NVIDIA name or short form of one, such as `gds`,
-  `cufile` or `CuFile`: NVIDIA's [brand rules](https://www.nvidia.com/en-us/about-nvidia/legal-info/logo-brand-usage/)
-  say "Do not appropriate NVIDIA intellectual trademarks (logo, names) with your own names, brands, logos,
-  website, slogan, or design". A plain name such as `read_into_gpu` fits. The Manuals entry
-  is written in the course's words: it does not copy KvikIO's documentation. (If it ever does, Apache-2.0
-  asks for KvikIO's licence and notice next to it.) The examples of KvikIO use CuPy arrays; its pages do not say whether
-  a Numba device array works, so a lesson does not claim that it does.
-- **The straight way does not always happen.** NVIDIA's own words, from the GPUDirect Storage documentation
-  (version 1.20, [functional overview](https://docs.nvidia.com/gpudirect-storage/overview-guide/functional-overview.html)):
-  "A compatibility mode is available for unsupported configurations that maps IO operations to a fallback
-  path", and this path "stages through CPU system memory". It is taken in configurations that NVIDIA's documentation
-  lists, among them when the settings ask for it, when the file system does not support the straight way,
-  when the file cannot be opened with `O_DIRECT`, and when the `nvidia-fs` driver is needed and is not there.
-  It is not needed for NVMe drives from CUDA 12.8 on, and since GDS 1.7 a file not opened with `O_DIRECT` can
-  still take the straight way for aligned reads. The result is the same, so a program that only looks at its result cannot
-  tell. A stand-in that always takes the straight way would teach that one call is enough. So:
-  - Each file of the simulated disk is on a file system that supports the straight way, or not, as the lesson
-    declares. On one that does not, the read goes through CPU memory.
-  - The report says which way each read took, and why when it was not straight. **This is more than a real
-    system shows.** A real system shows it as counts for each GPU, not for each read: cuFile's user-space
-    counters, read with `gds_stats`, count the reads that went "using POSIX read/write APIs per GPU" and the
-    reads that were not aligned
-    ([user-space counters](https://docs.nvidia.com/gpudirect-storage/troubleshooting-guide/user-space-counters-in-gpudirect-storage.html)).
-    The statistics of the `nvidia-fs` driver do not count the reads of compatibility mode
-    ([troubleshooting](https://docs.nvidia.com/gpudirect-storage/troubleshooting-guide/basic-troubleshooting.html)).
-    KvikIO has a setting, `compat_mode`, and can say whether GPUDirect Storage is there at all
-    (`kvikio.cufile_driver.get("is_gds_available")`, [Python API](https://docs.nvidia.com/kvikio/latest/python/)).
-    So the lesson teaches what a real program and its user can do: ask, before reading, whether the straight
-    way is there, and look at the counters afterwards. It says that the course's report for each read is a
-    view that a real system does not give.
-  - KvikIO has a compatibility mode of its own, which reads with plain POSIX calls and is "not the same as the
-    compatibility mode in cuFile" ([runtime settings](https://docs.nvidia.com/kvikio/latest/runtime_settings/)).
-    The lesson needs only one of the two; it names the one it models.
-- **A read that is not aligned does not go through CPU memory.** NVIDIA calls a read unaligned when its offset
-  in the file, its size or the place in GPU memory is not a multiple of 4 KB, and then "the GDS library will
-  internally use GPU bounce buffers to complete the IO"
-  ([best practices](https://docs.nvidia.com/gpudirect-storage/best-practices-guide/api-usage.html)): an extra
-  copy inside GPU memory, slower but right. It fails only if that buffer cannot be had, and then compatibility
-  mode can take over. So the simulated read that is not aligned reports one more copy inside the GPU, not a
-  way through the CPU. (A write that is not aligned is different: GDS "uses Read-Modify-Write internally using
-  POSIX mode". The chapter has no writes.)
-- **A GPU array that is not registered costs one more copy.** Registering a GPU array for reads is optional.
-  Without it, "an intermediate pre-registered GPU buffer that is owned by the cuFile implementation is used,
-  and there is an extra copy" ([best practices](https://docs.nvidia.com/gpudirect-storage/best-practices-guide/api-usage.html)).
-  Registering pays when the same array is used for many reads. The simulated read reports that copy too.
-  A read that is not aligned into an array that is not registered goes through one such buffer, not two.
-- **What the straight way saves.** NVIDIA says that it "can relieve system bandwidth bottlenecks and decrease
-  the latency and utilization load on the CPU" ([overview](https://docs.nvidia.com/gpudirect-storage/overview-guide/index.html)),
-  and that "the latency improvements from GDS are most apparent with small transfers"
-  ([functional overview](https://docs.nvidia.com/gpudirect-storage/overview-guide/functional-overview.html)).
-  It also says that it "does not boost concurrency", which is the program's work (functional overview), and
-  that the cuFile calls suit "coarse-grained streaming transfers" more than "fine-grained random access"
-  ([overview](https://docs.nvidia.com/gpudirect-storage/overview-guide/index.html)). So the report gives the
-  bytes through CPU memory, the CPU's time and the total time, each by itself, so that a lesson can show where
-  the saving is. The figures that NVIDIA gives for real systems, such as the bandwidth "on some systems", do
-  not go into the course.
-- **The report:** for each read, the way it took and why, the copies (through CPU memory, and inside the GPU),
-  the bytes through CPU memory, and with R3 the time.
-- GPUDirect RDMA is the same idea, with a network card in place of a disk. Leave it out until chapter 3 is done.
+  bandwidth and latency, as for the other links, from a rate that NVMe drives are sold at.
+- **The path through the CPU, simulated in full.** The program reads the file into CPU memory with plain
+  Python, then copies it to the GPU. The report gives each step by itself: the bytes read into CPU memory,
+  the CPU's time for the read, and the copy to the GPU (pageable or pinned, from R2). The bytes cross twice,
+  and the CPU is on the path. This is the "before" that the learner finds slow.
+- **The call that reads into the GPU: `read_into_gpu(path, array)`**, a name of the course's own. It reads
+  a file of the simulated disk into a GPU array. What it does depends on one declared setting of the
+  model's machine, `direct_path`, which the lesson or the learner can change:
+  - **off:** the call goes through CPU memory, with the same report as the path above. Same call, slow path.
+  - **on:** the model's direct path. The disk writes into GPU memory, one copy, no byte through CPU memory
+    and no CPU stage in the timeline.
 
-Tests: way 1 reports the bytes of the file twice, once into CPU memory and once into the GPU. Way 2 reports
-no bytes through CPU memory. Way 2 on a file system without support reports the way through CPU memory and
-the reason. Way 2 with a read that is not aligned reports one more copy inside the GPU and no bytes through CPU
-memory. Way 2 into an array that is not registered reports one more copy inside the GPU. Way 2 with a read
-that is not aligned, into an array that is not registered, reports one copy inside the GPU, not two. Arm all
-six.
+  The report says which of the two the model took, labelled "the model's direct path", not GPUDirect
+  Storage. That the same call can take either path is the point: on a real machine too, a call of this kind
+  works either way, and the program's result does not show which. Step 4 says how to find out on a real
+  machine.
+- **The name.** Numba has no such call. KvikIO, from RAPIDS, has one with the same shape:
+  `kvikio.CuFile(path, "r")` and `.read(buf)` ([quickstart](https://docs.nvidia.com/kvikio/latest/quickstart/)).
+  The course does not call its own call `kvikio`: a learner would think KvikIO runs here, and KvikIO's
+  Apache License 2.0, section 6, grants no use of its names "except as required for reasonable and customary
+  use in describing the origin of the Work" ([LICENSE](https://github.com/rapidsai/kvikio/blob/main/LICENSE)).
+  The name holds no NVIDIA name or short form of one (`gds`, `cufile`, `CuFile`), after NVIDIA's
+  [brand rules](https://www.nvidia.com/en-us/about-nvidia/legal-info/logo-brand-usage/): "Do not
+  appropriate NVIDIA intellectual trademarks (logo, names) with your own names". The test in
+  `tests/tree.test.mjs` keeps such names out of the code. The Manuals entry, in the course's words, says
+  which KvikIO call it stands for, with a link. KvikIO's examples use CuPy arrays, and its pages do not say
+  whether a Numba device array works, so no lesson claims that it does.
+- **The report:** for each read, the path, the bytes through CPU memory, the copies, the CPU's time and,
+  with R3, the time on the timeline.
+
+**What chapter 3 says in text, not in the simulator** (steps 3 and 4). Each point says what NVIDIA's
+documentation says, in the course's words, with the link:
+
+- **Compatibility mode.** For configurations that do not support the direct path, the IO "stages through
+  CPU system memory" ([functional overview](https://docs.nvidia.com/gpudirect-storage/overview-guide/functional-overview.html)):
+  when the settings ask for it, when the file system does not support it, when the file cannot be opened
+  with `O_DIRECT`, or when a driver it needs is missing (not needed for NVMe from CUDA 12.8 on). The result is
+  the same, so the program cannot tell. KvikIO has a compatibility mode of its own, which is "not the same as
+  the compatibility mode in cuFile" ([runtime settings](https://docs.nvidia.com/kvikio/latest/runtime_settings/)).
+- **How to find out on your own machine.** Before reading, KvikIO can say whether the direct path is there
+  (`kvikio.cufile_driver.get("is_gds_available")`, [Python API](https://docs.nvidia.com/kvikio/latest/python/)).
+  Afterwards, cuFile's user-space counters, read with `gds_stats`, count for each GPU the reads that went
+  through POSIX calls and the reads that were not aligned
+  ([user-space counters](https://docs.nvidia.com/gpudirect-storage/troubleshooting-guide/user-space-counters-in-gpudirect-storage.html)).
+  The statistics of the `nvidia-fs` driver do not count compatibility mode
+  ([troubleshooting](https://docs.nvidia.com/gpudirect-storage/troubleshooting-guide/basic-troubleshooting.html)).
+  The course's report of the path of each read is a view of the model; a real system gives counts.
+- **Alignment.** A read whose offset, size or place in GPU memory is not a multiple of 4 KB uses "GPU bounce
+  buffers": one more copy inside the GPU, not a path through the CPU
+  ([best practices](https://docs.nvidia.com/gpudirect-storage/best-practices-guide/api-usage.html)).
+- **Registration.** Registering a GPU array is optional. Without it, a buffer of cuFile's own is used, "and
+  there is an extra copy" (best practices). It pays when one array is read into many times.
+- **Where the saving shows.** NVIDIA says the direct path can "relieve system bandwidth bottlenecks and
+  decrease the latency and utilization load on the CPU", that its latency gains are "most apparent with
+  small transfers", that it "does not boost concurrency", and that it suits "coarse-grained streaming
+  transfers" ([overview](https://docs.nvidia.com/gpudirect-storage/overview-guide/index.html), functional
+  overview). NVIDIA's figures for real systems do not go into the course.
+- GPUDirect RDMA is the same idea with a network card in place of a disk: one sentence, no more.
+
+Tests: (1) the path through the CPU reports the file's bytes twice, once into CPU memory and once to the
+GPU, and a CPU stage; (2) `read_into_gpu` with `direct_path` off reports the same counts as (1); (3) with it
+on, no byte through CPU memory, one copy and no CPU stage; (4) with R3, the timeline of (3) has no CPU stage
+where (1) has one, and the total time changes by that stage. Arm all four.
 
 ## What the course needs besides
 
