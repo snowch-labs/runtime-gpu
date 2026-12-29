@@ -1,0 +1,340 @@
+# Proposal: what the runtime needs for "Getting data to the GPU"
+
+A proposal, not a design that anyone agreed to. It says what part 3 of the course
+[gpu-python-lab](https://github.com/snowch-labs/gpu-python-lab), "Getting data to the GPU", needs from this
+runtime, and what the runtime does today. Paths such as `content/README.md` and `layout.mjs` are in the
+course's repository; paths such as `runtime/js/` are in this one.
+
+**What its author read.** An AI session wrote this proposal on 2026-12-29, directed by the owner of this
+repository. It read, in this repository: `README.md`, `runtime/js/INTERFACE.md`, `runtime/js/peer-transport.mjs`,
+parts of `runtime/js/worker.mjs` and `runtime/python/numba-runtime.py`, the READMEs of
+`runtime/recipes/gpgpu-sim/` and `runtime/recipes/gpgpu-sim-linux/`, the first 60 lines of
+`runtime/recipes/gpgpu-sim-linux/programs/gpu-direct.c`, and `docs/clean-room/corrections.md`. Outside it:
+the pages listed in "Sources for chapter 3", and the course's repository. It opened no NVIDIA header, package
+or sample, and no source of KvikIO. A model may have seen any of these in training; a list of what was read
+cannot rule that out. A separate session reviewed the proposal for licences, trademarks and liability, and its
+findings are in this text.
+
+## The rule behind it
+
+A lesson asks for a guess, runs the program, and shows what the simulated GPU counted. So a lesson
+can teach only a difference that the runtime can show. If two programs give the same report, a lesson
+about the difference between them teaches the wrong thing. Each change below exists so that one
+chapter can show a difference.
+
+## What is real here, and what is a model
+
+The part is worth building only if a learner can tell the two apart.
+
+- **Real:** the calls (`cuda.pinned_array`, streams, events, `copy_to_device` are Numba's own), the shape of a
+  right program, and every count of copies and bytes. These hold on a real GPU.
+- **A model:** every time. The speed of a link, the cost of pageable memory, the time of a kernel and of the
+  CPU's work are numbers that we chose. A lesson that shows "two streams are faster" only shows our model
+  back to the learner.
+
+So every time in the part follows these rules:
+
+1. **It says that it is a model.** "In this model", next to each time, as the course already writes "in
+   this model GPU" next to cycles.
+2. **The learner can change the declared numbers.** The page shows the numbers of the model, and the `tryIt`
+   of a lesson about time changes one of them: a slower link, a faster kernel, slower work on the CPU. The
+   thing to learn is which ratio decides the answer, not one speed-up. "Copying while the GPU works saves
+   time when the copy and the kernel take about as long" is true on a GPU that can copy and compute at the
+   same time, with pinned memory. "It is twice as fast" is
+   true only in our model.
+3. **No measured figure goes into the course.** The declared numbers are checked once against a real GPU
+   (see "What the course needs besides"), for their ratios only. The course gives no time of a real GPU.
+4. **The label travels with the number.** The report marks each time as modelled in its own data, not only
+   in the text of the page, so that a screenshot keeps the label. A test of the course fails if a card shows
+   a time without it.
+
+## Sources for chapter 3
+
+Read on 2026-12-29: NVIDIA's GPUDirect Storage documentation, version 1.20 (last updated 17 November 2026),
+the overview, the functional overview, the best practices on the use of the calls, the start of the
+functional specification of the cuFile calls, the basic troubleshooting, the user-space counters, and the
+notice of the documentation; the CUDA Runtime API's page on the synchronisation of its calls; KvikIO's README, LICENSE, quickstart,
+Python API and runtime settings; NVIDIA's legal notices and brand rules; the RAPIDS documentation and its
+notices; NVIDIA's developer pages on GPUDirect Storage and on CUDA-X for Data Science, where `rapids.ai` now
+leads. Not read: NVIDIA's guide to `O_DIRECT`, the full cuFile API specification, the list of
+`cufile.json` settings, and the page on `gdscheck`.
+What R4 says about those is not checked.
+
+**Quoting NVIDIA's documentation.** Its [notice](https://docs.nvidia.com/gpudirect-storage/overview-guide/notices.html)
+says: "Reproduction of information in this document is permissible only if approved in advance by NVIDIA in
+writing". This spec quotes short phrases, each with its source, to say what the model follows. Lessons and
+Manuals entries do not quote it: they say it in the course's own words and link to the page. A phrase is
+quoted only where the exact words matter, never a passage, a table or a code sample.
+
+**What the implementer of R4 reads.** runtime-gpu writes its code from public documentation only, and
+records what each author read (`docs/clean-room/`). R4 keeps to that: the implementer reads the pages above
+and no others from NVIDIA. It does not open `cufile.h`, NVIDIA's packages or samples of GPUDirect Storage,
+or the C++ sources of KvikIO. It copies no type name, error code or structure of cuFile. It records what it
+read, as `docs/clean-room/corrections.md` does.
+
+## What the runtime does today
+
+Read in runtime-gpu at the commit cloned on 2026-12-29. Not run.
+
+| What | Where | Today |
+| --- | --- | --- |
+| Copies between the CPU and the GPU | `runtime/python/numba-runtime.py`, `upload` and `download` | Each one is a span in the trace (`uploadSim`, `downloadSim`) with its array and its bytes. No report of them, and no time |
+| Copies between two GPUs | `runtime/js/peer-transport.mjs` | Counted for each direction, with a modelled time: `transfers × latencyUs + bytes / (1000 × bandwidthGBps)`. The values are "declared teaching profiles, NOT measured properties of any GPU generation". Times add up, nothing overlaps |
+| Streams and events | `runtime/recipes/gpgpu-sim/README.md` | Accepted. All work finishes in the call that starts it. "Streams run one after the other" |
+| Time of a kernel | `runtime/js/INTERFACE.md`, "Cycles" | Only with `cycles: true`: one GPU, cycles of a model GPU, at most 64 launches with cycles, slow |
+| Mapped and managed memory | README of runtime-gpu | Refused (`NOT_SUPPORTED`, 801) |
+| Page-locked (pinned) memory without mapping | — | Not checked. Find out if `cuMemAllocHost` / `cuMemHostAlloc` without the mapped flag work, and what `cuda.pinned_array` does |
+| A disk, a file read into the GPU | — | Nothing |
+
+The course's guide for authors (`content/README.md`) says that a copy between the GPUs "has no real
+time", and that a lesson "counts copies and values in place of time", although the runtime has a
+modelled time for those copies. **Chapters 2 and 3 below need a modelled time.** Whether the course
+shows a modelled time at all is a decision for the course, not for the runtime. Make it before R3.
+
+## The changes, in the order the chapters need them
+
+### R1. Count copies between the CPU and each GPU (chapter 1)
+
+- Report the copies of `upload` and `download` the way `peer-transport.mjs` reports the copies between
+  the GPUs: for each direction (`cpu:0`, `0:cpu`, and `cpu:1`, `1:cpu` with two GPUs), the number of
+  copies and the bytes. With one GPU too.
+- Name it in the result of `run`, next to `transportReport` or in its place. INTERFACE.md gets the field.
+- Leave out the copies that the runtime makes for itself: the guard bytes after each array use
+  `UNTRACED`, and stay out of the report.
+- No time is needed for chapter 1. Its lessons compare counts: one copy against 1,000 small ones, and
+  one copy against one copy for each launch.
+
+Test: a program that copies the same array twice reports 2 copies. A program that copies it once and
+launches twice reports 1. Arm it: break the counting so that it adds nothing, and see the test fail
+with its own message.
+
+### R2. Pinned and pageable memory (chapter 2)
+
+- Find out first what works today (see the table). If page-locked memory without mapping is refused,
+  that is the first change.
+- In the report, mark each copy as from pinned or from pageable memory.
+- Model what a real driver does with pageable memory, and say in INTERFACE.md that it is a model: the
+  data goes first into a page-locked buffer of the driver, and then to the GPU. So a copy from pageable
+  memory counts one more copy inside CPU memory. A copy that the program asked to run "async" may wait on a
+  real GPU: the CUDA Runtime API says that such a copy "might be synchronous with respect to host"
+  ([API synchronization behavior](https://docs.nvidia.com/cuda/cuda-runtime-api/api-sync-behavior.html)).
+  In this model it always waits.
+- With time (R3): a declared bandwidth for each kind, as in `transportProfiles`. Label the values
+  "declared, not measured", as `peer-transport.mjs` does.
+
+Test: the same copy from a pinned and from a pageable array gives two different reports.
+
+### R3. Streams that overlap, in modelled time (chapter 2)
+
+This is the largest change, and the one that has a trap.
+
+- **A modelled timeline.** Each stream is a queue. In this model, a GPU has one engine that copies to it, one
+  that copies from it, and the SMs. Real GPUs differ in their number of copy engines. An operation starts when its stream's earlier operations are done and its engine
+  is free. The report gives each operation its start and end on the timeline, and the total.
+- **The CPU is on the timeline too.** In many real programs the GPU waits for the CPU, which reads, unpacks
+  and prepares the data, more often than for the copy. Without the CPU on the timeline, the chapter would
+  teach the learner to make the copy faster while the real cause is elsewhere. So:
+  - The CPU is one more engine on the timeline. A call of the course, such as `prepare(piece)`, stands for
+    the CPU's work on one piece, and takes a declared time for each byte. Say in the Manuals that this call
+    is the course's own and stands for reading and unpacking.
+  - The report gives, for each engine, how long it was busy and how long it waited. "The GPU waited 70% of
+    the time, for the CPU" is the sentence that a lesson needs.
+  - A lesson shows a program where more streams change nothing, because the CPU is the slowest part.
+- **The declared numbers can be changed** by the page, for each run: each link, the CPU's work, and the
+  clock that turns cycles into time. As in `transportLinks` today. The report names the numbers that it used.
+- **The time of a kernel.** Functional mode has no time. Choices:
+  1. cycles of the timing model, turned into time with a declared clock. Exact for this model GPU, but slow,
+     one GPU only, and the first 64 launches only;
+  2. a declared cost for each launch, from the counts (instructions or memory requests). Fast, and works
+     with two GPUs, but it is one more model to explain;
+  3. a cost that the lesson gives the kernel. Simple, but it teaches nothing about the kernel.
+
+  Choice 1 fits the course best, because the learner has met cycles in part 2. Its limits fit lessons with
+  small launches.
+- **The results stay in the order of the calls.** The simulator still runs each call when it is made.
+  Only the timeline is modelled.
+- **The trap: a missing wait.** On a real GPU, a kernel in stream B that reads an array while stream A still
+  copies into it may read old values, new ones, or a mix. Here it always reads the new ones, because the copy
+  ran first. So the most common fault in this chapter would never show, and a wrong program would look right.
+  **The runtime must find it and report it.** The rule is about order, not about the timeline: two
+  operations in different streams use the same array, at least one of them writes it, and no event, wait of a
+  stream or synchronisation puts them in order. Report it whatever the declared numbers are, so that a learner
+  who makes the link fast does not make the fault disappear. Report it as an error with the two lines, like
+  the other faults that the runtime finds. Without this, chapter 2 should not be written.
+
+  This makes the course stricter than a real GPU. On a real GPU the fault shows only on some runs, gives
+  wrong values without any error, and depends on the timing. The lesson must say so: the course finds it every
+  time; a real GPU does not find it, and a program may pass a thousand runs and fail on the next.
+- `cudaEventElapsedTime` (in Numba, `cuda.event_elapsed_time`) gives the modelled time between two events.
+
+Tests: two pieces with two streams take less modelled time than with one stream. With the CPU's work made
+slow enough, two streams take the same time as one, and the report says that the GPU waited for the CPU.
+The same program without the wait between a copy and the kernel that reads it gets the error, and still
+gets it with a link so fast that, on the timeline, the copy ends before the kernel starts. Arm all four.
+
+### R4. A simulated disk, and reading into the GPU without the CPU (chapter 3)
+
+- **The disk.** A few files that the lesson gives, in a folder that the program can read. A declared
+  bandwidth and latency, as for the other links.
+- **Two ways in:**
+  1. the usual way: read the file into CPU memory, then copy it to the GPU. Two copies, and the bytes go
+     through CPU memory;
+  2. straight: the disk writes into GPU memory, and no byte goes through CPU memory. This is what NVIDIA
+     calls GPUDirect Storage.
+- **The call for way 2: a name of the course's own, not `kvikio`.** Numba has no call for it. KvikIO, from
+  RAPIDS, has one: `kvikio.CuFile(path, "r")` opens a file, and `.read(buf)` "Reads specified bytes from the
+  file into the device memory in parallel" ([KvikIO quickstart](https://docs.nvidia.com/kvikio/latest/quickstart/),
+  [Python API](https://docs.nvidia.com/kvikio/latest/python/)). A module named `kvikio` that is not KvikIO would make a
+  learner think that KvikIO runs, and would use another project's name for our own code. KvikIO is under the
+  Apache License 2.0, whose section 6 "does not grant permission to use the trade names, trademarks, service
+  marks, or product names of the Licensor, except as required for reasonable and customary use in describing
+  the origin of the Work and reproducing the content of the NOTICE file"
+  ([LICENSE](https://github.com/rapidsai/kvikio/blob/main/LICENSE)). So the runtime gives the call a name of the
+  course's own, with the same shape (open a file, read into a GPU array), and the Manuals entry says which
+  KvikIO call it stands for, with a link. The name holds no NVIDIA name or short form of one, such as `gds`,
+  `cufile` or `CuFile`: NVIDIA's [brand rules](https://www.nvidia.com/en-us/about-nvidia/legal-info/logo-brand-usage/)
+  say "Do not appropriate NVIDIA intellectual trademarks (logo, names) with your own names, brands, logos,
+  website, slogan, or design". A plain name such as `read_into_gpu` fits. The Manuals entry
+  is written in the course's words: it does not copy KvikIO's documentation. (If it ever does, Apache-2.0
+  asks for KvikIO's licence and notice next to it.) The examples of KvikIO use CuPy arrays; its pages do not say whether
+  a Numba device array works, so a lesson does not claim that it does.
+- **The straight way does not always happen.** NVIDIA's own words, from the GPUDirect Storage documentation
+  (version 1.20, [functional overview](https://docs.nvidia.com/gpudirect-storage/overview-guide/functional-overview.html)):
+  "A compatibility mode is available for unsupported configurations that maps IO operations to a fallback
+  path", and this path "stages through CPU system memory". It is taken in configurations that NVIDIA's documentation
+  lists, among them when the settings ask for it, when the file system does not support the straight way,
+  when the file cannot be opened with `O_DIRECT`, and when the `nvidia-fs` driver is needed and is not there.
+  It is not needed for NVMe drives from CUDA 12.8 on, and since GDS 1.7 a file not opened with `O_DIRECT` can
+  still take the straight way for aligned reads. The result is the same, so a program that only looks at its result cannot
+  tell. A stand-in that always takes the straight way would teach that one call is enough. So:
+  - Each file of the simulated disk is on a file system that supports the straight way, or not, as the lesson
+    declares. On one that does not, the read goes through CPU memory.
+  - The report says which way each read took, and why when it was not straight. **This is more than a real
+    system shows.** A real system shows it as counts for each GPU, not for each read: cuFile's user-space
+    counters, read with `gds_stats`, count the reads that went "using POSIX read/write APIs per GPU" and the
+    reads that were not aligned
+    ([user-space counters](https://docs.nvidia.com/gpudirect-storage/troubleshooting-guide/user-space-counters-in-gpudirect-storage.html)).
+    The statistics of the `nvidia-fs` driver do not count the reads of compatibility mode
+    ([troubleshooting](https://docs.nvidia.com/gpudirect-storage/troubleshooting-guide/basic-troubleshooting.html)).
+    KvikIO has a setting, `compat_mode`, and can say whether GPUDirect Storage is there at all
+    (`kvikio.cufile_driver.get("is_gds_available")`, [Python API](https://docs.nvidia.com/kvikio/latest/python/)).
+    So the lesson teaches what a real program and its user can do: ask, before reading, whether the straight
+    way is there, and look at the counters afterwards. It says that the course's report for each read is a
+    view that a real system does not give.
+  - KvikIO has a compatibility mode of its own, which reads with plain POSIX calls and is "not the same as the
+    compatibility mode in cuFile" ([runtime settings](https://docs.nvidia.com/kvikio/latest/runtime_settings/)).
+    The lesson needs only one of the two; it names the one it models.
+- **A read that is not aligned does not go through CPU memory.** NVIDIA calls a read unaligned when its offset
+  in the file, its size or the place in GPU memory is not a multiple of 4 KB, and then "the GDS library will
+  internally use GPU bounce buffers to complete the IO"
+  ([best practices](https://docs.nvidia.com/gpudirect-storage/best-practices-guide/api-usage.html)): an extra
+  copy inside GPU memory, slower but right. It fails only if that buffer cannot be had, and then compatibility
+  mode can take over. So the simulated read that is not aligned reports one more copy inside the GPU, not a
+  way through the CPU. (A write that is not aligned is different: GDS "uses Read-Modify-Write internally using
+  POSIX mode". The chapter has no writes.)
+- **A GPU array that is not registered costs one more copy.** Registering a GPU array for reads is optional.
+  Without it, "an intermediate pre-registered GPU buffer that is owned by the cuFile implementation is used,
+  and there is an extra copy" ([best practices](https://docs.nvidia.com/gpudirect-storage/best-practices-guide/api-usage.html)).
+  Registering pays when the same array is used for many reads. The simulated read reports that copy too.
+  A read that is not aligned into an array that is not registered goes through one such buffer, not two.
+- **What the straight way saves.** NVIDIA says that it "can relieve system bandwidth bottlenecks and decrease
+  the latency and utilization load on the CPU" ([overview](https://docs.nvidia.com/gpudirect-storage/overview-guide/index.html)),
+  and that "the latency improvements from GDS are most apparent with small transfers"
+  ([functional overview](https://docs.nvidia.com/gpudirect-storage/overview-guide/functional-overview.html)).
+  It also says that it "does not boost concurrency", which is the program's work (functional overview), and
+  that the cuFile calls suit "coarse-grained streaming transfers" more than "fine-grained random access"
+  ([overview](https://docs.nvidia.com/gpudirect-storage/overview-guide/index.html)). So the report gives the
+  bytes through CPU memory, the CPU's time and the total time, each by itself, so that a lesson can show where
+  the saving is. The figures that NVIDIA gives for real systems, such as the bandwidth "on some systems", do
+  not go into the course.
+- **The report:** for each read, the way it took and why, the copies (through CPU memory, and inside the GPU),
+  the bytes through CPU memory, and with R3 the time.
+- GPUDirect RDMA is the same idea, with a network card in place of a disk. Leave it out until chapter 3 is done.
+
+Tests: way 1 reports the bytes of the file twice, once into CPU memory and once into the GPU. Way 2 reports
+no bytes through CPU memory. Way 2 on a file system without support reports the way through CPU memory and
+the reason. Way 2 with a read that is not aligned reports one more copy inside the GPU and no bytes through CPU
+memory. Way 2 into an array that is not registered reports one more copy inside the GPU. Way 2 with a read
+that is not aligned, into an array that is not registered, reports one copy inside the GPU, not two. Arm all
+six.
+
+## What the course needs besides
+
+Kept here so that it is not forgotten. It is work in gpu-python-lab, not in the runtime.
+
+- A picture of step 3 for one GPU with the CPU and its copies. `content/gpus.mjs` draws the CPU only with two
+  GPUs (`gpus: 2`).
+- Cards for the new reports, as `src/counts.mjs` has for counts.
+- Entries in `content/manuals.mjs` for each new call: `cuda.pinned_array`, `cuda.stream`, `cuda.event`,
+  `cuda.event_elapsed_time`, and the call of R4.
+- Where the part stands: part 3, after "Faster programs" and before "Two GPUs". A learner meets the copy
+  between the CPU and the GPU before the copy between two GPUs, and the part after it can build on it. The
+  parts and chapters after it got new numbers in the same change: the two projects that name their part
+  (`projects/blur-on-two.mjs`, `projects/next-characters.mjs`), the names of four tests in
+  `tests/content.test.mjs`, a comment in `tests/browser.cjs`, and the README. Learners' saved work is kept
+  under the names of folders, so none is lost. Words such as "part 1" in the hints of lessons name parts of a
+  program, not of the course, and did not change.
+- A project at the end of the part, later: a loader that keeps the GPU busy, with two buffers that take turns.
+- **"On a real GPU", at the end of each chapter, optional.** The same program, and what to look at when it
+  runs on a real GPU: the timeline of NVIDIA's profiler, Nsight Systems, where copies, kernels and the CPU's
+  work stand in rows as in the picture of the course. The course's picture keeps its own colours and layout,
+  and does not imitate the look of Nsight Systems. The course needs no GPU, so this is for those who have
+  one. It is where a learner finds out whether the ideas hold. The course has no such part yet; it needs a
+  rule in `content/README.md`.
+- **A check of the declared numbers before the part goes online.** Someone with real GPUs runs the programs
+  of chapters 2 and 3 and compares the ratios with the model: does the copy take about as long as the kernel,
+  does the CPU's work decide the time where the model says so. Only ratios are compared, and no measured
+  figure goes into the course or into this repository. The numbers are recorded as chosen "for teaching ratios,
+  not to match any product", without naming the GPU or disk of the check. Before any comparison with a real
+  product is published, read the licence terms of the software used for the check on publishing benchmarks.
+- **The notice of independence, before part 3 goes online.** It is fixed text in five places: the README,
+  `INDEPENDENT` in `layout.mjs` (on every page), the footer of the home page in `layout.mjs`, the rule for
+  authors in `content/README.md`, and the test in `tests/site.test.mjs` that keeps NVIDIA's names out of
+  titles. All five change together. A proposal for the text, in the course's style:
+
+  > This is an independent project. NVIDIA did not make, sponsor or endorse it. Your programs run on a
+  > simulator, GPGPU-Sim, not on an NVIDIA GPU, and no NVIDIA software runs here. NVIDIA, CUDA, GPUDirect,
+  > RAPIDS and Nsight are trademarks or registered trademarks of NVIDIA Corporation in the U.S. and other
+  > countries. Other names of NVIDIA software in this course, such as cuFile and KvikIO, may be trademarks of
+  > NVIDIA too. The course uses these names only to say what it teaches and what a real program would use.
+
+  The test's pattern grows from `/nvidia|cuda/i` to also catch GPUDirect, cuFile, KvikIO, RAPIDS, Magnum and
+  Nsight, and is shown to fail on a planted title. The names stay inside sentences ("what NVIDIA calls
+  GPUDirect Storage"), out of titles of chapters, names of folders and headings of Manuals. No NVIDIA logo,
+  no NVIDIA green and no imitation of NVIDIA's visual style.
+- **A sentence on the model, at the top of part 3**, and in `INDEPENDENT` once times appear anywhere:
+
+  > Times in this course come from a model with numbers we chose. They are not measurements of any GPU, disk
+  > or NVIDIA product. The simulated path straight from a disk follows NVIDIA's public documentation; it is not
+  > NVIDIA's software and may differ from it. Check NVIDIA's documentation before relying on any behaviour.
+- **The summary of chapter 2 in `plan.mjs`** says nothing yet about the GPU waiting for the CPU. Change it
+  when the chapter is planned in full.
+
+## Open questions
+
+1. Does the course show a modelled time, or only counts? (Before R3.)
+2. Does pinned memory without mapping work today? (Before R2.)
+3. Which time for a kernel, choice 1, 2 or 3? (R3.)
+4. The names of NVIDIA and RAPIDS in the course. Read on 2026-12-29:
+   - Section 17 of the [terms of NVIDIA's website](https://www.nvidia.com/en-us/about-nvidia/legal-info/):
+     "You may not use NVIDIA's trademarks without NVIDIA's prior written permission, and nothing in these
+     Terms will be construed as granting such permission. Fair use of NVIDIA's trademarks in advertising and
+     promotion of NVIDIA products requires proper acknowledgment."
+   - NVIDIA's [brand rules](https://www.nvidia.com/en-us/about-nvidia/legal-info/logo-brand-usage/), which are
+     mostly about the logo and visual style. On names: "Do not use NVIDIA branding (logo, names, visual style)
+     in any way that implies affiliation, endorsements, or sponsorship that isn't approved or where the
+     relationship doesn't exist", and the sentence on own names quoted in R4.
+   - The [notice](https://docs.nvidia.com/gpudirect-storage/overview-guide/notices.html) of the GPUDirect
+     Storage documentation lists "NVIDIA, the NVIDIA logo, CUDA, DGX, DGX-1, DGX-2, DGX-A100, Tesla, and Quadro"
+     as trademarks. NVIDIA's own pages also mark "GPUDirect® Storage" and "NVIDIA Magnum IO™"
+     ([GPUDirect Storage](https://developer.nvidia.com/gpudirect-storage)), and "RAPIDS™" and "CUDA-X™"
+     ([CUDA-X for Data Science](https://developer.nvidia.com/topics/ai/data-science/cuda-x-for-data-science),
+     where `rapids.ai` now leads). No page that was read marks cuFile or KvikIO.
+   - The [RAPIDS documentation](https://docs.rapids.ai/) and its notices say nothing about the names.
+
+   The first two are NVIDIA's terms for its website and its policy for its brand. Naming a product to say
+   what a course teaches is a matter of the law on trademarks, not of those pages. The course follows the
+   rules in "The notice of independence" above. Whether that is enough is a decision for the owner of the
+   course. This draft is not legal advice.
+5. Who checks the declared numbers on real GPUs, and on which? (Before the part goes online.)
+6. May the course have an optional "On a real GPU" part at the end of a chapter? (A rule for all chapters.)
