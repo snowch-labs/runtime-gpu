@@ -78,8 +78,8 @@
     },
     {
       "file": "simulated-gpu.so",
-      "size": 2597347,
-      "sha256": "99c67ac3f530ed0fd361a8ba8155b6912e180060467dfa73f041e42ab69a30ea"
+      "size": 2596807,
+      "sha256": "e8e9631ae699ae2e112eb1d596c39a275947816fcdcfad81ec2b44b1e6c99599"
     },
     {
       "file": "worker.mjs",

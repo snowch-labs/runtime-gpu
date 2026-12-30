@@ -776,6 +776,17 @@ it("T-22a managed memory", async () => {
   s.ok("gpu_mem_free", a);
   assert.equal(s.call("gpu_mem_free", a), 1);
   assert.equal(s.call("gpu_pointer_get_attribute", s.out, 8, a), 1);
+  // Managed memory has 64 MiB of its own, below the address where the simulator's other memory spaces begin,
+  // however much memory the CPU has taken; freed memory comes back.
+  for (const p of [b, c]) s.ok("gpu_mem_free", p);
+  const MiB = 1 << 20, taken = [];
+  for (let k = 0; k < 8; k++) taken.push(s.alloc(8 * MiB, "gpu_mem_alloc_managed", 1));
+  assert.ok(taken.every(p => p + 8 * MiB <= 0x1F880000), taken.map(p => p.toString(16)).join());
+  assert.equal(s.call("gpu_mem_alloc_managed", s.out, 256, 1), 2);
+  const filler = s.m._malloc(256 * MiB);  // the CPU takes far more memory
+  s.ok("gpu_mem_free", taken[3]);
+  assert.equal(s.alloc(8 * MiB, "gpu_mem_alloc_managed", 1), taken[3]);
+  s.m._free(filler);
 });
 
 // ------------------------------------------------------- a course that compiles CUDA C (12.6)

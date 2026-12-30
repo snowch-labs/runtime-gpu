@@ -723,14 +723,15 @@ class Run:
 class ManagedPages:
     """Where the timeline's model keeps each page (timeline.PAGE) of one managed block. The model sees the CPU
     write a page when its bytes changed since the GPU last had them, and assumes that the CPU reads the pages
-    that kernels wrote once it has waited for them. It cannot see the CPU read a page, or write the same bytes."""
+    that a kernel wrote once it has waited for that kernel. It cannot see the CPU read a page, or write the same
+    bytes."""
     UNTOUCHED, CPU, GPU = 0, 1, 2
 
     def __init__(self, address, size):
         self.address, self.size = address, size
         count = -(-size // timeline.PAGE)
         self.home = np.zeros(count, np.int8)
-        self.written = np.zeros(count, bool)     # written by a kernel since the CPU last waited
+        self.writer = np.full(count, -1, np.int64)   # the timeline op of the kernel that last wrote each page
         self.seen = np.zeros(size, np.uint8)     # the bytes as the GPU last had them
         self.before = None
 
@@ -776,24 +777,27 @@ def pages_in(run, buffers, stream, line):
         run.log.migrate("in", into[0], into[1], stream, line)
 
 
-def pages_written(run):
-    """After a kernel: the pages it changed."""
+def pages_written(run, kernel):
+    """After a kernel, the timeline's op `kernel`: the pages it changed."""
     for block in run.managed.values():
         now = block.now()
-        block.written |= block.changed(now, block.before)
+        if kernel is not None:
+            block.writer[block.changed(now, block.before)] = kernel
         block.seen = now
 
 
 def pages_out(run, line):
-    """After the CPU waited: the pages that kernels wrote move to the CPU, which reads them."""
+    """After the CPU waited: the pages written by kernels that it has now waited for move to the CPU, which
+    reads them. Pages of kernels that may still run stay on the GPU."""
     count = nbytes = 0
     for block in run.managed.values():
-        back = block.written & (block.home == block.GPU)
+        done = np.array([w >= 0 and run.log.waited(int(w)) for w in block.writer], bool)
+        back = done & (block.home == block.GPU)
         if back.any():
             pages, size = block.pages(back)
             count, nbytes = count + pages, nbytes + size
         block.home[back] = block.CPU
-        block.written[:] = False
+        block.writer[done] = -1
     if count:
         run.log.migrate("out", count, nbytes, 0, line)
 
@@ -897,7 +901,7 @@ def observe(name, call):
         RUN.buffers[address] = buffer
         RUN.sizes[address] = size
         set_guard(address, size)
-        if flags and size:   # cuMemAllocManaged
+        if flags and size and RUN.log is not None:   # cuMemAllocManaged, with the timeline on
             RUN.managed[address] = ManagedPages(address, size)
         return result
 
@@ -987,7 +991,7 @@ def observe(name, call):
                                "or give it a mask of only the threads that come together.") from None
         check_guards()
         if RUN.log is not None and RUN.managed:
-            pages_written(RUN)
+            pages_written(RUN, RUN.launch_op)
         return result
 
     def synced(record):
@@ -1633,7 +1637,9 @@ def note_read(full, nbytes, direct, buffer=0):
     else:
         RUN.reads_cut = True
     if RUN.log is not None:
-        RUN.log.read(nbytes, direct, buffer, name, line)
+        managed = bool(buffer) and not direct and any(b.address <= buffer[0] < b.address + b.size
+                                                      for b in RUN.managed.values())
+        RUN.log.read(nbytes, direct, buffer, name, line, managed)
 
 
 class DiskFile:

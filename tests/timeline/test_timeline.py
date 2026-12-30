@@ -428,6 +428,24 @@ class Managed(unittest.TestCase):
     def test_a_kernel_after_pages_came_back_is_in_order(self):
         self.assertEqual(timeline.missing_waits(self.turns(2).ops), [])
 
+    def test_a_wait_for_one_stream_is_not_a_wait_for_the_other(self):
+        # numba-runtime.py moves back only the pages of kernels that the log says the CPU has waited for.
+        log = timeline.Log()
+        first = log.kernel("short", S1, [(0, MB)], line=3)
+        second = log.kernel("long", S2, [(MB, 2 * MB)], line=4)
+        log.sync(line=5, stream=S1)
+        self.assertEqual((log.waited(first), log.waited(second)), (True, False))
+        event = 7
+        log.record(event, S2, line=6)
+        log.sync(line=7, event=event)
+        self.assertTrue(log.waited(second))
+        third = log.kernel("after", S2, [(MB, 2 * MB)], line=8)
+        self.assertFalse(log.waited(third))
+        log.sync(line=9)
+        self.assertTrue(log.waited(third))
+        # The log's running ordering is the one ordering() gives for the whole run.
+        self.assertEqual(timeline.ordering(log.ops)[-1], log.order.host)
+
 
 class Settings(unittest.TestCase):
     def test_a_wrong_setting_is_refused_with_a_reason(self):

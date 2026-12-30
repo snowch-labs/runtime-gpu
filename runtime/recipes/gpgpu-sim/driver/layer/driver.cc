@@ -219,7 +219,11 @@ std::set<Context *> g_contexts;             // live contexts
 std::set<Context *> g_destroyed;            // destroyed, still recognised
 std::map<size_t, Allocation> g_allocations; // base -> allocation
 std::set<size_t> g_reset_freed;             // released by a reset (O-16)
-Pool g_pools[kSlots];
+// One pool per slot, and one more for managed memory: an arena of host memory
+// below kStaticAllocLimit, taken at the first managed allocation (O-33).
+constexpr int kManagedPool = kSlots;
+Pool g_pools[kSlots + 1];
+size_t g_arena = 0;
 std::set<Module *> g_modules;
 std::set<Function *> g_functions;
 std::set<Stream *> g_streams;
@@ -450,12 +454,8 @@ void release_allocation(size_t base) {
   Allocation a = it->second;
   g_allocations.erase(it);
   a.owner->allocations.erase(base);
-  if (a.managed) {
-    device_zero(base, a.rounded);  // a later block at this address starts clean
-    free((void *)base);
-    return;
-  }
-  pool_give(slot_of(base), base, a.rounded);
+  if (a.managed) device_zero(base, a.rounded);  // a later block at this address starts clean
+  pool_give(a.managed ? kManagedPool : slot_of(base), base, a.rounded);
 }
 
 // Managed memory (O-33). A block is host memory, and the simulator's global
@@ -1089,12 +1089,11 @@ int load_module(sim_module *out, const void *image, unsigned num_options,
   size_t next = round_up(m->static_end, kGranule);
   // Static data and managed blocks share the simulator's low addresses: a
   // module whose data would reach a managed block is refused (O-33).
-  for (auto &entry : g_allocations)
-    if (entry.second.managed && entry.first < next) {
+  if (g_arena && next > g_arena) {
       delete m;
       write_log(error_log, error_size, "The module's static data would overlap managed memory.");
       return SIM_OUT_OF_MEMORY;
-    }
+  }
   g_base_table->alloc_global(next - g_base_table->get_global_next());
   read_header(ptx, m);
   select_header(m);
@@ -1771,17 +1770,24 @@ int gpu_mem_alloc_managed(sim_devptr *address, size_t bytes, unsigned int flags)
   if (!address || !bytes) return SIM_INVALID_VALUE;
   if (flags != kMemAttachGlobal && flags != kMemAttachHost) return SIM_INVALID_VALUE;
   if (bytes > kPoolBytes) return SIM_OUT_OF_MEMORY;
-  size_t rounded = round_up(bytes, kGranule);
-  void *p = aligned_alloc(kGranule, rounded);
-  if (!p) return SIM_OUT_OF_MEMORY;
-  size_t base = (size_t)p;
-  // The simulator must see the block as global memory, above every module's
-  // static data (O-33).
-  if (base < round_up(g_base_table->get_global_next(), kGranule) || base + rounded > kStaticAllocLimit) {
-    free(p);
-    return SIM_OUT_OF_MEMORY;
+  if (!g_arena) {
+    // The simulator must see the arena as global memory, above every module's
+    // static data (O-33). Taken early, while the heap is small, it stays below
+    // the limit however much memory the program uses later.
+    void *p = aligned_alloc(kChunk, kPoolBytes);
+    if (!p) return SIM_OUT_OF_MEMORY;
+    size_t start = (size_t)p;
+    if (start < round_up(g_base_table->get_global_next(), kGranule) || start > kStaticAllocLimit - kPoolBytes) {
+      free(p);
+      return SIM_OUT_OF_MEMORY;
+    }
+    g_arena = start;
+    g_pools[kManagedPool].free_ranges[start] = kPoolBytes;
   }
-  memset(p, 0, rounded);  // as gpu_mem_alloc (O-24)
+  size_t rounded = round_up(bytes, kGranule);
+  size_t base = pool_take(kManagedPool, rounded);
+  if (!base) return SIM_OUT_OF_MEMORY;
+  memset((void *)base, 0, rounded);  // as gpu_mem_alloc (O-24)
   device_zero(base, rounded);
   g_allocations[base] = Allocation{base, rounded, bytes, ctx, true};
   ctx->allocations.insert(base);

@@ -286,7 +286,8 @@ The model, `runtime/python/timeline.py`:
   `fault_us` plus its bytes over the link. Before a kernel, the pages of the managed arrays that it gets move
   to the GPU, if they are on the CPU, on the engine that copies to the GPU and in the kernel's stream, so the
   kernel waits for them. After the CPU waits (`cuda.synchronize()`, or a stream's or an event's
-  `synchronize()`), the pages that kernels wrote move back to the CPU, which waits for them. A page that the
+  `synchronize()`), the pages written by the kernels that it has waited for move back to the CPU, which waits
+  for them; the pages of a kernel that may still run stay on the GPU. A page that the
   CPU changed while it was on the GPU moves back before the next kernel. The model sees a change as bytes
   that differ from the GPU's copy, and it cannot see the CPU read a page: it counts every page that a kernel
   wrote as read after the wait, and a write of the same bytes as no write. A real GPU moves a page when the
@@ -366,10 +367,11 @@ nothing. What it does not find:
 - a copy to the GPU from pageable memory counts as reaching the GPU only in its stream's order, as on a GPU,
   though in this model the CPU waits for it;
 - copies between two places in GPU memory, and between two GPUs: they are not on the timeline at all;
-- the CPU using managed memory while a kernel that uses it may still run.
+- the CPU using managed memory with NumPy while a kernel that uses it may still run. A read from the
+  simulated disk into managed memory (`readinto`) while such a kernel may still run is found.
 
 A use is the bytes that an operation touches: the bytes of a copy on the GPU, and on the CPU for pinned
-memory, the bytes that a read from the disk fills, and all the bytes of each array a kernel gets. So pieces of one array that do not overlap can be in different streams without a wait.
+memory, the bytes that a read from the disk fills (in pinned or managed memory), and all the bytes of each array a kernel gets. So pieces of one array that do not overlap can be in different streams without a wait.
 `cuda.legacy_default_stream()` is stream 0. `cuda.event_elapsed_time` of a program with too many operations
 gives the simulator's own time.
 

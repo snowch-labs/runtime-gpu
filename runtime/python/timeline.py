@@ -134,6 +134,7 @@ class Log:
 
     def __init__(self):
         self.ops = []
+        self.order = Ordering()
         self.events = {}       # event handle -> index of its last record
         self.too_long = False
 
@@ -144,7 +145,12 @@ class Log:
         op.setdefault("reads", ())
         op.setdefault("writes", ())
         self.ops.append(op)
+        self.order.add(len(self.ops) - 1, op)
         return len(self.ops) - 1
+
+    def waited(self, i):
+        """Whether the CPU has waited for op i, so far."""
+        return bool(self.order.host >> i & 1)
 
     # The kinds. stream 0 is the legacy default stream, which waits for and holds up all others.
     def copy(self, direction, nbytes, stream, pinned, blocking, buffer, line, host=None):
@@ -164,10 +170,12 @@ class Log:
     def cpu(self, nbytes, line):
         return self.add(kind="cpu", bytes=int(nbytes), line=line)
 
-    def read(self, nbytes, direct, buffer, file, line):
-        """A read from the disk into `buffer`: with direct the GPU array, else the CPU bytes it fills, if known."""
+    def read(self, nbytes, direct, buffer, file, line, managed=False):
+        """A read from the disk into `buffer`: with direct the GPU array, else the CPU bytes it fills, if known;
+        `managed` when they are managed memory."""
         rw = {"writes": (buffer,)} if direct or buffer else {}
-        return self.add(kind="read", bytes=int(nbytes), direct=bool(direct), stream=0, file=file, line=line, **rw)
+        return self.add(kind="read", bytes=int(nbytes), direct=bool(direct), stream=0, file=file, line=line,
+                        managed=bool(managed), **rw)
 
     def migrate(self, direction, pages, nbytes, stream, line):
         """Pages of managed memory that move: "in" to the GPU before a kernel in `stream` can use them, "out" to
@@ -374,54 +382,59 @@ def blame(ops, times, held, host_spans, gaps):
     return waited
 
 
-def ordering(ops):
-    """For each op, the set of ops that are surely done before it starts, as a bit set."""
-    before = []
-    stream_closure = {}        # stream -> ops up to and including its last op
-    null_closure = 0
-    all_closure = 0            # every op so far
-    host_closure = 0           # ops the CPU has waited for
-    event_closure = {}
-    for i, op in enumerate(ops):
+class Ordering:
+    """For each op in turn, the set of ops that are surely done before it starts, as a bit set; and the ops
+    the CPU has waited for so far (`host`)."""
+
+    def __init__(self):
+        self.stream = {}       # stream -> ops up to and including its last op
+        self.null = 0
+        self.all = 0           # every op so far
+        self.host = 0          # ops the CPU has waited for
+        self.event = {}
+
+    def add(self, i, op):
         kind = op["kind"]
         if kind in ("copy", "kernel") or kind == "migrate" and op["direction"] == "in":
             stream = op["stream"]
-            if stream:
-                pre = stream_closure.get(stream, 0) | null_closure | host_closure
-            else:
-                pre = all_closure | host_closure
+            pre = (self.stream.get(stream, 0) | self.null if stream else self.all) | self.host
             mine = pre | (1 << i)
-            stream_closure[stream] = mine
+            self.stream[stream] = mine
             if stream == 0:
-                null_closure = mine
+                self.null = mine
             if kind == "copy" and returns_when_done(op):
-                host_closure |= mine
+                self.host |= mine
         elif kind in ("read", "migrate"):
-            pre = host_closure
-            host_closure |= pre | (1 << i)
+            pre = self.host
+            self.host |= pre | (1 << i)
         elif kind == "record":
             stream = op["stream"]
-            pre = stream_closure.get(stream, 0) | null_closure if stream else all_closure | host_closure
-            event_closure[op["event"]] = pre
+            pre = self.stream.get(stream, 0) | self.null if stream else self.all | self.host
+            self.event[op["event"]] = pre
             if not stream:
-                stream_closure[0] = null_closure = pre | (1 << i)
+                self.stream[0] = self.null = pre | (1 << i)
         elif kind == "wait":
             stream = op["stream"]
-            stream_closure[stream] = stream_closure.get(stream, 0) | event_closure.get(op["event"], 0)
-            pre = stream_closure[stream]
+            self.stream[stream] = self.stream.get(stream, 0) | self.event.get(op["event"], 0)
+            pre = self.stream[stream]
         elif kind == "sync":
             if op["event"] is not None:
-                host_closure |= event_closure.get(op["event"], 0)
-            elif op["stream"] is not None and op["stream"]:
-                host_closure |= stream_closure.get(op["stream"], 0)
+                self.host |= self.event.get(op["event"], 0)
+            elif op["stream"]:
+                self.host |= self.stream.get(op["stream"], 0)
             else:
-                host_closure |= all_closure
-            pre = host_closure
+                self.host |= self.all
+            pre = self.host
         else:
-            pre = host_closure
-        before.append(pre)
-        all_closure |= 1 << i
-    return before
+            pre = self.host
+        self.all |= 1 << i
+        return pre
+
+
+def ordering(ops):
+    """For each op, the set of ops that are surely done before it starts, as a bit set."""
+    order = Ordering()
+    return [order.add(i, op) for i, op in enumerate(ops)]
 
 
 def returns_when_done(op):
@@ -464,7 +477,8 @@ def span(place):
 
 def describe_op(op, names):
     if op["kind"] == "read":
-        return "a read from the disk into the GPU" if op["direct"] else "a read from the disk into a pinned buffer"
+        into = "the GPU" if op["direct"] else "managed memory" if op.get("managed") else "a pinned buffer"
+        return f"a read from the disk into {into}"
     what = (("a copy to the GPU" if op["direction"] == "in" else "a copy back from the GPU") if op["kind"] == "copy"
             else f"the kernel {op['name']}")
     return what + (f" in stream {names.get(op['stream'], op['stream'])}" if op["stream"] else " in the default stream")
