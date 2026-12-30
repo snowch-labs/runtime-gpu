@@ -1388,12 +1388,18 @@ def release_memory():
     Numba frees GPU memory late: its memory manager keeps the frees in a queue of its own, and runs them
     only when there are more than 10 or they hold a fifth of the memory. The simulated GPU has 64 MiB,
     so the last frees of each run piled up from run to run, until a program that fits ran out of memory.
-    The collector first frees arrays that a cycle of references holds, as a traceback can."""
+    The collector first frees arrays that a cycle of references holds, as a traceback can.
+
+    A free that the driver refuses must not cost a run its result: it is not the program's error, and the
+    memory stays allocated, so a later run that needs it fails with an out-of-memory error of its own."""
     gc.collect()
     for device in list(driver.driver.devices.values()):
         context = device.primary_context
         if context is not None:
-            context.memory_manager.deallocations.clear()
+            try:
+                context.memory_manager.deallocations.clear()
+            except driver.CudaAPIError as error:
+                print(f"runtime: a free after the run failed: {error}", file=sys.__stderr__)
 
 
 def run_program(source, filename, events=None, transport=None, visible_json=None, driver_version=None, inventory_json="[]",

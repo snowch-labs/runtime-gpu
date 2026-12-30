@@ -312,15 +312,16 @@ fails with `ModelError` and a reason.
  "model": {"link": "PCIe 4.0 x16", "link_gbps": 31.5, "copy_cost_us": 10.0, "pageable_gbps": 20.0,
            "kernel_us": 20.0, "clock_mhz": 1410.0, "cpu_us_per_mb": 200.0, "disk_gbps": 7.0,
            "disk_latency_us": 100.0, "direct_path": false},
- "totalUs": 10255.0,
- "engines": [{"engine": "cpu", "busyUs": 204.8, "idleUs": 10050.2}, {"engine": "to the GPU", "busyUs": 10130.0, "idleUs": 125.0},
-             {"engine": "from the GPU", "busyUs": 0.0, "idleUs": 10255.0}, {"engine": "SMs", "busyUs": 20.0, "idleUs": 10235.0}],
- "gpuWaitedUs": {"cpu": 204.8, "disk": 0.0, "copy": 10030.2, "wait": 0.0},
- "ops": [{"kind": "copy", "line": 9, "startUs": 0.2, "endUs": 10.3, "direction": "in", "bytes": 4096, "stream": 0, "pinned": false},
-         {"kind": "kernel", "line": 10, "startUs": 10235.0, "endUs": 10255.0, "name": "work", "stream": 0}],
+ "totalUs": 10354.8,
+ "engines": [{"engine": "cpu", "busyUs": 204.8, "idleUs": 10150.0}, {"engine": "disk", "busyUs": 0.0, "idleUs": 10354.8},
+             {"engine": "to the GPU", "busyUs": 10130.0, "idleUs": 224.8}, {"engine": "from the GPU", "busyUs": 0.0, "idleUs": 10354.8},
+             {"engine": "SMs", "busyUs": 20.0, "idleUs": 10334.8}],
+ "gpuWaitedUs": {"cpu": 204.8, "disk": 0.0, "copy": 10130.0, "wait": 0.0},
+ "ops": [{"kind": "copy", "line": 9, "startUs": 0.2, "endUs": 10.3, "cpuUs": [0.0, 0.2], "direction": "in", "bytes": 4096, "stream": 0, "pinned": false},
+         {"kind": "kernel", "line": 10, "startUs": 10334.8, "endUs": 10354.8, "name": "work", "stream": 0}],
  "opsCut": false,
  "vary": {"name": "copy_cost_us", "set": 10.0,
-          "values": [{"value": 0.0, "totalUs": 255.0, "engines": [], "gpuWaitedUs": {}}]}}
+          "values": [{"value": 0.0, "totalUs": 354.8, "engines": [], "gpuWaitedUs": {}}]}}
 ```
 
 | Field | Meaning |
