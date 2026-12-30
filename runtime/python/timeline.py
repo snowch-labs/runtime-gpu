@@ -23,7 +23,7 @@ LINKS = {  # one direction, from each generation's specification: 16 lanes, less
 DEFAULTS = {
     "link": "PCIe 4.0 x16",
     "copy_cost_us": 10.0,     # the fixed cost of each copy over the link
-    "pageable_gbps": 20.0,    # the copy inside CPU memory, into the driver's own page-locked buffer
+    "pageable_gbps": 20.0,    # the copy inside CPU memory, into or out of the driver's own page-locked buffer
     "kernel_us": 20.0,        # each launch: a small kernel, launch included; or "cycles": the timing model's cycles at clock_mhz
     "clock_mhz": 1410.0,      # the SM clock of the model GPU in gpgpusim.config
     "cpu_us_per_mb": 200.0,   # prepare(): the CPU's work on each MB of a piece
@@ -176,7 +176,8 @@ class Log:
 
 
 def durations(op, s):
-    """(time on the CPU before the op is handed on, time on its engine), in microseconds."""
+    """(time on the CPU, time on its engine), in microseconds. The CPU's time comes before the op, except for a
+    copy from the GPU, whose bytes the CPU copies out of the driver's buffer after they have arrived."""
     kind = op["kind"]
     if kind == "copy":
         engine = s["copy_cost_us"] + op["bytes"] / (s["link_gbps"] * 1e3)
@@ -312,7 +313,7 @@ def simulate(ops, s):
 
 def blame(ops, times, held, host_spans, gaps):
     """Split the time that the SMs waited by its cause, along the chain of what held each op up: the CPU
-    working (prepare, or the copy of pageable memory into the driver's buffer), a copy running, or a wait."""
+    working (prepare, or the copy of pageable memory into or out of the driver's buffer), a copy running, or a wait."""
     import bisect
     starts = [span[0] for span in host_spans]
     waited = {"cpu": 0.0, "disk": 0.0, "copy": 0.0, "wait": 0.0}

@@ -273,7 +273,8 @@ The model, `runtime/python/timeline.py`:
   `event.synchronize()` and `cuda.synchronize()` work as on a GPU.
 - **A copy** takes `copy_cost_us` plus its bytes over the link. From or to pageable memory the CPU also
   takes its bytes at `pageable_gbps`: to the GPU first, the copy into the driver's own page-locked buffer,
-  and from the GPU after the copy, out of that buffer once the bytes have arrived. The CPU waits until the
+  and from the GPU after the copy, out of that buffer once the bytes have arrived. A real driver can
+  copy in pieces that overlap the copy over the link; the model does one after the other. The CPU waits until the
   copy is done, even when the program asked for it to be asynchronous. An asynchronous copy
   from page-locked memory does not hold up the CPU, in stream 0 too.
 - **A kernel** takes `kernel_us`, or with `kernel_us = 'cycles'` its cycles in the timing model at
@@ -330,7 +331,7 @@ fails with `ModelError` and a reason.
 | `model` | the numbers that the run used |
 | `totalUs` | from the start of the program to the end of its last operation |
 | `engines` | how long each engine worked, and how long it had nothing to do |
-| `gpuWaitedUs` | the time the SMs had nothing to do before a kernel, by its cause: the CPU at work (`prepare`, or the copy of pageable memory into the driver's buffer), a copy running, or a `wait` (an event, or the start). It follows the chain: a kernel that waits for a copy that waits for the CPU counts as waiting for the CPU, for that part |
+| `gpuWaitedUs` | the time the SMs had nothing to do before a kernel, by its cause: the CPU at work (`prepare`, or the copy of pageable memory into or out of the driver's buffer), a copy running, or a `wait` (an event, or the start). It follows the chain: a kernel that waits for a copy that waits for the CPU counts as waiting for the CPU, for that part |
 | `ops` | the first 2,000 copies, kernels, reads and pieces of CPU work, each with its line of the program and its times. A stream is numbered by its first use: 1, 2, ... A copy or read that took the CPU's own time has `cpuUs`, `[start, end]`: for a copy of pageable memory, the copy into the driver's buffer, or out of it after a copy from the GPU; for a read through the CPU, the copy out of the file's cache |
 | `opsCut` | whether there were more |
 | `vary` | with `model.vary`: the value the program set, and for each value the same fields as above |
