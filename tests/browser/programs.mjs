@@ -521,9 +521,19 @@ print(a[0], b[0])
     assert.equal(split.stdout, '2.0 2.0\n');
     assert.deepEqual(split.timelineReport.ops.filter(o => o.kind === 'migrate' && o.direction === 'out').map(o => [o.pages, o.line]),
       [[16, lineOf(two, 's1.synchronize')], [16, lineOf(two, 's2.synchronize')]]);
+    // A page that kernels in two streams wrote moves back only once the CPU has waited for both.
+    // Here the CPU waits first for the stream of the kernel that wrote last.
+    const both = two.replace('twice[1024, 256, s2](b)', 'twice[1024, 256, s2](a)')
+      .replace('s1.synchronize()\ns2.synchronize()', 's2.synchronize()\ns1.synchronize()');
+    assert.notEqual(both, two.replace('twice[1024, 256, s2](b)', 'twice[1024, 256, s2](a)'));
+    const shared = await good(both, {timeline: true});
+    assert.equal(shared.stdout, '4.0 1.0\n');
+    assert.deepEqual(shared.timelineReport.ops.filter(o => o.kind === 'migrate' && o.direction === 'out').map(o => [o.pages, o.line]),
+      [[16, lineOf(both, 's1.synchronize')]]);
     // Managed memory has 64 MiB of its own, taken at the first managed array, so later arrays fit however much
     // memory the CPU has taken since. Before, each array went wherever the heap had room, and above 504 MiB
-    // the simulator does not take an address as GPU memory.
+    // the simulator does not take an address as GPU memory. Each array takes 256 bytes more than its size, so a
+    // fourth of 16 MiB does not fit.
     const arena = more => 'import numpy as np\nfrom numba import cuda\nkept = [cuda.managed_array(16 << 20, np.uint8)]\n' +
       `big = np.ones(440 << 20, np.uint8)\nkept += [cuda.managed_array(16 << 20, np.uint8) for k in range(${more})]\n` +
       'print(len(kept), all(int(a.device_ctypes_pointer.value) + a.nbytes <= 0x1F880000 for a in kept))\n';

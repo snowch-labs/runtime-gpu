@@ -443,7 +443,7 @@ class Managed(unittest.TestCase):
         self.assertFalse(log.waited(third))
         log.sync(line=9)
         self.assertTrue(log.waited(third))
-        # The log's running ordering is the one ordering() gives for the whole run.
+        # What the log says the CPU has waited for is what ordering() gives after the last op, a wait for all.
         self.assertEqual(timeline.ordering(log.ops)[-1], log.order.host)
 
 

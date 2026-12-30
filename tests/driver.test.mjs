@@ -784,6 +784,7 @@ it("T-22a managed memory", async () => {
   assert.ok(taken.every(p => p + 8 * MiB <= 0x1F880000), taken.map(p => p.toString(16)).join());
   assert.equal(s.call("gpu_mem_alloc_managed", s.out, 256, 1), 2);
   const filler = s.m._malloc(256 * MiB);  // the CPU takes far more memory
+  assert.ok(filler, "the CPU's 256 MiB");
   s.ok("gpu_mem_free", taken[3]);
   assert.equal(s.alloc(8 * MiB, "gpu_mem_alloc_managed", 1), taken[3]);
   s.m._free(filler);

@@ -741,7 +741,7 @@ The lab attaches learner hints to 720, 217, 704 and 705 (`L:src/numba-runtime.py
     STATIC_ALLOC_LIMIT (`0x1F880000`, 2.2). Host addresses are below it, so the simulator's global memory holds a
     second copy of the arena at the same address. Taken at the first call, while the heap is small, the arena stays
     below the limit however much memory the program takes later. An arena that would end above the limit, or start
-    below the modules' static data, returns OUT_OF_MEMORY, and so do later calls; a module whose static data would
+    below the modules' static data, returns OUT_OF_MEMORY, and a later call tries again; a module whose static data would
     reach the arena is refused with OUT_OF_MEMORY. The simulator's copy of a block is never freed, but a later block
     at the same address reuses it, so it holds at most the arena's size.
   - The two copies agree because every operation finishes in the call that makes it: before a launch the driver

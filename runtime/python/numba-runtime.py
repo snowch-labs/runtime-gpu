@@ -731,7 +731,7 @@ class ManagedPages:
         self.address, self.size = address, size
         count = -(-size // timeline.PAGE)
         self.home = np.zeros(count, np.int8)
-        self.writer = np.full(count, -1, np.int64)   # the timeline op of the kernel that last wrote each page
+        self.writers = [0] * count   # per page, the timeline ops of the kernels that wrote it, as a bit set
         self.seen = np.zeros(size, np.uint8)     # the bytes as the GPU last had them
         self.before = None
 
@@ -761,6 +761,8 @@ def pages_in(run, buffers, stream, line):
         back = wrote & (block.home == block.GPU)
         out = (out[0] + block.pages(back)[0], out[1] + block.pages(back)[1]) if back.any() else out
         block.home[wrote] = block.CPU
+        for page in np.flatnonzero(wrote):
+            block.writers[page] = 0   # the CPU's bytes replace what the kernels wrote
         block.seen, block.before = now, now
         used = np.zeros(len(block.home), bool)
         for low, high in buffers:
@@ -782,7 +784,8 @@ def pages_written(run, kernel):
     for block in run.managed.values():
         now = block.now()
         if kernel is not None:
-            block.writer[block.changed(now, block.before)] = kernel
+            for page in np.flatnonzero(block.changed(now, block.before)):
+                block.writers[page] |= 1 << kernel
         block.seen = now
 
 
@@ -791,13 +794,15 @@ def pages_out(run, line):
     reads them. Pages of kernels that may still run stay on the GPU."""
     count = nbytes = 0
     for block in run.managed.values():
-        done = np.array([w >= 0 and run.log.waited(int(w)) for w in block.writer], bool)
+        # A page moves back once the CPU has waited for every kernel that wrote it.
+        done = np.array([bool(w) and not w & ~run.log.order.host for w in block.writers], bool)
         back = done & (block.home == block.GPU)
         if back.any():
             pages, size = block.pages(back)
             count, nbytes = count + pages, nbytes + size
         block.home[back] = block.CPU
-        block.writer[done] = -1
+        for page in np.flatnonzero(done):
+            block.writers[page] = 0
     if count:
         run.log.migrate("out", count, nbytes, 0, line)
 
