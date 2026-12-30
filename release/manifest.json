@@ -1,11 +1,1 @@
-{
-  "version": "v0.1.0-rc.6",
-  "title": "GPU runtime v0.1.0-rc.6",
-  "notes": "notes/v0.1.0-rc.6.md",
-  "expect": {
-    "simulator": {
-      "sha256": "bf36a5543e2859195a2869a404c8fda1205a47c3e5384ab50a59682b90ec7bcc",
-      "size": 2593745
-    }
-  }
-}
+null
