@@ -30,9 +30,11 @@ DEFAULTS = {
     "disk_gbps": 7.0,         # the read rate PCIe 4.0 NVMe drives are commonly sold at: a data sheet's figure
     "disk_latency_us": 100.0,  # the fixed cost of each read from the disk
     "direct_path": False,     # read_into_gpu: the model's direct path from the disk into GPU memory
+    "fault_us": 20.0,         # managed memory: the cost of each page that moves on a fault, besides its bytes
 }
 NUMBERS = ("copy_cost_us", "pageable_gbps", "kernel_us", "clock_mhz", "cpu_us_per_mb", "link_gbps", "disk_gbps",
-           "disk_latency_us")
+           "disk_latency_us", "fault_us")
+PAGE = 64 * 1024              # managed memory moves in pages of this size
 MB = 1024 * 1024
 MAX_OPS = 5_000               # operations kept for one run; a longer program gets no timeline and no check
 MAX_REPORTED = 2_000          # operations named in the report
@@ -167,6 +169,12 @@ class Log:
         rw = {"writes": (buffer,)} if direct or buffer else {}
         return self.add(kind="read", bytes=int(nbytes), direct=bool(direct), stream=0, file=file, line=line, **rw)
 
+    def migrate(self, direction, pages, nbytes, stream, line):
+        """Pages of managed memory that move: "in" to the GPU before a kernel in `stream` can use them, "out" to
+        the CPU after the CPU waited for the kernels that wrote them."""
+        return self.add(kind="migrate", direction=direction, pages=int(pages), bytes=int(nbytes),
+                        stream=int(stream), line=line)
+
     def record(self, event, stream, line):
         return self.add(kind="record", event=int(event), stream=int(stream), line=line)
 
@@ -195,6 +203,8 @@ def durations(op, s):
         return 0.0, s["kernel_us"]
     if kind == "cpu":
         return op["bytes"] / MB * s["cpu_us_per_mb"], 0.0
+    if kind == "migrate":
+        return 0.0, op["pages"] * s["fault_us"] + op["bytes"] / (s["link_gbps"] * 1e3)
     if kind == "read":
         # Through the CPU, the bytes come into the CPU's own cache of the file, and the CPU then copies them
         # into the program's memory. On the direct path the disk writes into GPU memory over the link.
@@ -249,7 +259,8 @@ def simulate(ops, s):
             start = host
             cpu_work(durations(op, s)[0], i)
             times[i] = (start, host)
-        elif kind in ("copy", "kernel"):
+        elif kind in ("copy", "kernel") or kind == "migrate" and op["direction"] == "in":
+            # Pages that move to the GPU hold up the kernel after them in the stream, as a copy would.
             stream = op["stream"]
             staging, work = durations(op, s)
             # To the GPU, the CPU first copies the bytes into the driver's buffer. From the GPU, it copies them out
@@ -257,7 +268,7 @@ def simulate(ops, s):
             back = kind == "copy" and op["direction"] == "out"
             if not back:
                 cpu_work(staging, i)
-            engine = ENGINE[op["direction"]] if kind == "copy" else "SMs"
+            engine = "SMs" if kind == "kernel" else ENGINE[op["direction"]]
             ready, before = ready_for(stream), engine_last[engine]
             start = max(host, end(ready), end(before))
             held[i] = None if start == 0 else "host" if start == host else ready if end(ready) >= end(before) else before
@@ -273,6 +284,15 @@ def simulate(ops, s):
                 host_waits(i)   # in this model a copy from pageable memory always waits
             if back:
                 cpu_work(staging, i)
+        elif kind == "migrate":
+            # Pages that move to the CPU: the CPU touches them after its wait, and waits for them.
+            _, work = durations(op, s)
+            start = max(host, end(engine_last["from the GPU"]))
+            held[i] = "host"
+            times[i] = (start, start + work)
+            busy["from the GPU"] += work
+            engine_last["from the GPU"] = i
+            host_waits(i)
         elif kind == "read":
             # The program waits for a read, on either route. A read is in no stream: like the call it stands
             # for, it does not wait for the GPU's earlier work, so a program has to wait for that itself.
@@ -348,7 +368,7 @@ def blame(ops, times, held, host_spans, gaps):
             inside = max(lo, start)
             if hi > inside:
                 kind = ops[i]["kind"]
-                waited[{"copy": "copy", "cpu": "cpu", "read": "disk"}.get(kind, "wait")] += hi - inside
+                waited[{"copy": "copy", "migrate": "copy", "cpu": "cpu", "read": "disk"}.get(kind, "wait")] += hi - inside
             if start > lo:
                 work.append((lo, min(start, hi), held[i] if ops[i]["kind"] != "cpu" else "host"))
     return waited
@@ -364,7 +384,7 @@ def ordering(ops):
     event_closure = {}
     for i, op in enumerate(ops):
         kind = op["kind"]
-        if kind in ("copy", "kernel"):
+        if kind in ("copy", "kernel") or kind == "migrate" and op["direction"] == "in":
             stream = op["stream"]
             if stream:
                 pre = stream_closure.get(stream, 0) | null_closure | host_closure
@@ -376,7 +396,7 @@ def ordering(ops):
                 null_closure = mine
             if kind == "copy" and returns_when_done(op):
                 host_closure |= mine
-        elif kind == "read":
+        elif kind in ("read", "migrate"):
             pre = host_closure
             host_closure |= pre | (1 << i)
         elif kind == "record":
@@ -482,6 +502,9 @@ def summary(ops, s):
     return result, {"totalUs": total, "engines": engines, "gpuWaitedUs": result["waited"]}
 
 
+SHOWN = ("copy", "kernel", "cpu", "read", "migrate")   # the kinds that a report names
+
+
 def report(log, settings):
     """The timelineReport of a run."""
     if log.too_long:
@@ -491,7 +514,7 @@ def report(log, settings):
     names = stream_names(log.ops)
     shown = []
     for i, (op, (start, end)) in enumerate(zip(log.ops, result["times"])):
-        if op["kind"] not in ("copy", "kernel", "cpu", "read"):
+        if op["kind"] not in SHOWN:
             continue
         if len(shown) == MAX_REPORTED:
             break
@@ -504,11 +527,15 @@ def report(log, settings):
             entry.update(name=op["name"], stream=names.get(op["stream"], 0))
         elif op["kind"] == "read":
             entry.update(bytes=op["bytes"], file=op["file"], route="direct" if op["direct"] else "cpu")
+        elif op["kind"] == "migrate":
+            entry.update(direction=op["direction"], bytes=op["bytes"], pages=op["pages"])
+            if op["direction"] == "in":
+                entry["stream"] = names.get(op["stream"], 0)
         else:
             entry.update(bytes=op["bytes"])
         shown.append(entry)
     out = {"version": 1, "model": stated(s), **head, "ops": shown,
-           "opsCut": sum(op["kind"] in ("copy", "kernel", "cpu", "read") for op in log.ops) > MAX_REPORTED}
+           "opsCut": sum(op["kind"] in SHOWN for op in log.ops) > MAX_REPORTED}
     vary = object.__getattribute__(settings, "_vary")
     if vary:
         name, start, stop, steps = vary

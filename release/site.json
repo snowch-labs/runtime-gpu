@@ -1,6 +1,6 @@
 {
   "runtime": "runtime-gpu",
-  "version": "v0.1.0-rc.6",
+  "version": "v0.1.0-rc.7",
   "repository": "snowch-labs/runtime-gpu",
   "origin": "https://snowch-labs.github.io/",
   "folder": "runtime-gpu/",

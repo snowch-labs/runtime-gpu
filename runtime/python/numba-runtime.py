@@ -634,7 +634,8 @@ HEAP_SPAN = 0x20000000
 
 
 def pointer_device(pointer):
-    return (int(pointer) - HEAP_START) // HEAP_SPAN
+    """The device whose memory holds an address, or None: managed memory is at a host address."""
+    return (int(pointer) - HEAP_START) // HEAP_SPAN if int(pointer) >= HEAP_START else None
 
 
 class Run:
@@ -668,6 +669,7 @@ class Run:
         self.launch_buffers = None  # while a launch prepares: buffers that its arguments use
         self.launch_op = None      # the log's index of the launch in progress
         self.reads = []            # diskReport: each read from the simulated disk
+        self.managed = {}          # managed block's address -> ManagedPages, for the timeline
 
     def line(self):
         """The line of the program that made the call in progress."""
@@ -716,6 +718,84 @@ class Run:
 
     def buffer(self, pointer):
         return self.buffers.get(int(pointer), 0)
+
+
+class ManagedPages:
+    """Where the timeline's model keeps each page (timeline.PAGE) of one managed block. The model sees the CPU
+    write a page when its bytes changed since the GPU last had them, and assumes that the CPU reads the pages
+    that kernels wrote once it has waited for them. It cannot see the CPU read a page, or write the same bytes."""
+    UNTOUCHED, CPU, GPU = 0, 1, 2
+
+    def __init__(self, address, size):
+        self.address, self.size = address, size
+        count = -(-size // timeline.PAGE)
+        self.home = np.zeros(count, np.int8)
+        self.written = np.zeros(count, bool)     # written by a kernel since the CPU last waited
+        self.seen = np.zeros(size, np.uint8)     # the bytes as the GPU last had them
+        self.before = None
+
+    def now(self):
+        return np.ctypeslib.as_array((ctypes.c_ubyte * self.size).from_address(self.address)).copy()
+
+    def changed(self, a, b):
+        """The pages in which two copies of the block differ."""
+        pad = len(self.home) * timeline.PAGE - self.size
+        diff = np.concatenate([a != b, np.zeros(pad, bool)])
+        return diff.reshape(len(self.home), timeline.PAGE).any(axis=1)
+
+    def pages(self, mask):
+        """(pages, bytes) of a set of pages; the last page holds only the block's own bytes."""
+        count = int(mask.sum())
+        nbytes = count * timeline.PAGE - (timeline.PAGE * len(self.home) - self.size if mask[-1] else 0)
+        return count, nbytes
+
+
+def pages_in(run, buffers, stream, line):
+    """Before a kernel: pages that the CPU wrote come to the CPU first, if they were on the GPU; then the pages
+    of the managed arrays that the kernel gets move to the GPU, if they are on the CPU."""
+    out = into = (0, 0)
+    for block in run.managed.values():
+        now = block.now()
+        wrote = block.changed(now, block.seen)
+        back = wrote & (block.home == block.GPU)
+        out = (out[0] + block.pages(back)[0], out[1] + block.pages(back)[1]) if back.any() else out
+        block.home[wrote] = block.CPU
+        block.seen, block.before = now, now
+        used = np.zeros(len(block.home), bool)
+        for low, high in buffers:
+            low, high = max(low, block.address), min(high, block.address + block.size)
+            if low < high:
+                used[(low - block.address) // timeline.PAGE:(high - block.address - 1) // timeline.PAGE + 1] = True
+        moving = used & (block.home == block.CPU)
+        if moving.any():
+            into = (into[0] + block.pages(moving)[0], into[1] + block.pages(moving)[1])
+        block.home[used] = block.GPU
+    if out[0]:
+        run.log.migrate("out", out[0], out[1], 0, line)
+    if into[0]:
+        run.log.migrate("in", into[0], into[1], stream, line)
+
+
+def pages_written(run):
+    """After a kernel: the pages it changed."""
+    for block in run.managed.values():
+        now = block.now()
+        block.written |= block.changed(now, block.before)
+        block.seen = now
+
+
+def pages_out(run, line):
+    """After the CPU waited: the pages that kernels wrote move to the CPU, which reads them."""
+    count = nbytes = 0
+    for block in run.managed.values():
+        back = block.written & (block.home == block.GPU)
+        if back.any():
+            pages, size = block.pages(back)
+            count, nbytes = count + pages, nbytes + size
+        block.home[back] = block.CPU
+        block.written[:] = False
+    if count:
+        run.log.migrate("out", count, nbytes, 0, line)
 
 
 def device_pointer(value):
@@ -806,17 +886,19 @@ def observe(name, call):
             return call(pointer)
         ctypes.cast(pointer, ctypes.POINTER(ctypes.c_int))[0] = RUN.driver_version
 
-    def alloc(pointer, size):
+    def alloc(pointer, size, *flags):
         if RUN is None:
-            return call(pointer, size)
+            return call(pointer, size, *flags)
         buffer = RUN.next_buffer
-        result = RUN.span("allocateSim", lambda: call(pointer, size + GUARD_BYTES),
+        result = RUN.span("allocateSim", lambda: call(pointer, size + GUARD_BYTES, *flags),
                           {"buffer": buffer, "bytes": size})
         RUN.next_buffer += 1
         address = device_pointer(pointer._obj)
         RUN.buffers[address] = buffer
         RUN.sizes[address] = size
         set_guard(address, size)
+        if flags and size:   # cuMemAllocManaged
+            RUN.managed[address] = ManagedPages(address, size)
         return result
 
     def free(pointer):
@@ -824,6 +906,7 @@ def observe(name, call):
         if RUN is not None:
             RUN.buffers.pop(device_pointer(pointer), None)
             RUN.sizes.pop(device_pointer(pointer), None)
+            RUN.managed.pop(device_pointer(pointer), None)
         return result
 
     def upload(target, source, size, *stream):
@@ -887,6 +970,8 @@ def observe(name, call):
                 if devicearray.is_cuda_ndarray(value) and value.device_ctypes_pointer.value:
                     low = value.device_ctypes_pointer.value
                     buffers.add((low, low + max(1, value.nbytes)))
+            if RUN.managed:
+                pages_in(RUN, buffers, handle(args[8]), RUN.line())
             RUN.launch_op = RUN.log.kernel(kernel.py_func.__name__ if kernel else "kernel", handle(args[8]),
                                            buffers, RUN.line())
         try:
@@ -901,7 +986,21 @@ def observe(name, call):
                                "Call the function outside the if or the loop, where all threads of the warp come, "
                                "or give it a mask of only the threads that come together.") from None
         check_guards()
+        if RUN.log is not None and RUN.managed:
+            pages_written(RUN)
         return result
+
+    def synced(record):
+        """A wait of the CPU: after it, the CPU reads the pages that kernels wrote."""
+        def wrapped(*args):
+            result = call(*args)
+            if RUN is not None and RUN.log is not None:
+                line = RUN.line()
+                record(RUN.log, line, *args)
+                if RUN.managed:
+                    pages_out(RUN, line)
+            return result
+        return wrapped
 
     def enable_peer(*args):
         global _peer_enabled
@@ -913,12 +1012,12 @@ def observe(name, call):
         result = call(target, source, size, *stream)
         if RUN is not None and RUN.transport is not None and size:
             to, source_device = pointer_device(device_pointer(target)), pointer_device(device_pointer(source))
-            if to != source_device:
+            if to != source_device and None not in (to, source_device):
                 RUN.transport.record(RUN.visible.index(source_device), RUN.visible.index(to), size)
         return result
 
     return {"cuDriverGetVersion": report_driver_version,
-            "cuMemAlloc_v2": alloc, "cuMemAlloc": alloc,
+            "cuMemAlloc_v2": alloc, "cuMemAlloc": alloc, "cuMemAllocManaged": alloc,
             "cuCtxEnablePeerAccess": enable_peer,
             "cuMemcpyDtoD_v2": peer_copy, "cuMemcpyDtoD": peer_copy,
             "cuMemcpyDtoDAsync_v2": peer_copy, "cuMemcpyDtoDAsync": peer_copy,
@@ -931,9 +1030,9 @@ def observe(name, call):
             "cuMemFreeHost": host_free, "cuMemHostUnregister": host_free,
             "cuEventRecord": logged(lambda log, line, event, stream: log.record(handle(event), handle(stream), line)),
             "cuStreamWaitEvent": logged(lambda log, line, stream, event, flags: log.wait(handle(stream), handle(event), line)),
-            "cuStreamSynchronize": logged(lambda log, line, stream: log.sync(line, stream=handle(stream))),
-            "cuEventSynchronize": logged(lambda log, line, event: log.sync(line, event=handle(event))),
-            "cuCtxSynchronize": logged(lambda log, line: log.sync(line)),
+            "cuStreamSynchronize": synced(lambda log, line, stream: log.sync(line, stream=handle(stream))),
+            "cuEventSynchronize": synced(lambda log, line, event: log.sync(line, event=handle(event))),
+            "cuCtxSynchronize": synced(lambda log, line: log.sync(line)),
             "cuEventElapsedTime": elapsed,
             "cuMemFree_v2": free, "cuMemFree": free,
             "cuLaunchKernel": launch, "cuLaunchCooperativeKernel": launch}.get(name, call)
@@ -1092,7 +1191,7 @@ def observed_launch(self, args, griddim, blockdim, stream=0, sharedmem=0):
     device = cuda.get_current_device().id
     if any(
             devicearray.is_cuda_ndarray(arg) and arg.device_ctypes_pointer.value
-            and pointer_device(arg.device_ctypes_pointer.value) != RUN.visible[device] for arg in args):
+            and pointer_device(arg.device_ctypes_pointer.value) not in (None, RUN.visible[device]) for arg in args):
         raise ValueError("Kernel arguments must belong to the selected device. "
                          "Copy data into an array on that device before launching.")
     compile_id = getattr(self, "_lab_compile_id", None) or RUN.compiles

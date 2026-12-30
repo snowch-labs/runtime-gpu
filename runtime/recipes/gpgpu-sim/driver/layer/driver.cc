@@ -44,6 +44,14 @@ constexpr size_t kHeapStart = 0xC0000000u;        // GLOBAL_HEAP_START (2.2)
 constexpr size_t kSlotSpan = 0x20000000u;         // address range per slot
 constexpr size_t kPoolBytes = 64u << 20;          // 64 MiB per slot (3.5)
 constexpr size_t kGranule = 256;                  // allocation unit (3.5)
+// Managed memory lives at host addresses, which the simulator treats as global
+// memory only below its static-allocation limit (STATIC_ALLOC_LIMIT, 2.2).
+constexpr size_t kStaticAllocLimit = 0xC0000000u - (80ull * 2048 * 16384 + 80ull * 96 * 1024);
+#ifdef __EMSCRIPTEN__
+constexpr bool kManaged = true;
+#else  // Linux: host addresses are far above that limit, so there is no managed memory (O-33).
+constexpr bool kManaged = false;
+#endif
 constexpr int kDriverVersion = 12020;             // O-4
 constexpr int kDefaultCooperativeBlocks = 80;     // O-19
 constexpr unsigned kMaxBlockThreads = 1024;
@@ -76,6 +84,7 @@ enum {
   ATTR_LOCAL_L1_CACHE_SUPPORTED = 80,
   ATTR_MAX_SHARED_MEMORY_PER_MULTIPROCESSOR = 81,
   ATTR_MAX_REGISTERS_PER_MULTIPROCESSOR = 82,
+  ATTR_MANAGED_MEMORY = 83,
   ATTR_SINGLE_TO_DOUBLE_PRECISION_PERF_RATIO = 87,
   ATTR_COOPERATIVE_LAUNCH = 95,
   ATTR_MAX_SHARED_MEMORY_PER_BLOCK_OPTIN = 97,
@@ -112,6 +121,7 @@ enum {
   PATTR_MAPPED = 13,
 };
 constexpr unsigned kMemoryTypeDevice = 2;
+constexpr unsigned kMemAttachGlobal = 1, kMemAttachHost = 2;  // cuMemAllocManaged flags
 
 constexpr unsigned kHostAllocDeviceMap = 2;   // also the registration flag
 constexpr unsigned kContextFlagsMask = 0xff;
@@ -158,6 +168,7 @@ struct Allocation {
   size_t rounded;    // charged to the pool
   size_t requested;  // reported by gpu_mem_get_address_range (O-17)
   Context *owner;
+  bool managed = false;  // gpu_mem_alloc_managed: host memory at the same address
 };
 
 struct Stream {
@@ -439,7 +450,41 @@ void release_allocation(size_t base) {
   Allocation a = it->second;
   g_allocations.erase(it);
   a.owner->allocations.erase(base);
+  if (a.managed) {
+    device_zero(base, a.rounded);  // a later block at this address starts clean
+    free((void *)base);
+    return;
+  }
   pool_give(slot_of(base), base, a.rounded);
+}
+
+// Managed memory (O-33). A block is host memory, and the simulator's global
+// memory holds a copy at the same address. Every launch and copy finishes in
+// the call that makes it, so the copies agree if the driver brings the
+// simulator's copy up to date before each operation that reads it, and the
+// host's after each operation that may write it.
+bool has_managed() {
+  for (auto &entry : g_allocations)
+    if (entry.second.managed) return true;
+  return false;
+}
+
+// The managed blocks that [address, address + bytes) touches, or all of them.
+template <typename Each>
+void each_managed(size_t address, size_t bytes, bool all, Each each) {
+  for (auto &entry : g_allocations) {
+    Allocation &a = entry.second;
+    if (!a.managed) continue;
+    if (all || (address < a.base + a.requested && a.base < address + bytes)) each(a);
+  }
+}
+
+void managed_to_device(size_t address, size_t bytes, bool all = false) {
+  each_managed(address, bytes, all, [](Allocation &a) { device_write(a.base, (const void *)a.base, a.requested); });
+}
+
+void managed_to_host(size_t address, size_t bytes, bool all = false) {
+  each_managed(address, bytes, all, [](Allocation &a) { device_read((void *)a.base, a.base, a.requested); });
 }
 
 // --------------------------------------------------------- contexts
@@ -1042,6 +1087,14 @@ int load_module(sim_module *out, const void *image, unsigned num_options,
   m->static_end = std::max(end, m->static_start);
   // Advance the shared cursor past this module (4.2 step 4).
   size_t next = round_up(m->static_end, kGranule);
+  // Static data and managed blocks share the simulator's low addresses: a
+  // module whose data would reach a managed block is refused (O-33).
+  for (auto &entry : g_allocations)
+    if (entry.second.managed && entry.first < next) {
+      delete m;
+      write_log(error_log, error_size, "The module's static data would overlap managed memory.");
+      return SIM_OUT_OF_MEMORY;
+    }
   g_base_table->alloc_global(next - g_base_table->get_global_next());
   read_header(ptx, m);
   select_header(m);
@@ -1158,9 +1211,9 @@ int timed_launch(kernel_info_t *kernel, unsigned registers, unsigned blocks_per_
   return split_warp ? SIM_NOT_SUPPORTED : SIM_SUCCESS;
 }
 
-int launch(sim_function function, unsigned gx, unsigned gy, unsigned gz,
-           unsigned bx, unsigned by, unsigned bz, unsigned shared_bytes,
-           sim_stream stream, void **params, void **extra, bool cooperative) {
+int launch_now(sim_function function, unsigned gx, unsigned gy, unsigned gz,
+               unsigned bx, unsigned by, unsigned bz, unsigned shared_bytes,
+               sim_stream stream, void **params, void **extra, bool cooperative) {
   if (!g_initialized) return SIM_NOT_INITIALIZED;
   // 1. Handles.
   Function *f = (Function *)function;
@@ -1240,6 +1293,19 @@ int launch(sim_function function, unsigned gx, unsigned gy, unsigned gz,
   return split_warp ? SIM_NOT_SUPPORTED : SIM_SUCCESS;  // O-18
 }
 
+// A kernel may use any managed block: the simulator's copies are brought up to
+// date before it, and the host's after it (O-33).
+int launch(sim_function function, unsigned gx, unsigned gy, unsigned gz,
+           unsigned bx, unsigned by, unsigned bz, unsigned shared_bytes,
+           sim_stream stream, void **params, void **extra, bool cooperative) {
+  if (!g_initialized || !has_managed())
+    return launch_now(function, gx, gy, gz, bx, by, bz, shared_bytes, stream, params, extra, cooperative);
+  managed_to_device(0, 0, true);
+  int result = launch_now(function, gx, gy, gz, bx, by, bz, shared_bytes, stream, params, extra, cooperative);
+  managed_to_host(0, 0, true);
+  return result;
+}
+
 // --------------------------------------------------------------- copies
 
 int check_copy_context() {
@@ -1251,7 +1317,9 @@ int copy_to_device(size_t target, const void *source, size_t bytes) {
   if (int r = check_copy_context()) return r;
   if (!bytes) return SIM_SUCCESS;
   if (!source || !valid_range(target, bytes)) return SIM_INVALID_VALUE;
+  managed_to_device(target, bytes);
   device_write(target, source, bytes);
+  managed_to_host(target, bytes);
   return SIM_SUCCESS;
 }
 
@@ -1259,6 +1327,7 @@ int copy_to_host(void *target, size_t source, size_t bytes) {
   if (int r = check_copy_context()) return r;
   if (!bytes) return SIM_SUCCESS;
   if (!target || !valid_range(source, bytes)) return SIM_INVALID_VALUE;
+  managed_to_device(source, bytes);
   device_read(target, source, bytes);
   return SIM_SUCCESS;
 }
@@ -1274,7 +1343,10 @@ int copy_on_device(size_t target, size_t source, size_t bytes) {
     Context *dst = owner_of(target), *src = owner_of(source);
     if (!dst || !src || !dst->peers.count(src)) return SIM_PEER_ACCESS_NOT_ENABLED;
   }
+  managed_to_device(source, bytes);
+  managed_to_device(target, bytes);
   device_copy(target, source, bytes);
+  managed_to_host(target, bytes);
   return SIM_SUCCESS;
 }
 
@@ -1282,7 +1354,9 @@ int fill(size_t target, unsigned char value, size_t bytes) {
   if (int r = check_copy_context()) return r;
   if (!bytes) return SIM_SUCCESS;
   if (!valid_range(target, bytes)) return SIM_INVALID_VALUE;
+  managed_to_device(target, bytes);
   device_fill(target, value, bytes);
+  managed_to_host(target, bytes);
   return SIM_SUCCESS;
 }
 
@@ -1413,6 +1487,7 @@ int gpu_device_get_attribute(int *value, int attribute, int device) {
       break;
     case ATTR_MAX_THREADS_PER_MULTI_PROCESSOR: v = g_gpu->threads_per_core(); break;
     case ATTR_UNIFIED_ADDRESSING: v = 1; break;
+    case ATTR_MANAGED_MEMORY: v = kManaged; break;  // O-33
     case ATTR_COMPUTE_CAPABILITY_MAJOR: v = g_gpu->compute_capability_major(); break;
     case ATTR_COMPUTE_CAPABILITY_MINOR: v = g_gpu->compute_capability_minor(); break;
     case ATTR_GLOBAL_L1_CACHE_SUPPORTED: v = 1; break;
@@ -1688,8 +1763,31 @@ int gpu_mem_alloc(sim_devptr *address, size_t bytes) {
   return SIM_SUCCESS;
 }
 
-int gpu_mem_alloc_managed(sim_devptr *, size_t, unsigned int) {
-  return g_initialized ? SIM_NOT_SUPPORTED : SIM_NOT_INITIALIZED;
+int gpu_mem_alloc_managed(sim_devptr *address, size_t bytes, unsigned int flags) {
+  if (!g_initialized) return SIM_NOT_INITIALIZED;
+  if (!kManaged) return SIM_NOT_SUPPORTED;
+  Context *ctx = usable_current();
+  if (!ctx) return SIM_INVALID_CONTEXT;
+  if (!address || !bytes) return SIM_INVALID_VALUE;
+  if (flags != kMemAttachGlobal && flags != kMemAttachHost) return SIM_INVALID_VALUE;
+  if (bytes > kPoolBytes) return SIM_OUT_OF_MEMORY;
+  size_t rounded = round_up(bytes, kGranule);
+  void *p = aligned_alloc(kGranule, rounded);
+  if (!p) return SIM_OUT_OF_MEMORY;
+  size_t base = (size_t)p;
+  // The simulator must see the block as global memory, above every module's
+  // static data (O-33).
+  if (base < round_up(g_base_table->get_global_next(), kGranule) || base + rounded > kStaticAllocLimit) {
+    free(p);
+    return SIM_OUT_OF_MEMORY;
+  }
+  memset(p, 0, rounded);  // as gpu_mem_alloc (O-24)
+  device_zero(base, rounded);
+  g_allocations[base] = Allocation{base, rounded, bytes, ctx, true};
+  ctx->allocations.insert(base);
+  g_reset_freed.erase(base);
+  *address = (sim_devptr)base;
+  return SIM_SUCCESS;
 }
 
 int gpu_mem_free(sim_devptr address) {
@@ -1730,14 +1828,14 @@ int gpu_pointer_get_attribute(void *data, unsigned int attribute, sim_devptr add
     case PATTR_MEMORY_TYPE: *(unsigned *)data = kMemoryTypeDevice; break;
     case PATTR_DEVICE_POINTER: *(sim_devptr *)data = address; break;
     case PATTR_DEVICE_ORDINAL: {
-      int ordinal = ordinal_of(slot_of(a->base));
+      int ordinal = ordinal_of(a->managed ? a->owner->slot : slot_of(a->base));
       if (ordinal < 0) return SIM_INVALID_VALUE;
       *(int *)data = ordinal;
       break;
     }
     case PATTR_RANGE_START_ADDR: *(sim_devptr *)data = (sim_devptr)a->base; break;
     case PATTR_RANGE_SIZE: *(size_t *)data = a->requested; break;
-    case PATTR_IS_MANAGED:
+    case PATTR_IS_MANAGED: *(int *)data = a->managed; break;
     case PATTR_MAPPED: *(int *)data = 0; break;
     default: return SIM_NOT_SUPPORTED;
   }

@@ -282,6 +282,17 @@ The model, `runtime/python/timeline.py`:
 - **CPU work** is `model.prepare(array)`: it stands for the CPU's work on one piece, such as reading and
   unpacking it, and takes `cpu_us_per_mb` for each MB of the array. It does nothing to the array. It is the
   runtime's own call and is not on a real machine.
+- **Managed memory** (`cuda.managed_array`) moves in pages of 64 KB, and each page that moves takes
+  `fault_us` plus its bytes over the link. Before a kernel, the pages of the managed arrays that it gets move
+  to the GPU, if they are on the CPU, on the engine that copies to the GPU and in the kernel's stream, so the
+  kernel waits for them. After the CPU waits (`cuda.synchronize()`, or a stream's or an event's
+  `synchronize()`), the pages that kernels wrote move back to the CPU, which waits for them. A page that the
+  CPU changed while it was on the GPU moves back before the next kernel. The model sees a change as bytes
+  that differ from the GPU's copy, and it cannot see the CPU read a page: it counts every page that a kernel
+  wrote as read after the wait, and a write of the same bytes as no write. A real GPU moves a page when the
+  CPU or a kernel first touches it, may move more than one page at a time, and can be told to move pages
+  ahead of use; Numba has no call for that. The simulator itself keeps the CPU's and the GPU's copies equal
+  at every launch, copy and fill, so a program gives the same results with or without the timeline.
 - `cuda.event_elapsed_time` gives the modelled time between two events.
 
 A program sets the numbers in the module `gpu_model`, or in the name a course gives it with
@@ -295,6 +306,7 @@ model.pageable_gbps = 20      # the copy inside CPU memory
 model.kernel_us = 20          # or 'cycles'
 model.clock_mhz = 1410        # the SM clock of gpgpusim.config
 model.cpu_us_per_mb = 200     # prepare()
+model.fault_us = 20           # each page of managed memory that moves
 model.vary('copy_cost_us', 0, 50, steps=11)
 ```
 
@@ -307,13 +319,13 @@ fails with `ModelError` and a reason.
 `model.vary(name, start, stop, steps)` asks for the timeline again for `steps` values of one number, from
 `start` to `stop`, from the same record of operations: the simulator runs the program once.
 `name` is one of `copy_cost_us`, `pageable_gbps`, `kernel_us`, `clock_mhz`, `cpu_us_per_mb`, `link_gbps`,
-`disk_gbps` and `disk_latency_us`; `steps` is 2 to 101.
+`disk_gbps`, `disk_latency_us` and `fault_us`; `steps` is 2 to 101.
 
 ```json
 {"version": 1,
  "model": {"link": "PCIe 4.0 x16", "link_gbps": 31.5, "copy_cost_us": 10.0, "pageable_gbps": 20.0,
            "kernel_us": 20.0, "clock_mhz": 1410.0, "cpu_us_per_mb": 200.0, "disk_gbps": 7.0,
-           "disk_latency_us": 100.0, "direct_path": false},
+           "disk_latency_us": 100.0, "direct_path": false, "fault_us": 20.0},
  "totalUs": 10354.8,
  "engines": [{"engine": "cpu", "busyUs": 204.8, "idleUs": 10150.0}, {"engine": "disk", "busyUs": 0.0, "idleUs": 10354.8},
              {"engine": "to the GPU", "busyUs": 10130.0, "idleUs": 224.8}, {"engine": "from the GPU", "busyUs": 0.0, "idleUs": 10354.8},
@@ -331,8 +343,8 @@ fails with `ModelError` and a reason.
 | `model` | the numbers that the run used |
 | `totalUs` | from the start of the program to the end of its last operation |
 | `engines` | how long each engine worked, and how long it had nothing to do |
-| `gpuWaitedUs` | the time the SMs had nothing to do before a kernel, by its cause: the CPU at work (`prepare`, or the copy of pageable memory into or out of the driver's buffer), a copy running, or a `wait` (an event, or the start). It follows the chain: a kernel that waits for a copy that waits for the CPU counts as waiting for the CPU, for that part |
-| `ops` | the first 2,000 copies, kernels, reads and pieces of CPU work, each with its line of the program and its times. A stream is numbered by its first use: 1, 2, ... A copy or read that took the CPU's own time has `cpuUs`, `[start, end]`: for a copy of pageable memory, the copy into the driver's buffer, or out of it after a copy from the GPU; for a read through the CPU, the copy out of the file's cache |
+| `gpuWaitedUs` | the time the SMs had nothing to do before a kernel, by its cause: the CPU at work (`prepare`, or the copy of pageable memory into or out of the driver's buffer), a copy running (pages of managed memory that move count as a copy), or a `wait` (an event, or the start). It follows the chain: a kernel that waits for a copy that waits for the CPU counts as waiting for the CPU, for that part |
+| `ops` | the first 2,000 copies, kernels, reads, pieces of CPU work and moves of managed pages, each with its line of the program and its times. A stream is numbered by its first use: 1, 2, ... A copy or read that took the CPU's own time has `cpuUs`, `[start, end]`: for a copy of pageable memory, the copy into the driver's buffer, or out of it after a copy from the GPU; for a read through the CPU, the copy out of the file's cache. A move of managed pages has `kind` `"migrate"`, `direction` (`"in"` to the GPU, with its `stream`, or `"out"` to the CPU), `pages` and `bytes`; its line is that of the kernel, or of the wait or the kernel after which the pages move back |
 | `opsCut` | whether there were more |
 | `vary` | with `model.vary`: the value the program set, and for each value the same fields as above |
 | `missingWaits` | the first 16 pairs of lines, with a missing wait. See below |
@@ -353,7 +365,8 @@ nothing. What it does not find:
   pageable memory goes through the driver's buffer and leaves them at once, so it is never reported;
 - a copy to the GPU from pageable memory counts as reaching the GPU only in its stream's order, as on a GPU,
   though in this model the CPU waits for it;
-- copies between two places in GPU memory, and between two GPUs: they are not on the timeline at all.
+- copies between two places in GPU memory, and between two GPUs: they are not on the timeline at all;
+- the CPU using managed memory while a kernel that uses it may still run.
 
 A use is the bytes that an operation touches: the bytes of a copy on the GPU, and on the CPU for pinned
 memory, the bytes that a read from the disk fills, and all the bytes of each array a kernel gets. So pieces of one array that do not overlap can be in different streams without a wait.

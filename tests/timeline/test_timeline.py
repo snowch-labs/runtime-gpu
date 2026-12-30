@@ -379,6 +379,56 @@ class Review(unittest.TestCase):
         self.assertEqual([len(r["ops"]), r["opsCut"]], [1, False])
 
 
+class Managed(unittest.TestCase):
+    """Pages of managed memory that move, as numba-runtime.py logs them."""
+
+    def turns(self, steps=2):
+        log = timeline.Log()
+        for k in range(steps):
+            log.migrate("in", 64, 4 * MB, S1, line=4)
+            log.kernel("work", S1, [(0, 4 * MB)], line=4)
+            log.sync(line=5)
+            log.migrate("out", 64, 4 * MB, 0, line=5)
+        return log
+
+    def test_pages_cost_a_fault_each_and_their_bytes_over_the_link(self):
+        s = model(fault_us=20, link=32.0)
+        ops = timeline.report(self.turns(1), s)["ops"]
+        self.assertEqual([(o["kind"], o.get("direction")) for o in ops],
+                         [("migrate", "in"), ("kernel", None), ("migrate", "out")])
+        move = 64 * 20 + 4 * MB / 32e3
+        self.assertAlmostEqual(ops[0]["endUs"], move)
+        self.assertAlmostEqual(ops[1]["startUs"], move)    # the kernel waits for its pages
+        self.assertAlmostEqual(ops[2]["startUs"], ops[1]["endUs"])
+        self.assertAlmostEqual(ops[2]["endUs"] - ops[2]["startUs"], move)
+        self.assertEqual((ops[0]["pages"], ops[0]["bytes"], ops[0]["stream"]), (64, 4 * MB, 1))
+        self.assertNotIn("stream", ops[2])
+
+    def test_the_cpu_waits_for_pages_that_come_back(self):
+        log = self.turns(1)
+        log.cpu(MB, line=6)
+        report = timeline.report(log, model(fault_us=20, cpu_us_per_mb=100))
+        self.assertAlmostEqual(report["ops"][3]["startUs"], report["ops"][2]["endUs"])
+        self.assertAlmostEqual(report["totalUs"], report["ops"][2]["endUs"] + 100)
+
+    def test_the_sms_waiting_for_pages_count_as_copies(self):
+        waited = timeline.report(self.turns(2), model(fault_us=20))["gpuWaitedUs"]
+        self.assertGreater(waited["copy"], 0)
+        self.assertEqual(waited["cpu"] + waited["disk"], 0)
+
+    def test_fault_us_can_vary(self):
+        s = model()
+        s.vary("fault_us", 0, 40, steps=3)
+        rows = timeline.report(self.turns(2), s)["vary"]["values"]
+        # 4 moves of 64 pages: each microsecond more per fault adds 256.
+        self.assertAlmostEqual(rows[2]["totalUs"] - rows[1]["totalUs"], 20 * 256)
+        with self.assertRaises(timeline.ModelError):
+            s.fault_us = -1
+
+    def test_a_kernel_after_pages_came_back_is_in_order(self):
+        self.assertEqual(timeline.missing_waits(self.turns(2).ops), [])
+
+
 class Settings(unittest.TestCase):
     def test_a_wrong_setting_is_refused_with_a_reason(self):
         s = timeline.Settings()

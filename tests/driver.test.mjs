@@ -95,8 +95,8 @@ class Sim {
     this.ok("gpu_module_get_function", this.out, module, this.str(name));
     return this.u32();
   }
-  alloc(bytes, name = "gpu_mem_alloc") {
-    this.ok(name, this.out, bytes);
+  alloc(bytes, name = "gpu_mem_alloc", ...more) {
+    this.ok(name, this.out, bytes, ...more);
     return this.u32();
   }
   memInfo() {
@@ -708,7 +708,6 @@ it("T-22 unsupported paths", async () => {
   const s = await newSim();
   s.start();
   assert.equal(s.call("gpu_mem_host_alloc", s.out, 64, 2), 801);
-  assert.equal(s.call("gpu_mem_alloc_managed", s.out, 64, 1), 801);
   const p = s.alloc(64);
   assert.equal(s.call("gpu_ipc_get_mem_handle", s.out, p), 801);
   assert.equal(typeof s.m._gpu_ipc_open_mem_handle, "function");
@@ -723,6 +722,60 @@ it("T-22 unsupported paths", async () => {
   assert.equal(s.call("gpu_mem_host_register", s.out + 16, 32, 0), 712);
   s.ok("gpu_mem_host_unregister", s.out);
   assert.equal(s.call("gpu_mem_host_unregister", s.out), 713);
+});
+
+// ------------------------------------------------------ managed memory (O-33)
+
+it("T-22a managed memory", async () => {
+  const s = await newSim();
+  s.start();
+  s.ok("gpu_device_get_attribute", s.out, 83, 0);
+  if (P === 8) {  // the library for Linux has none
+    assert.equal(s.i32(), 0);
+    assert.equal(s.call("gpu_mem_alloc_managed", s.out, 64, 1), 801);
+    return;
+  }
+  assert.equal(s.i32(), 1);
+  const n = 1000, f = s.fn(s.load(kernelsPtx), "_Z6vecAddPfS_S_i");
+  assert.equal(s.call("gpu_mem_alloc_managed", s.out, 4 * n, 3), 1);
+  assert.equal(s.call("gpu_mem_alloc_managed", s.out, 0, 1), 1);
+  const [a, b, c] = [1, 2, 1].map(flag => s.alloc(4 * n, "gpu_mem_alloc_managed", flag));
+  // The CPU sees the block at its address, zeroed, as a GPU allocation starts.
+  const host = p => new Float32Array(s.m.HEAPU8.buffer, p, n);
+  assert.ok(host(c).every(v => v === 0));
+  host(a).set(Float32Array.from({ length: n }, (_, i) => i));
+  host(b).set(Float32Array.from({ length: n }, (_, i) => 2 * i));
+  // A kernel reads what the CPU wrote, and the CPU then reads what the kernel wrote: no copy in between.
+  assert.equal(s.launch(f, 4, 256, [["u64", a], ["u64", b], ["u64", c], ["s32", n]]), 0);
+  assert.deepEqual(host(c), Float32Array.from({ length: n }, (_, i) => 3 * i));
+  host(a).fill(5);
+  assert.equal(s.launch(f, 4, 256, [["u64", a], ["u64", b], ["u64", c], ["s32", n]]), 0);
+  assert.equal(host(c)[10], 25);
+  // Copies and fills of managed memory agree with the CPU's bytes.
+  assert.deepEqual(s.dtoh(Float32Array, a, 2), Float32Array.of(5, 5));
+  assert.equal(s.htod(b + 4, Float32Array.of(7)), 0);
+  assert.equal(host(b)[1], 7);
+  assert.equal(host(b)[2], 4);  // the rest of the block is the CPU's, not an older copy
+  s.ok("gpu_memset_bytes", c, 0, 8);
+  assert.deepEqual([...host(c).slice(0, 3)], [0, 0, 9]);
+  // A plain GPU array and a managed one copy into each other.
+  const d = s.alloc(4 * n);
+  s.ok("gpu_memcpy_device_to_device", d, a, 4 * n);
+  s.ok("gpu_memcpy_device_to_device", c, d, 4);
+  assert.equal(host(c)[0], 5);
+  // Its attributes: managed, on device 0, and its own range.
+  s.ok("gpu_pointer_get_attribute", s.out, 8, a + 16);
+  assert.equal(s.i32(), 1);
+  s.ok("gpu_pointer_get_attribute", s.out, 8, d);
+  assert.equal(s.i32(), 0);
+  s.ok("gpu_pointer_get_attribute", s.out, 9, a);
+  assert.equal(s.i32(), 0);
+  s.ok("gpu_mem_get_address_range", s.out, s.out + P, a + 40);
+  assert.equal(s.u32(), a);
+  // Freed once; then it is not an allocation.
+  s.ok("gpu_mem_free", a);
+  assert.equal(s.call("gpu_mem_free", a), 1);
+  assert.equal(s.call("gpu_pointer_get_attribute", s.out, 8, a), 1);
 });
 
 // ------------------------------------------------------- a course that compiles CUDA C (12.6)

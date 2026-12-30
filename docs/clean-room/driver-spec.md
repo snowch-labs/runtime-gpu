@@ -547,7 +547,7 @@ The lab attaches learner hints to 720, 217, 704 and 705 (`L:src/numba-runtime.py
 | GLOBAL/LOCAL_L1_CACHE_SUPPORTED (79,80) | 1 | |
 | MAX_SHARED_MEMORY_PER_MULTIPROCESSOR (81) | cfg `shared_mem_size()`; 167936 | `-gpgpu_shmem_size` |
 | MAX_REGISTERS_PER_MULTIPROCESSOR (82) | cfg `num_registers_per_core()`; 65536 | config |
-| MANAGED_MEMORY (83) | 0 | 3.5 |
+| MANAGED_MEMORY (83) | 1 in the WebAssembly build, 0 in the library for Linux | 3.5, O-33 |
 | IS_MULTI_GPU_BOARD (84) | 0 | |
 | SINGLE_TO_DOUBLE_PRECISION_PERF_RATIO (87) | 2 | O-9 |
 | PAGEABLE_MEMORY_ACCESS (88), CONCURRENT_MANAGED_ACCESS (89) | 0 | |
@@ -706,10 +706,11 @@ The lab attaches learner hints to 720, 217, 704 and 705 (`L:src/numba-runtime.py
 | CONTEXT (1) | the owning context handle (pointer-sized) |
 | MEMORY_TYPE (2) | 2 (DEVICE), as an unsigned int |
 | DEVICE_POINTER (3) | p itself, as a `CUdeviceptr`. Numba's CUDA-array-interface path relies on this (`N:cudadrv/driver.py:2961`, `get_devptr_for_active_ctx`) |
-| DEVICE_ORDINAL (9) | the ordinal currently mapped to p's slot, as an int |
+| DEVICE_ORDINAL (9) | the ordinal currently mapped to p's slot, as an int; for managed memory, the slot of the context that allocated it |
 | RANGE_START_ADDR (11) | the allocation start, as a `CUdeviceptr` |
 | RANGE_SIZE (12) | the allocation size (O-17), as a `size_t` |
-| IS_MANAGED (8), MAPPED (13) | 0 |
+| IS_MANAGED (8) | 1 for a block from `cuMemAllocManaged`, else 0 |
+| MAPPED (13) | 0 |
 
 - Other attributes return NOT_SUPPORTED.
 - Pointers not in any allocation return INVALID_VALUE.
@@ -729,7 +730,21 @@ The lab attaches learner hints to 720, 217, 704 and 705 (`L:src/numba-runtime.py
 - `cuMemHostUnregister(p)`: unknown returns HOST_MEMORY_NOT_REGISTERED (713).
 - `cuMemHostGetFlags(out, p)`: writes the flags of a `cuMemHostAlloc` block; otherwise INVALID_VALUE.
 - `cuMemHostGetDevicePointer`: returns NOT_SUPPORTED.
-- `cuMemAllocManaged`: returns NOT_SUPPORTED. This is consistent with attribute 19 = 0 and attribute 83 = 0, so Numba's mapped and managed paths fail cleanly.
+- `cuMemAllocManaged(out, n, flags)` (O-33):
+  - flags other than GLOBAL (1) or HOST (2), or n = 0, return INVALID_VALUE; n over the pool size returns OUT_OF_MEMORY.
+  - Allocates host memory (256-byte aligned, rounded up to 256 bytes, zeroed) and writes its address. The block is
+    an allocation like any other: copies, fills, `cuMemFree`, the pointer attributes and `cuMemGetAddressRange` take it.
+  - The simulator treats an address as global memory when it is at or above GLOBAL_HEAP_START or below
+    STATIC_ALLOC_LIMIT (`0x1F880000`, 2.2). Host addresses are below it, so the simulator's global memory holds a
+    second copy of the block at the same address. A block that would end above the limit, or start below the
+    modules' static data, returns OUT_OF_MEMORY; a module whose static data would reach a managed block is refused
+    with OUT_OF_MEMORY.
+  - The two copies agree because every operation finishes in the call that makes it: before a launch the driver
+    writes every managed block into the simulator, and after it reads every block back; a copy or fill does the same
+    for the blocks it touches. A program sees one array, as on a GPU where the CPU uses managed memory only while
+    no kernel runs.
+  - In the library for Linux it returns NOT_SUPPORTED: host addresses there are far above the limit.
+- Mapped memory stays unsupported: attribute 19 = 0, so Numba's mapped path fails cleanly.
 
 ### 3.6 Launches
 
@@ -1215,9 +1230,18 @@ Each test gives its setup, its action and the expected result. Tests T-1 to T-3 
 **Unsupported paths**
 
 - **T-22 (unsupported paths):**
-  - `cuMemHostAlloc(…, 2)` returns 801. `cuMemAllocManaged` returns 801.
+  - `cuMemHostAlloc(…, 2)` returns 801.
   - `cuIpcGetMemHandle` returns 801.
   - The library exports `cuIpcOpenMemHandle`, and Numba initialises without "Driver missing function".
+- **T-22a (managed memory, O-33):**
+  - Attribute 83 is 1; in the library for Linux it is 0, and `cuMemAllocManaged` returns 801.
+  - Wrong flags, or 0 bytes, return INVALID_VALUE.
+  - A block starts zeroed. A kernel reads what the CPU wrote into it, and the CPU then reads what the kernel wrote,
+    with no copy in between, twice.
+  - A copy from it gives the CPU's bytes; a copy or a fill into part of it changes that part only.
+  - Copies between it and an ordinary allocation work both ways.
+  - IS_MANAGED is 1 for it and 0 for an ordinary allocation; DEVICE_ORDINAL is 0; `cuMemGetAddressRange` gives its start.
+  - After `cuMemFree` it is no longer an allocation.
 
 ---
 
@@ -1257,8 +1281,9 @@ Each test gives its setup, its action and the expected result. Tests T-1 to T-3 
 | O-30 | Parser acceptance of the `.version`/`.target sm_70` PTX that LLVM 23 NVPTX emits (the C course) | prove with the C course starter programs (T-23) |
 | O-31 | `cuCtxSetCurrent` semantics for NULL and for an empty stack (the C course only) | replace the top; NULL pops; empty stack pushes |
 | O-32 | Simulator correctness of the atomics and `shfl.sync` forms that `cuda_runtime.h` emits (the C course) | cover with T-26; header not read, see 12.6 |
+| O-33 | Managed memory | a host block, copied into the simulator before each launch and back after it; only in the WebAssembly build (3.5, T-22a) |
 
-Total: **32 OPEN items** (O-28 to O-32 come from section 12).
+Total: **33 OPEN items** (O-28 to O-32 come from section 12).
 
 ---
 
