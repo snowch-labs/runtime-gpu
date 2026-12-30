@@ -39,7 +39,7 @@ learner. Course and frame must have the same origin.
 **Python cannot be interrupted.** So Stop ends the whole runtime, and the next run needs a new
 `start`. With kept files that takes a few seconds.
 
-`features` is `numba`, `two-gpus`, `ready`, `trace`, `network`, `memory`, `counts` and `cycles`. Look there before you
+`features` is `numba`, `two-gpus`, `ready`, `trace`, `network`, `memory`, `counts`, `cycles`, `copies`, `timeline` and `disk`. Look there before you
 use a command, and ignore fields that you do not know: a later version can have more of both.
 
 ### Codes
@@ -96,7 +96,7 @@ wrong one is fetched once more, past the browser's cache. Nothing checks `frame.
 | `config` | Meaning |
 |---|---|
 | `unavailableDeviceFunctionAdvice` | one sentence, at most 200 characters, added to the error for a device function that the browser does not have |
-| `moduleAliases` | more names for Numba's modules: `{"name": "numba"}` or `{"name": "numba.types"}` |
+| `moduleAliases` | more names for Numba's modules: `{"name": "numba"}` or `{"name": "numba.types"}`; or for the settings of the timeline: `{"name": "gpu_model"}`. See "Timeline" |
 
 ## Prepare
 
@@ -123,6 +123,7 @@ turn. `limit` does not apply to `prepare`.
 | `traceId`, `traceOriginUs` | a text and a time from `clockUs()`. Both together turn the trace on |
 | `counts` | `true`: each launch carries the counts of each line of the program. See "Counts" |
 | `cycles` | `true`: each launch runs in the timing model and carries its cycles. One simulated GPU, and not with `counts`. See "Cycles" |
+| `timeline` | `true`: the run gets a modelled timeline of its copies, kernels and CPU work, and a missing wait between streams fails the run. One simulated GPU. See "Timeline" |
 
 | In the result | Meaning |
 |---|---|
@@ -133,6 +134,9 @@ turn. `limit` does not apply to `prepare`.
 | `ptx` | the PTX of the kernels |
 | `launched`, `launchReport` | whether a kernel ran; each launch with its grid and block, and `counts` or `cycles` when they were asked for |
 | `deviceReport`, `transportReport` | for two GPUs: the launches on each, and the copies between them |
+| `copyReport` | every run: the program's copies between the CPU and each GPU. See "Copies" |
+| `diskReport` | every run: the program's reads from the simulated disk. See "The simulated disk" |
+| `timelineReport` | with `timeline: true`. See "Timeline" |
 | `kernels` | `ready` and `compiled`: how many kernels had PTX, and how many were compiled here; `starts`; `compilerMs` |
 | `entries` | with `entries: true` |
 | `traceSummary` | how many trace events there were |
@@ -236,6 +240,146 @@ of the program are the same as without `cycles`.
 - With many warps, the run's `limit` (60 seconds if not given) usually ends the run before 500,000
   cycles, with `ended` and `timeout`.
 - `launch-observation.mjs` has `validateCycles`, and `validateLaunchReport` keeps `cycles` that pass it.
+
+## Copies
+
+Every run of one or two GPUs has `copyReport`: the copies between the CPU and each GPU that the program
+made, by direction. Copies between two GPUs are in `transportReport`. The runtime's own copies, such as
+the guard bytes after each array, are not counted. A copy of 0 bytes is not counted.
+
+```json
+{"version": 1, "links": [{"from": "cpu", "to": 0, "copies": 1000, "bytes": 4096000, "pageable": 1000},
+                         {"from": 0, "to": "cpu", "copies": 1, "bytes": 4096, "pageable": 1}]}
+```
+
+`pageable` counts the copies from or to memory that was not page-locked: memory that the driver did not
+allocate with `cuda.pinned_array` or `cuda.pinned`. A NumPy array is pageable. Numba's copies of a NumPy
+array that a kernel gets as an argument count too: one there and one back.
+
+## Timeline
+
+With `timeline: true` in `run`, the runtime works out when each copy, kernel and piece of CPU work would
+have run, and gives `timelineReport`. **The times come from a model with declared numbers, not from a
+GPU.** The simulator still runs each call when the program makes it, one after the other, so the results
+are those of that order. Write "in this model" next to the times, and never claim the speed of a real GPU.
+
+The model, `runtime/python/timeline.py`:
+
+- **Engines.** One GPU has one engine that copies to it, one that copies from it, and its SMs. Real GPUs
+  differ in how many copy engines they have. The CPU is one more engine: it issues the work.
+- **Streams.** Each stream is a queue. An operation starts when the earlier ones of its stream are done,
+  its engine is free, and the CPU has issued it. Stream 0, Numba's default stream, waits for all other
+  streams, and they wait for it. `event.record(stream)`, `event.wait(stream)`, `stream.synchronize()`,
+  `event.synchronize()` and `cuda.synchronize()` work as on a GPU.
+- **A copy** takes `copy_cost_us` plus its bytes over the link. From or to pageable memory it first takes
+  its bytes at `pageable_gbps` on the CPU, the copy into the driver's own page-locked buffer, and the CPU
+  waits until the copy is done, even when the program asked for it to be asynchronous. A copy from
+  page-locked memory in a stream other than 0 does not hold up the CPU.
+- **A kernel** takes `kernel_us`, or with `kernel_us = 'cycles'` its cycles in the timing model at
+  `clock_mhz`. That needs `cycles: true` too, and only the first 64 launches carry cycles.
+- **CPU work** is `model.prepare(array)`: it stands for the CPU's work on one piece, such as reading and
+  unpacking it, and takes `cpu_us_per_mb` for each MB of the array. It does nothing to the array. It is the
+  runtime's own call and is not on a real machine.
+- `cuda.event_elapsed_time` gives the modelled time between two events.
+
+A program sets the numbers in the module `gpu_model`, or in the name a course gives it with
+`moduleAliases`. They go back to these values at the start of each run:
+
+```python
+from gpu_model import model
+model.link = 'PCIe 4.0 x16'   # or 'PCIe 3.0 x16', 'PCIe 5.0 x16', or a speed in GB/s
+model.copy_cost_us = 10       # the fixed cost of each copy
+model.pageable_gbps = 20      # the copy inside CPU memory
+model.kernel_us = 100         # or 'cycles'
+model.clock_mhz = 1410        # the SM clock of gpgpusim.config
+model.cpu_us_per_mb = 200     # prepare()
+model.vary('copy_cost_us', 0, 50, steps=11)
+```
+
+The link speeds are what each generation of PCI Express is built to carry in one direction with 16 lanes,
+from its specification. The other numbers are chosen for teaching. A setting that the model cannot take
+fails with `ModelError` and a reason.
+
+`model.vary(name, start, stop, steps)` asks for the timeline again for `steps` values of one number, from
+`start` to `stop`, from the same record of operations: the simulator runs the program once.
+`name` is one of `copy_cost_us`, `pageable_gbps`, `kernel_us`, `clock_mhz`, `cpu_us_per_mb`, `link_gbps`,
+`disk_gbps` and `disk_latency_us`; `steps` is 2 to 101.
+
+```json
+{"version": 1,
+ "model": {"link": "PCIe 4.0 x16", "link_gbps": 31.5, "copy_cost_us": 10.0, "pageable_gbps": 20.0,
+           "kernel_us": 100.0, "clock_mhz": 1410.0, "cpu_us_per_mb": 200.0},
+ "totalUs": 10335.0,
+ "engines": [{"engine": "cpu", "busyUs": 204.8, "idleUs": 10130.2}, {"engine": "to the GPU", "busyUs": 10130.0, "idleUs": 205.0},
+             {"engine": "from the GPU", "busyUs": 0.0, "idleUs": 10335.0}, {"engine": "SMs", "busyUs": 100.0, "idleUs": 10235.0}],
+ "gpuWaitedUs": {"cpu": 204.8, "copy": 10030.2, "wait": 0.0},
+ "ops": [{"kind": "copy", "line": 9, "startUs": 0.2, "endUs": 10.3, "direction": "in", "bytes": 4096, "stream": 0, "pinned": false},
+         {"kind": "kernel", "line": 10, "startUs": 10235.0, "endUs": 10335.0, "name": "work", "stream": 0}],
+ "opsCut": false,
+ "vary": {"name": "copy_cost_us", "set": 10.0,
+          "values": [{"value": 0.0, "totalUs": 335.0, "engines": [], "gpuWaitedUs": {}}]}}
+```
+
+| Field | Meaning |
+|---|---|
+| `model` | the numbers that the run used |
+| `totalUs` | from the start of the program to the end of its last operation |
+| `engines` | how long each engine worked, and how long it had nothing to do |
+| `gpuWaitedUs` | the time the SMs had nothing to do before a kernel, by its cause: the CPU at work (`prepare`, or the copy of pageable memory into the driver's buffer), a copy running, or a `wait` (an event, or the start). It follows the chain: a kernel that waits for a copy that waits for the CPU counts as waiting for the CPU, for that part |
+| `ops` | the first 2,000 copies, kernels and pieces of CPU work, each with its line of the program and its times. A stream is numbered by its first use: 1, 2, ... |
+| `opsCut` | whether there were more |
+| `vary` | with `model.vary`: the value the program set, and for each value the same fields as above |
+| `missingWaits` | the first 16 pairs of lines, with a missing wait. See below |
+| `tooLong` | a program with more than 20,000 operations gets no timeline, only this |
+
+**A missing wait fails the run.** Two operations in different streams that use the same array, at least one
+of them writing it, with no event, wait of a stream or synchronisation that puts them in order. On a real GPU
+the second may see old values, new ones or a mix, and only on some runs. Here the simulator ran them one after
+the other, so the output looks right. So the run fails with `MissingWait` and the two lines, whatever the
+numbers are, and still gives `timelineReport`. This makes the runtime stricter than a GPU, which reports
+nothing. What it does not find:
+
+- two kernels that use the same array: a kernel counts as reading and writing each array it gets, and two
+  kernels that only read one would be reported. So two kernels are not compared;
+- the CPU reading or writing a NumPy array while a copy of it is still under way;
+- a copy to the GPU from pageable memory counts as reaching the GPU only in its stream's order, as on a GPU,
+  though in this model the CPU waits for it.
+
+## The simulated disk
+
+`/disk` is a folder that a program can write files to and read them from. It is empty at the start of
+each run. Writing to it is not modelled. **Reading from it is**: each call that reads a file of `/disk`
+(`read`, `readinto`, `readline` and `readlines` of a file from `open`, and `numpy.fromfile`) is one read
+from the disk, into CPU memory. Other ways of reading, such as `numpy.memmap`, are not seen.
+
+`read_into_gpu(path, array)`, in `gpu_model` next to `model`, reads a file of `/disk` into a GPU array in
+one piece. **It is the runtime's own call**, and stands for the read call of a library such as KvikIO; no
+library of that kind runs here. What it does depends on `model.direct_path`:
+
+- `False`, the default: it reads the file into CPU memory and copies it to the GPU, as a program that did
+  both would, with the same reports.
+- `True`: **the model's direct path**. The disk writes into GPU memory: no byte through CPU memory, no
+  copy over the link in `copyReport`, and no CPU stage. It is a model of the idea, not of any product.
+
+The result is the same either way, as on a real machine, where the program cannot tell which path a read
+took. A read is in no stream and the program waits for it, so a read into an array that a kernel may still
+use is a missing wait (see "Timeline").
+
+```json
+{"version": 1, "reads": [{"file": "data.bin", "line": 13, "bytes": 4194304, "route": "cpu"}], "readsCut": false}
+```
+
+`route` is `cpu` or `direct`; the first 2,000 reads are listed. In the timeline a read is on the engine
+`disk`: `disk_latency_us` plus its bytes at `disk_gbps`, and on the direct path at no more than the link's
+speed. Through the CPU the CPU then copies the bytes out of its cache of the file at `pageable_gbps`. The
+time the SMs waited for a read counts as `disk` in `gpuWaitedUs`.
+
+```python
+from gpu_model import model, read_into_gpu
+model.disk_gbps = 7           # the read rate PCIe 4.0 NVMe drives are commonly sold at: a data sheet's figure
+model.disk_latency_us = 100   # chosen for teaching
+model.direct_path = False
+```
 
 ## Ready-made PTX
 

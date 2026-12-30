@@ -100,6 +100,23 @@ or Markdown) has a name or a word from cuFile, KvikIO or `nvidia-fs`: `cufile` i
 It cannot catch a structure or an error code copied under another name; the record of what was read is
 for that.
 
+## Where it stands
+
+R1 to R4 are built, in `runtime/python/timeline.py` (the model, tested without a browser in `tests/timeline`)
+and `runtime/python/numba-runtime.py` (what records the operations), and described in
+`runtime/js/INTERFACE.md`: "Copies", "Timeline" and "The simulated disk". The browser test is "copies, the
+modelled timeline and the simulated disk" in `tests/browser/programs.mjs`. Pinned memory without mapping
+works: `cuda.pinned_array` ran in that test. How the built runtime differs from the text below:
+
+- A read is in no stream and the program waits for it; a read into a GPU array that a kernel may still use
+  is a missing wait.
+- `vary` takes the numbers of the model, not the link's name or `direct_path`.
+- Two kernels that use the same array are not compared for a missing wait, and the CPU reading a NumPy
+  array during a copy of it is not found.
+- An event is reached when the CPU has issued it and the work of its stream is done.
+
+The table below is how the runtime stood before.
+
 ## What the runtime does today
 
 Read in runtime-gpu at the commit cloned on 2026-12-29. Not run.

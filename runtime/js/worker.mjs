@@ -16,7 +16,7 @@ import { download, isScript, network } from "./download.mjs";
 export const FIRST = {
   glue: "pyodide.asm.js", engine: "pyodide.asm.wasm", lock: "pyodide-lock.json", stdlib: "python_stdlib.zip",
   numpy: "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl", numba: "numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl",
-  llvmlite: "llvmlite.zip", numbaCode: "numba-runtime.py", cpuCode: "cpu-runner.py",
+  llvmlite: "llvmlite.zip", numbaCode: "numba-runtime.py", cpuCode: "cpu-runner.py", timelineCode: "timeline.py",
   simulator: "simulated-gpu.so", settings: "gpgpusim.config",
 };
 export const COMPILER = ["nvptx.wasm", "libm-nvptx.json"];
@@ -104,6 +104,7 @@ async function start(data, part) {
     FS.mkdirTree("/usr/lib"); FS.mkdirTree("/sim");
     FS.writeFile("/usr/lib/simulated-gpu.so", file.simulator);
     FS.writeFile("/sim/gpgpusim.config", file.settings);
+    FS.writeFile(site.extractDir + "/runtime_timeline.py", file.timelineCode);
     python.runPython('import sys\nsys.path.insert(0, "/llvmlite.zip")');
     python.runPython(text(file.numbaCode), { globals: scope, filename: "numba-runtime.py" });
   });
@@ -204,6 +205,8 @@ function checkRun(data) {
   if (data.cycles !== undefined && typeof data.cycles !== "boolean") throw Error("cycles is true or false.");
   if (data.cycles && data.counts) throw Error("Ask for counts or for cycles, not both.");
   if (data.cycles && multi) throw Error("Cycles are for one simulated GPU.");
+  if (data.timeline !== undefined && typeof data.timeline !== "boolean") throw Error("timeline is true or false.");
+  if (data.timeline && multi) throw Error("The timeline is for one simulated GPU.");
   const inventory = JSON.stringify(deviceUuids?.map(id => id.toLowerCase()) ?? []);
   if (mode !== "python") {
     if (boundInventory !== undefined && boundInventory !== inventory) throw Error("Stop and start the runtime to change the simulated GPU identities.");
@@ -232,7 +235,8 @@ async function run(data) {
       span: (kind, start, fields, outcome) => execution.measured(kind, start, JSON.parse(fields), outcome) };
     try {
       return JSON.parse(runProgram(data.source, filename, watch, transport, JSON.stringify(data.visibleDevices) ?? null, data.driverVersion ?? null, inventory,
-        JSON.stringify({ counts: data.counts === true && !data.unseen, cycles: data.cycles === true && !data.unseen })));
+        JSON.stringify({ counts: data.counts === true && !data.unseen, cycles: data.cycles === true && !data.unseen,
+          timeline: data.timeline === true && !data.unseen })));
     } catch (error) {
       // The simulator gave up, and that ends Python too.
       throw Object.assign(Error("The simulator stopped while it ran this program.\n" + String(error?.message ?? error).slice(-1500)), { fatal: true });

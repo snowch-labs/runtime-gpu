@@ -14,10 +14,13 @@ test("device configuration: defaults and validation", () => {
   for (const bad of [null, [], "x", { advice: "x" }, { unavailableDeviceFunctionAdvice: 1 },
     { unavailableDeviceFunctionAdvice: "two\nlines" }, { unavailableDeviceFunctionAdvice: "x".repeat(201) },
     { moduleAliases: [] }, { moduleAliases: { mine: "numpy" } }, { moduleAliases: { "1lab": "numba" } },
-    { moduleAliases: { numba: "numba" } }, { moduleAliases: { "numba.cuda": "numba" } }]) {
+    { moduleAliases: { numba: "numba" } }, { moduleAliases: { "numba.cuda": "numba" } },
+    { moduleAliases: { gpu_model: "numba" } }, { moduleAliases: { gpu_model: "gpu_model" } }]) {
     assert.throws(() => deviceConfig(bad), undefined, JSON.stringify(bad));
   }
   const course = { unavailableDeviceFunctionAdvice: "Run it on a real GPU.",
     moduleAliases: { numba_cuda_mlir: "numba", "numba_cuda_mlir.types": "numba.types" } };
   assert.deepEqual(deviceConfig(course), course);
+  // The settings of the modelled timeline may have a course's own name.
+  assert.deepEqual(deviceConfig({ moduleAliases: { course: "gpu_model" } }).moduleAliases, { course: "gpu_model" });
 });

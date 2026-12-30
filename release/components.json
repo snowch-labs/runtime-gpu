@@ -59,6 +59,7 @@
       "files": [
         "numba-runtime.py",
         "cpu-runner.py",
+        "timeline.py",
         "llvmlite.zip"
       ],
       "notices": [
