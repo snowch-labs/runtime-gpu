@@ -214,6 +214,7 @@ def simulate(ops, s):
     busy = {"cpu": 0.0, "disk": 0.0, "to the GPU": 0.0, "from the GPU": 0.0, "SMs": 0.0}
     event_op = {}              # event -> index of the op its last record waits for
     host_spans = []            # (start, end, None) while the CPU works; (start, end, i) while it waits for op i
+    cpu_of = {}                # op index -> (start, end) of the CPU's own work for it
     gaps = []                  # (start, end, kernel index): the SMs had nothing to do before that kernel
     end = lambda i: times[i][1] if i is not None else 0.0
 
@@ -227,6 +228,7 @@ def simulate(ops, s):
     def cpu_work(span, i):
         nonlocal host
         if span > 0:
+            cpu_of[i] = (host, host + span)
             host_spans.append((host, host + span, None))
             busy["cpu"] += span
             host += span
@@ -295,7 +297,7 @@ def simulate(ops, s):
     total = max(host, end(last))
     events = {e: end(i) for e, i in event_op.items()}
     return {"times": times, "total": total, "busy": busy, "waited": blame(ops, times, held, host_spans, gaps),
-            "events": events}
+            "events": events, "cpu": cpu_of}
 
 
 def blame(ops, times, held, host_spans, gaps):
@@ -465,10 +467,12 @@ def report(log, settings):
     result, head = summary(log.ops, s)
     names = stream_names(log.ops)
     shown = []
-    for op, (start, end) in zip(log.ops[:MAX_REPORTED], result["times"]):
+    for i, (op, (start, end)) in enumerate(zip(log.ops[:MAX_REPORTED], result["times"])):
         if op["kind"] not in ("copy", "kernel", "cpu", "read"):
             continue
         entry = {"kind": op["kind"], "line": op["line"], "startUs": start, "endUs": end}
+        if op["kind"] != "cpu" and i in result["cpu"]:
+            entry["cpuUs"] = list(result["cpu"][i])
         if op["kind"] == "copy":
             entry.update(direction=op["direction"], bytes=op["bytes"], stream=names.get(op["stream"], 0), pinned=op["pinned"])
         elif op["kind"] == "kernel":

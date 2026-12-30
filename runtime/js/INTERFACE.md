@@ -326,7 +326,7 @@ fails with `ModelError` and a reason.
 | `totalUs` | from the start of the program to the end of its last operation |
 | `engines` | how long each engine worked, and how long it had nothing to do |
 | `gpuWaitedUs` | the time the SMs had nothing to do before a kernel, by its cause: the CPU at work (`prepare`, or the copy of pageable memory into the driver's buffer), a copy running, or a `wait` (an event, or the start). It follows the chain: a kernel that waits for a copy that waits for the CPU counts as waiting for the CPU, for that part |
-| `ops` | the first 2,000 copies, kernels and pieces of CPU work, each with its line of the program and its times. A stream is numbered by its first use: 1, 2, ... |
+| `ops` | the first 2,000 copies, kernels, reads and pieces of CPU work, each with its line of the program and its times. A stream is numbered by its first use: 1, 2, ... A copy or read that took the CPU's own time has `cpuUs`, `[start, end]`: for a copy of pageable memory, the copy into the driver's buffer; for a read through the CPU, the copy out of the file's cache |
 | `opsCut` | whether there were more |
 | `vary` | with `model.vary`: the value the program set, and for each value the same fields as above |
 | `missingWaits` | the first 16 pairs of lines, with a missing wait. See below |

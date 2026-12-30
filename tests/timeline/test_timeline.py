@@ -234,6 +234,14 @@ class Disk(unittest.TestCase):
         self.assertGreater(r["gpuWaitedUs"]["cpu"], 0)
         self.assertGreater(r["gpuWaitedUs"]["disk"], 0)
 
+    def test_each_op_gives_the_cpu_time_it_took(self):
+        ops = timeline.report(from_disk(False), model())["ops"]
+        read, copy = ops[0], ops[1]
+        self.assertAlmostEqual(read["cpuUs"][0], read["endUs"])          # out of the file's cache, after the read
+        self.assertAlmostEqual(read["cpuUs"][1] - read["cpuUs"][0], 16 * MB / 20e3)
+        self.assertAlmostEqual(copy["cpuUs"][1], copy["startUs"])        # into the driver's buffer, before the copy
+        self.assertNotIn("cpuUs", timeline.report(from_disk(True), model())["ops"][0])
+
     def test_the_direct_path_has_one_crossing_and_no_cpu_stage(self):
         r = timeline.report(from_disk(True), model())
         self.assertEqual([(op["kind"], op.get("route")) for op in r["ops"]], [("read", "direct"), ("kernel", None)])
