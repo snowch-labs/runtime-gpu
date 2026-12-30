@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Shows what Clang calls by itself for a program with kernels, and checks that it is what gpu-direct.c
+# Shows what Clang calls by itself for a program with kernels, and checks that it is what gpu-host.c
 # and gpu.h expect. This output is the source of those functions: see "What the author read" in
 # runtime/recipes/gpgpu-sim-linux/README.md.
 #
@@ -19,4 +19,4 @@ has 'call i32 @__cudaRegisterFunction\(i8\*\* %0, i8\* bitcast .*@_Z20__device_s
 has '^@0 = .*c"_Z5alphaPif\\00"' 'the name of the kernel'
 has 'call i32 @cudaSetupArgument\(i8\* %[0-9]+, i64 4, i64 8\)' 'an argument: address, size, offset'
 has 'call i32 @cudaLaunch\(i8\* bitcast .*@_Z20__device_stub__alphaPif to i8\*\)' 'the launch gets the same function'
-echo 'as gpu-direct.c expects'
+echo 'as gpu-host.c expects'

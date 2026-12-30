@@ -17,9 +17,9 @@ node tests/linux/browser.mjs SITE v0.2.0-rc.3 build/gpgpu-sim-linux    # SITE: s
 | `gpgpusim.config` | the settings, the same bytes as in the WebAssembly build |
 | `gpucc` | builds a C++ program with GPU kernels: `gpucc add.cu -o add` |
 | `gpu.h` | the words of CUDA C++ that such a program uses |
-| `gpu-direct.o` | the CPU's side of these words. It is linked into each program |
+| `gpu-host.o` | the CPU's side of these words. It is linked into each program |
 | `LICENSE` | the MIT licence of `gpucc` and of the driver layer |
-| `MIT-0.txt` | the licence of `gpu.h` and `gpu-direct.o`, which go into every program. It asks for nothing |
+| `MIT-0.txt` | the licence of `gpu.h` and `gpu-host.o`, which go into every program. It asks for nothing |
 | `record/` | the parsers that Bison and Flex wrote, the link map, the Debian packages of the compiler, and Debian's headers that a file used |
 
 It needs what the WebAssembly build needs, except Emscripten, and Docker. The archives, the patches of `../gpgpu-sim`,
@@ -49,11 +49,11 @@ nothing about the speed of one.
   `libgcc_s.so.1`, `libm.so.6` and `libc.so.6`. zlib 1.3.1 is inside, from the pinned archive.
 
 The simulator reads `gpgpusim.config` from the folder in which it starts, with `PTX_SIM_MODE_FUNC=1`
-in the environment. `gpu-direct.c` sees to both.
+in the environment. `gpu-host.c` sees to both.
 
 ## Programs in C++ (`programs/`)
 
-`gpucc`, `gpu.h`, `gpu-direct.o`, the library and its settings stand in one folder, anywhere.
+`gpucc`, `gpu.h`, `gpu-host.o`, the library and its settings stand in one folder, anywhere.
 `gpucc` has Clang make PTX from the kernels and compile the rest for the CPU, and takes `.c` files
 too, which GCC compiles. Clang 14 without a CUDA toolkit is enough.
 
@@ -97,15 +97,20 @@ tests and notes, and of GPGPU-Sim, from the archive with the files taken out: th
 files of `src/cuda-sim`, `src/gpgpu-sim` and `src/intersim2`, `version.in`, the start of
 `statwrapper.cc`, the lines of `instructions.cc` that name `isnanf`, and the part of `gpu-sim.cc`
 that the first patch changes, and the functions that the second one and patch 0024 change. For `gpu.h` and
-`gpu-direct.c` it read the public CUDA C++ Programming Guide and the list of error numbers in the public
+`gpu-host.c` it read the public CUDA C++ Programming Guide and the list of error numbers in the public
 documentation of the runtime, both as web pages, and this project's own trial of these files.
 For the functions that Clang calls by itself it read the code that Clang 14 makes from a program with two
 kernels and one variable: the calls, the types, and which value stands where. `tests/linux/clang-calls.sh` shows it
 again and checks it. The parameters of `cudaConfigureCall` are not in that code, which only repeats what `gpu.h`
 declares. They are those of the guide's section "Execution Configuration".
 
-The first version of `gpu-direct.c`, of the same day, said that these functions came from "the undefined names"
+The first version of `gpu-host.c`, of the same day, said that these functions came from "the undefined names"
 in Clang's objects. That was not the whole of it. Names show no parameters. The parameters, their meanings and the layout of
 the record came from the trial, whose session wrote down no other source, and from what an AI model already
 knew. The file now holds only what Clang's output and the guide show, and has no names for the rest. The session opened none of the three files that GPGPU-Sim derives from NVIDIA's,
 and no header or package of NVIDIA.
+
+Until 2026-12-29 `gpu-host.c` and `gpu-host.o` were called `gpu-direct.c` and `gpu-direct.o`, the names that
+release v0.1.0-rc.4 and the clean-room record use. The name looked like GPUDirect, a registered trademark of
+NVIDIA and the name of an NVIDIA technology that this file has nothing to do with, so it was changed. The
+content did not change.

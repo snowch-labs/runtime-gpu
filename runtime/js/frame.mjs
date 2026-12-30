@@ -196,7 +196,7 @@ export async function verify(base, manifest, cache) {
 export const START_MODULES = ['worker.mjs'];
 export const START_FILES = [...START_MODULES, 'pyodide.asm.js', 'pyodide.asm.wasm', 'pyodide-lock.json', 'python_stdlib.zip',
   'numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl', 'numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl', 'llvmlite.zip',
-  'numba-runtime.py', 'cpu-runner.py', 'simulated-gpu.so', 'gpgpusim.config'];
+  'numba-runtime.py', 'cpu-runner.py', 'timeline.py', 'simulated-gpu.so', 'gpgpusim.config'];
 // Loaded after the start.
 export const COMPILER_FILES = ['nvptx.wasm', 'libm-nvptx.json'];
 
@@ -264,7 +264,7 @@ export const totals = (manifest) => ({files: manifest.files.length,
 // - trace: the event {event: 'trace', ...} with traceId in run;
 // - network: the event {event: 'network', state, path} while files do not come;
 // - memory: the event {event: 'compiler', state}, and compiler: 'late' in start.
-export const FEATURES = Object.freeze(['numba', 'two-gpus', 'ready', 'trace', 'network', 'memory', 'counts', 'cycles']);
+export const FEATURES = Object.freeze(['numba', 'two-gpus', 'ready', 'trace', 'network', 'memory', 'counts', 'cycles', 'copies', 'timeline', 'disk']);
 // The commands that go to the worker. INTERFACE.md describes them.
 const MACHINE = ['run', 'prepare'];
 // How long a program may run, if the page does not say.

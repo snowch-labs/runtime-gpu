@@ -340,6 +340,108 @@ except ModuleNotFoundError as error:
     await at.visit();
     assert.match((await raw('start', {config: {moduleAliases: {mine: 'numpy'}}})).error, /cannot alias mine to numpy/);
   },
+  async 'copies, the modelled timeline and the simulated disk'() {
+    await start({config: {moduleAliases: {course: 'gpu_model'}}});
+    const work = 'import numpy as np\nfrom numba import cuda\nfrom course import model, read_into_gpu\n\n' +
+      '@cuda.jit\ndef work(a):\n    i = cuda.grid(1)\n    if i < a.size:\n        a[i] += 1\n\n';
+    // Copies are counted on every run; the runtime's own are not.
+    const many = work + 'parts = [cuda.to_device(np.ones(1024, np.float32)) for _ in range(100)]\nwork[4, 256](parts[0])\n' +
+      'print(parts[0].copy_to_host()[:2])\nmodel.vary("copy_cost_us", 0, 50, steps=6)\n';
+    const plain = await good(many);
+    assert.deepEqual(plain.copyReport.links, [{from: 'cpu', to: 0, copies: 100, bytes: 409600, pageable: 100},
+      {from: 0, to: 'cpu', copies: 1, bytes: 4096, pageable: 1}]);
+    assert.equal(plain.timelineReport, undefined);
+    // vary: one run, and each microsecond more on each copy adds one per copy.
+    const varied = (await good(many, {timeline: true})).timelineReport;
+    assert.equal(varied.ops.length, 102);
+    const totals = varied.vary.values.map(v => v.totalUs);
+    for (let k = 1; k < totals.length; k++) assert.ok(Math.abs(totals[k] - totals[k - 1] - 10 * 101) < 1e-6, totals.join());
+    await assert.rejects(ask('run', {source: many, mode: 'cuda', timeline: 'yes'}), /true or false/);
+    await assert.rejects(ask('run', {source: many, mode: 'multi-cuda', timeline: true}), /one simulated GPU/);
+    // Pinned memory in two streams: copies and kernels overlap, and nothing is pageable.
+    const streams = work + 'ss = [cuda.stream(), cuda.stream()]\nhost = [cuda.pinned_array(1 << 18, np.float32) for _ in range(4)]\n' +
+      'for k, h in enumerate(host):\n    h[:] = 1\n    d = cuda.to_device(h, stream=ss[k % 2])\n    work[1024, 256, ss[k % 2]](d)\n' +
+      '    d.copy_to_host(h, stream=ss[k % 2])\ncuda.synchronize()\nprint(host[3][:2])\n';
+    const overlapped = await good(streams, {timeline: true});
+    assert.equal(overlapped.stdout, '[2. 2.]\n');
+    assert.ok(overlapped.copyReport.links.every(l => l.pageable === 0), JSON.stringify(overlapped.copyReport));
+    const ops = overlapped.timelineReport.ops;
+    const kernel = ops.find(o => o.kind === 'kernel'), copy = ops.find(o => o.kind === 'copy' && o.stream === 2);
+    assert.ok(copy.startUs < kernel.endUs && copy.endUs > kernel.startUs, 'a copy of stream 2 runs while stream 1 computes');
+    assert.deepEqual([...new Set(ops.map(o => o.stream))].sort(), [1, 2]);
+    // A missing wait fails the run, whatever the numbers, and still reports; with the wait it passes.
+    const race = wait => work + 'copy, compute = cuda.stream(), cuda.stream()\nh = cuda.pinned_array(1024, np.float32)\nh[:] = 1\n' +
+      'd = cuda.to_device(h, stream=copy)\n' + (wait ? 'e = cuda.event()\ne.record(copy)\ne.wait(compute)\n' : '') +
+      'work[4, 256, compute](d)\ncuda.synchronize()\nprint(d.copy_to_host()[:2])\n';
+    const raced = await cuda(race(false), {timeline: true});
+    assert.match(raced.error, /^MissingWait: main\.py, lines 14 and 15: a copy to the GPU in stream 1 and the kernel work in stream 2/);
+    assert.deepEqual(raced.timelineReport.missingWaits, [{lines: [14, 15]}]);
+    assert.equal(raced.stdout, '[2. 2.]\n');
+    assert.equal((await good(race(true), {timeline: true})).timelineReport.missingWaits, undefined);
+    // prepare() and events: the elapsed time is the model's.
+    const timed = await good('import numpy as np\nfrom numba import cuda\nfrom course import model\nmodel.cpu_us_per_mb = 1000\n' +
+      'a, b = cuda.event(), cuda.event()\na.record()\nmodel.prepare(np.ones(1 << 18, np.float32))\nb.record()\nb.synchronize()\n' +
+      'print(round(cuda.event_elapsed_time(a, b), 3))\n', {timeline: true});
+    assert.equal(timed.stdout, '1.0\n');
+    // The settings go back at the start of each run, and a wrong one fails with a reason.
+    assert.match((await cuda('from course import model\nmodel.copy_cost_us = -3\n')).error, /ModelError: model\.copy_cost_us must be 0 or more\./);
+    assert.equal((await good('from course import model\nprint(model.copy_cost_us, model.direct_path)\n')).stdout, '10.0 False\n');
+    // The disk: through the CPU, read_into_gpu off gives the same reports; on, no copy and no CPU stage.
+    const disk = how => work + (how === 'on' ? 'model.direct_path = True\n' : '') +
+      "np.arange(1 << 20, dtype=np.float32).tofile('/disk/data.bin')\n" + (how === 'plain' ?
+        "with open('/disk/data.bin', 'rb') as f:\n    d = cuda.to_device(np.frombuffer(f.read(), np.float32))\n" :
+        "d = cuda.device_array(1 << 20, np.float32)\nread_into_gpu('/disk/data.bin', d)\n") +
+      'work[4096, 256](d)\nprint(d.copy_to_host()[:3])\n';
+    const runs = {};
+    for (const how of ['plain', 'off', 'on']) runs[how] = await good(disk(how), {timeline: true});
+    for (const r of Object.values(runs)) assert.equal(r.stdout, '[1. 2. 3.]\n');
+    const toGpu = r => r.copyReport.links.filter(l => l.from === 'cpu');
+    assert.deepEqual(toGpu(runs.plain), [{from: 'cpu', to: 0, copies: 1, bytes: 4194304, pageable: 1}]);
+    assert.deepEqual(toGpu(runs.off), toGpu(runs.plain));
+    assert.deepEqual(toGpu(runs.on), []);
+    assert.deepEqual(runs.plain.diskReport.reads.map(r => [r.file, r.bytes, r.route]), [['data.bin', 4194304, 'cpu']]);
+    assert.deepEqual(runs.off.diskReport.reads.map(r => r.route), ['cpu']);
+    assert.deepEqual(runs.on.diskReport.reads.map(r => r.route), ['direct']);
+    assert.equal(runs.off.timelineReport.totalUs, runs.plain.timelineReport.totalUs);
+    const busy = (r, e) => r.timelineReport.engines.find(x => x.engine === e).busyUs;
+    assert.ok(busy(runs.plain, 'cpu') > busy(runs.on, 'cpu') && busy(runs.on, 'to the GPU') === 0);
+    assert.ok(runs.on.timelineReport.totalUs < runs.plain.timelineReport.totalUs);
+    // A run gives all its GPU memory back: an array kept to the end of each run once piled up in the 64 MiB.
+    const free = 'from numba import cuda\nprint(cuda.current_context().get_memory_info()[0])\n';
+    const before = (await good(free)).stdout;
+    // A kernel's function holds the program's globals, and Numba keeps the kernel.
+    const kept = `from numba import cuda
+import numpy as np
+@cuda.jit
+def one(a):
+    a[0] = 1
+kept = cuda.to_device(np.ones(1 << 20, np.float32))
+one[1, 1](kept)
+`;
+    for (let k = 0; k < 3; k++) await good(kept);
+    assert.equal((await good(free)).stdout, before);
+    // The disk is empty at the start of the next run.
+    assert.equal((await good('import os\nprint(os.listdir("/disk"))\n')).stdout, '[]\n');
+    // Pieces of one array in two streams are separate; the legacy default stream is stream 0.
+    const halves = work + 'ss = [cuda.stream(), cuda.stream()]\nh = cuda.pinned_array(1 << 16, np.float32)\nh[:] = 1\n' +
+      'd = cuda.device_array(1 << 16, np.float32)\nhalf = 1 << 15\nfor k in range(2):\n    p = slice(k * half, (k + 1) * half)\n' +
+      '    d[p].copy_to_device(h[p], stream=ss[k])\n    work[128, 256, ss[k]](d[p])\n    d[p].copy_to_host(h[p], stream=ss[k])\n' +
+      'cuda.synchronize()\nprint(h.sum())\n';
+    const halved = await good(halves, {timeline: true});
+    assert.equal(halved.stdout, '131072.0\n');
+    assert.equal(halved.timelineReport.missingWaits, undefined);
+    const legacy = await good(work + 'h = cuda.pinned_array(1024, np.float32)\nh[:] = 1\nd = cuda.to_device(h, stream=cuda.legacy_default_stream())\n' +
+      'work[4, 256, cuda.stream()](d)\ncuda.synchronize()\n', {timeline: true});
+    assert.deepEqual(legacy.timelineReport.ops.map(o => o.stream), [0, 1]);
+    // A wrong setting and a missing wait together: the setting's error, and the runtime keeps going.
+    const both = await cuda(race(false).replace("model, read_into_gpu", "model, read_into_gpu\nmodel.kernel_us = 'cycles'"), {timeline: true});
+    assert.match(both.error, /ModelError: model\.kernel_us is 'cycles', but this run has no cycles/);
+    // A file of the disk: a bytes path, text, and a loop over its lines are counted in bytes.
+    const lines = await good("open('/disk/t.txt', 'w').write('ab\\ncd\\n')\nprint(len(list(open(b'/disk/t.txt'))))\n" +
+      "f = open('/disk/t.txt')\nprint(next(f), end='')\n");
+    assert.equal(lines.stdout, '2\nab\n');
+    assert.deepEqual(lines.diskReport.reads.map(r => r.bytes), [3, 3, 3]);
+  },
   async 'limits: threads, memory and writes past the end'() {
     await start();
     const call = shape => kernel('pass', '') + `kernel[${shape}]()\nprint("ran")\n`;

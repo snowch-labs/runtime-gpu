@@ -59,6 +59,7 @@
       "files": [
         "numba-runtime.py",
         "cpu-runner.py",
+        "timeline.py",
         "llvmlite.zip"
       ],
       "notices": [
@@ -424,8 +425,8 @@
     },
     {
       "name": "linux-programs",
-      "title": "For C programs in Linux: the build command gpucc, the header gpu.h and the object gpu-direct.o",
-      "statement": "Our own files, written with AI tools from NVIDIA's public CUDA C++ Programming Guide and list of error numbers, and from the code that Clang 14 makes. runtime/recipes/gpgpu-sim-linux/README.md in the source archive says more, and what is not known. gpucc is under MIT. gpu.h and gpu-direct.o go into every program and are under MIT-0, which asks for no notice.",
+      "title": "For C programs in Linux: the build command gpucc, the header gpu.h and the object gpu-host.o",
+      "statement": "Our own files, written with AI tools from NVIDIA's public CUDA C++ Programming Guide and list of error numbers, and from the code that Clang 14 makes. runtime/recipes/gpgpu-sim-linux/README.md in the source archive says more, and what is not known. gpucc is under MIT. gpu.h and gpu-host.o go into every program and are under MIT-0, which asks for no notice.",
       "licences": [
         "MIT",
         "MIT-0"
@@ -433,7 +434,7 @@
       "files": [
         "linux/gpucc",
         "linux/gpu.h",
-        "linux/gpu-direct.o"
+        "linux/gpu-host.o"
       ],
       "notices": [
         "licences/linux/MIT.txt",

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT-0
 // Copyright (c) 2026 Christopher Snow. No condition and no notice to keep: the text is in MIT-0.txt.
-// gpu-direct.c: the CPU's side of gpu.h. Each cuda... word is a call of a gpu_... function of
+// gpu-host.c: the CPU's side of gpu.h. Each cuda... word is a call of a gpu_... function of
 // libsimulated-gpu.so, in the same program. gpucc links this file into every program.
 //
 // Written for this project from the public CUDA C++ Programming Guide. Clang calls some functions

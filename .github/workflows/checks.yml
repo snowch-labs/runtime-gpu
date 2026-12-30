@@ -25,6 +25,8 @@ jobs:
         run: node --test tests/frame.test.mjs tests/session.test.mjs tests/device-config.test.mjs tests/execution-trace.test.mjs tests/launch-observation.test.mjs tests/peer-transport.test.mjs
       - name: Test the release tools
         run: python3 -B -m unittest discover -s tools/release
+      - name: Test the modelled timeline, without a browser
+        run: python3 -B -m unittest discover -s tests/timeline
       - name: Check the release state files
         run: python3 -B tools/release/release_state.py
       - name: Check that the scripts parse

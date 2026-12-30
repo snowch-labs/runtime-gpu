@@ -8,7 +8,7 @@ files and the owner's yes first.
 | File | Bytes, about | With gzip |
 | --- | --- | --- |
 | `libsimulated-gpu.so` | 2,640,000 | 1,120,000 |
-| `gpu-direct.o`, `gpu.h`, `gpucc`, `gpgpusim.config` | 40,000 | 12,000 |
+| `gpu-host.o`, `gpu.h`, `gpucc`, `gpgpusim.config` | 40,000 | 12,000 |
 
 And Clang, for a program that the learner changes: the add-on set `clang`, which is there today.
 

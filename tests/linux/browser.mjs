@@ -41,7 +41,7 @@ try {
   console.log(`Linux started in ${((Date.now() - began) / 1000).toFixed(1)} s`);
   const run = async script => { const t = Date.now(), r = await page.evaluate(s => guest.run(s), script); return {...r, seconds: (Date.now() - t) / 1000}; };
   const put = (name, bytes) => page.evaluate(([name, text]) => vm.create_file(name, Uint8Array.from(atob(text), c => c.charCodeAt(0))), [name, Buffer.from(bytes).toString('base64')]);
-  const tools = ['libsimulated-gpu.so', 'gpgpusim.config', 'gpu.h', 'gpu-direct.o', 'gpucc'];
+  const tools = ['libsimulated-gpu.so', 'gpgpusim.config', 'gpu.h', 'gpu-host.o', 'gpucc'];
   for (const name of tools) await put(name, readFileSync(join(work, 'out', name)));
   for (const [name, text] of Object.entries(files)) await put(name, Buffer.from(text));
   // A folder that programs cannot write to, as on the C set's disk. The agent's limit on files is too small for the library.

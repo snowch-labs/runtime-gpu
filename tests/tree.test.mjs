@@ -89,6 +89,18 @@ test('nothing from NVIDIA is in git, and the shortened archives name what was ta
   assert.deepEqual(short.map(s => s.removed).sort(), ['gpgpu-sim-files-removed.txt', 'numba-files-removed.txt']);
   for (const s of short) assert.ok(Object.hasOwn(own, s.removed), s.removed);
 });
+test('no name from cuFile, KvikIO or nvidia-fs is in the code', () => {
+  // docs/proposals/getting-data-to-the-gpu.md, R4: the simulated disk is written from NVIDIA's public
+  // documentation, without cufile.h, NVIDIA's packages and samples, or KvikIO's sources, and copies no
+  // type name, error code or structure of cuFile. A name is what a check can see; a structure or a value
+  // copied under another name it cannot, and docs/clean-room/ records what each author read for that.
+  // Prose may name these things: docs/, licences/ and Markdown are not checked. A comment in code may not.
+  const code = files.filter(name => !/^(docs|licences)\//.test(name) && !name.endsWith('.md') && name !== 'tests/tree.test.mjs');
+  for (const name of code) {
+    assert.doesNotMatch(name, /(^|\/)([^/]*cufile[^/]*|[^/]*kvikio[^/]*|nvidia-fs[^/]*|nvfs[^/]*|gdscheck[^/]*|gdsio[^/]*)$/i, name);
+    assert.doesNotMatch(fs.readFileSync(at(name), 'latin1'), /\w*cufile\w*|\bCU_FILE_\w+|\bkvikio\b|\bnvfs_\w+|\bgds_stats\b|\bgdscheck\b|\bgdsio\b/i, name);
+  }
+});
 test('no private address, work folder, session or model is named', () => {
   // Licence texts keep every address that their authors wrote.
   const ours = files.filter(name => !name.startsWith('licences/'));

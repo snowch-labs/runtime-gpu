@@ -61,7 +61,7 @@ for (const [part, names] of [["gpgpu-sim", ["simulated-gpu.so", "gpgpusim.config
 }
 // 5. The simulator as a library for Linux, in a folder of its own. runtime-linux takes it from the release.
 mkdirSync(join(OUT, "linux"));
-for (const name of ["libsimulated-gpu.so", "gpgpusim.config", "gpu-direct.o", "gpu.h", "gpucc"]) copyFileSync(join(BUILD, "gpgpu-sim-linux/out", name), join(OUT, "linux", name));
+for (const name of ["libsimulated-gpu.so", "gpgpusim.config", "gpu-host.o", "gpu.h", "gpucc"]) copyFileSync(join(BUILD, "gpgpu-sim-linux/out", name), join(OUT, "linux", name));
 for (const {parentPath, name} of readdirSync(OUT, {recursive: true, withFileTypes: true}).filter(entry => entry.isFile())) {
   const bytes = readFileSync(join(parentPath, name));
   console.log(sha256(bytes), String(bytes.length).padStart(9), join(parentPath, name).slice(OUT.length + 1));

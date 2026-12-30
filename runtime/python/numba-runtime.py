@@ -10,6 +10,8 @@ comes from LLVM libc and musl instead of libdevice (tools/libm).
 The worker calls install() once, then run_program() for each run.
 """
 import builtins
+import gc
+import io
 from contextlib import redirect_stderr, redirect_stdout
 import ctypes
 from io import StringIO
@@ -18,10 +20,11 @@ import linecache
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import sysconfig
 import traceback
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 os.environ.update({
     "NUMBA_DISABLE_INTEL_SVML": "1",
@@ -53,6 +56,8 @@ if config_file.exists() or not config_file.with_suffix(".pyc").exists():
 
 from llvmlite import ir
 from numba import typed
+
+import runtime_timeline as timeline   # timeline.py: the modelled timeline, and the settings a program can change
 
 
 class UnavailableCPUContainer:
@@ -658,6 +663,37 @@ class Run:
         self.compile_depth = 0
         self.unbound = []          # kernels compiled but not yet loaded
         self.requesting = False    # inside to_device or device_array
+        self.copies = {}           # (from, to) -> [copies, bytes, from pageable memory]: copyReport
+        self.log = None            # timeline.Log with timeline: true
+        self.launch_buffers = None  # while a launch prepares: buffers that its arguments use
+        self.launch_op = None      # the log's index of the launch in progress
+        self.reads = []            # diskReport: each read from the simulated disk
+
+    def line(self):
+        """The line of the program that made the call in progress."""
+        frame = sys._getframe(1)
+        while frame is not None and frame.f_code.co_filename != self.filename:
+            frame = frame.f_back
+        return frame.f_lineno if frame is not None else 0
+
+
+    def count_copy(self, direction, nbytes, device_address, host_address, stream, blocking):
+        """One copy between the CPU and a GPU: for copyReport, and for the timeline."""
+        if not nbytes:
+            return
+        gpu = self.visible.index(pointer_device(device_address)) if pointer_device(device_address) in self.visible else 0
+        key = ("cpu", gpu) if direction == "in" else (gpu, "cpu")
+        pinned = page_locked(host_address, nbytes)
+        entry = self.copies.setdefault(key, [0, 0, 0])
+        entry[0] += 1
+        entry[1] += int(nbytes)
+        entry[2] += not pinned
+        # The bytes it uses: pieces of one array that do not overlap are separate.
+        place = (int(device_address), int(device_address) + int(nbytes))
+        if self.launch_buffers is not None:
+            self.launch_buffers.add(place)
+        if self.log is not None:
+            self.log.copy(direction, nbytes, stream, pinned, blocking, place, self.line())
 
     def mark(self, kind, **fields):
         if self.events is not None:
@@ -743,6 +779,25 @@ def past_the_end(pointer, size, first):
             "Check the index before you write, for example with: if i < out.size")
 
 
+PAGE_LOCKED = {}   # host address -> bytes: memory the driver allocated page-locked, or registered
+
+
+def page_locked(address, nbytes):
+    address = int(address or 0)
+    return any(base <= address and address + nbytes <= base + size for base, size in PAGE_LOCKED.items())
+
+
+CU_STREAM_LEGACY = 1   # the handle of cuda.legacy_default_stream(): the same stream as 0
+
+
+def handle(value):
+    """A stream's or an event's handle as a number; 0 for the default stream."""
+    if value is None:
+        return 0
+    number = int(value.value or 0) if isinstance(value, ctypes._SimpleCData) else int(value)
+    return 0 if number == CU_STREAM_LEGACY else number
+
+
 def observe(name, call):
     """Wrap one driver function so the run's trace shows the simulator call."""
     def report_driver_version(pointer):
@@ -770,22 +825,69 @@ def observe(name, call):
             RUN.sizes.pop(device_pointer(pointer), None)
         return result
 
-    def upload(target, source, size):
+    def upload(target, source, size, *stream):
         if RUN is None:
-            return call(target, source, size)
-        return RUN.span("uploadSim", lambda: call(target, source, size),
-                        {"buffer": RUN.buffer(device_pointer(target)), "bytes": size})
+            return call(target, source, size, *stream)
+        result = RUN.span("uploadSim", lambda: call(target, source, size, *stream),
+                          {"buffer": RUN.buffer(device_pointer(target)), "bytes": size})
+        RUN.count_copy("in", size, device_pointer(target), device_pointer(source),
+                       handle(stream[0]) if stream else 0, blocking=not stream)
+        return result
 
-    def download(target, source, size):
+    def download(target, source, size, *stream):
         if RUN is None:
-            return call(target, source, size)
-        return RUN.span("downloadSim", lambda: call(target, source, size),
-                        {"buffer": RUN.buffer(device_pointer(source)), "bytes": size})
+            return call(target, source, size, *stream)
+        result = RUN.span("downloadSim", lambda: call(target, source, size, *stream),
+                          {"buffer": RUN.buffer(device_pointer(source)), "bytes": size})
+        RUN.count_copy("out", size, device_pointer(source), device_pointer(target),
+                       handle(stream[0]) if stream else 0, blocking=not stream)
+        return result
+
+    def host_alloc(pointer, size, *flags):
+        result = call(pointer, size, *flags)
+        PAGE_LOCKED[device_pointer(pointer._obj)] = int(size)
+        return result
+
+    def host_register(pointer, size, *flags):
+        result = call(pointer, size, *flags)
+        PAGE_LOCKED[device_pointer(pointer)] = int(size)
+        return result
+
+    def host_free(pointer):
+        result = call(pointer)
+        PAGE_LOCKED.pop(device_pointer(pointer), None)
+        return result
+
+    def logged(record):
+        """A stream or event call, which only the timeline needs."""
+        def wrapped(*args):
+            result = call(*args)
+            if RUN is not None and RUN.log is not None:
+                record(RUN.log, RUN.line(), *args)
+            return result
+        return wrapped
+
+    def elapsed(pointer, start, end):
+        result = call(pointer, start, end)
+        if RUN is not None and RUN.log is not None:
+            ms = timeline.elapsed_ms(RUN.log, MODEL, handle(start), handle(end))
+            if ms is not None:
+                pointer._obj.value = ms
+        return result
 
     def launch(*args):
         if RUN is None or RUN.kernel is None:
             return call(*args)
         compile_id, grid, block = RUN.kernel
+        if RUN.log is not None:
+            kernel = RUN.arguments[0] if RUN.arguments else None
+            buffers = set(RUN.launch_buffers or ())
+            for value in (RUN.arguments[1] if RUN.arguments else ()):
+                if devicearray.is_cuda_ndarray(value) and value.device_ctypes_pointer.value:
+                    low = value.device_ctypes_pointer.value
+                    buffers.add((low, low + max(1, value.nbytes)))
+            RUN.launch_op = RUN.log.kernel(kernel.py_func.__name__ if kernel else "kernel", handle(args[8]),
+                                           buffers, RUN.line())
         try:
             result = RUN.span("launch", lambda: call(*args),
                               {"compileId": compile_id, "launch": len(RUN.launches) + 1,
@@ -821,6 +923,17 @@ def observe(name, call):
             "cuMemcpyDtoDAsync_v2": peer_copy, "cuMemcpyDtoDAsync": peer_copy,
             "cuMemcpyHtoD_v2": upload, "cuMemcpyHtoD": upload,
             "cuMemcpyDtoH_v2": download, "cuMemcpyDtoH": download,
+            "cuMemcpyHtoDAsync_v2": upload, "cuMemcpyHtoDAsync": upload,
+            "cuMemcpyDtoHAsync_v2": download, "cuMemcpyDtoHAsync": download,
+            "cuMemHostAlloc": host_alloc, "cuMemAllocHost_v2": host_alloc, "cuMemAllocHost": host_alloc,
+            "cuMemHostRegister_v2": host_register, "cuMemHostRegister": host_register,
+            "cuMemFreeHost": host_free, "cuMemHostUnregister": host_free,
+            "cuEventRecord": logged(lambda log, line, event, stream: log.record(handle(event), handle(stream), line)),
+            "cuStreamWaitEvent": logged(lambda log, line, stream, event, flags: log.wait(handle(stream), handle(event), line)),
+            "cuStreamSynchronize": logged(lambda log, line, stream: log.sync(line, stream=handle(stream))),
+            "cuEventSynchronize": logged(lambda log, line, event: log.sync(line, event=handle(event))),
+            "cuCtxSynchronize": logged(lambda log, line: log.sync(line)),
+            "cuEventElapsedTime": elapsed,
             "cuMemFree_v2": free, "cuMemFree": free,
             "cuLaunchKernel": launch, "cuLaunchCooperativeKernel": launch}.get(name, call)
 
@@ -956,8 +1069,11 @@ def launch_kernel(self, args, griddim, blockdim, stream, sharedmem):
     try:
         if RUN is not None:
             RUN.arguments = (self, args, set(RUN.sizes))
+            RUN.launch_buffers = set()
         return launch_raw(self, args, griddim, blockdim, stream, sharedmem)
     finally:
+        if RUN is not None:
+            RUN.launch_buffers = None
         take = driver.driver.lib.gpgpusim_printf_take
         take.restype = ctypes.c_char_p
         text = take()
@@ -1004,6 +1120,10 @@ def observed_launch(self, args, griddim, blockdim, stream=0, sharedmem=0):
             record["counts"] = line_counts(taken[0], self._codelibrary.get_asm_str())
     if RUN.cycles and record["ordinal"] <= MAX_COUNTED_LAUNCHES and len(timed) == 1:
         record["cycles"] = launch_cycles(timed[0])
+    if RUN.log is not None and RUN.launch_op is not None:
+        if len(timed) == 1:
+            RUN.log.ops[RUN.launch_op]["cycles"] = timed[0].get("cycles")
+        RUN.launch_op = None
     RUN.launches.append(record)
     return result
 
@@ -1262,6 +1382,26 @@ def describe_error(error, filename):
     return text[-4500:]
 
 
+def release_memory():
+    """Give the memory of a run's arrays back to the simulated GPU, before the next run.
+
+    Numba frees GPU memory late: its memory manager keeps the frees in a queue of its own, and runs them
+    only when there are more than 10 or they hold a fifth of the memory. The simulated GPU has 64 MiB,
+    so the last frees of each run piled up from run to run, until a program that fits ran out of memory.
+    The collector first frees arrays that a cycle of references holds, as a traceback can.
+
+    A free that the driver refuses must not cost a run its result: it is not the program's error, and the
+    memory stays allocated, so a later run that needs it fails with an out-of-memory error of its own."""
+    gc.collect()
+    for device in list(driver.driver.devices.values()):
+        context = device.primary_context
+        if context is not None:
+            try:
+                context.memory_manager.deallocations.clear()
+            except driver.CudaAPIError as error:
+                print(f"runtime: a free after the run failed: {error}", file=sys.__stderr__)
+
+
 def run_program(source, filename, events=None, transport=None, visible_json=None, driver_version=None, inventory_json="[]",
                 options_json="{}"):
     """Execute one program. Returns JSON with the console, launches and PTX.
@@ -1276,6 +1416,13 @@ def run_program(source, filename, events=None, transport=None, visible_json=None
     RUN = Run(events, visible, transport, driver_version, counts=bool(options.get("counts")) and bool(visible),
               cycles=bool(options.get("cycles")) and bool(visible))
     RUN.filename = filename
+    MODEL.reset()
+    RUN.reads_cut = False
+    release_memory()   # what the last run freed after it ended, as its result went
+    shutil.rmtree(DISK, ignore_errors=True)
+    os.makedirs(DISK)
+    if options.get("timeline") and len(visible) == 1:
+        RUN.log = timeline.Log()
     run = RUN
     if run.cycles:
         timing_mode(1, CYCLE_LIMIT)
@@ -1284,6 +1431,7 @@ def run_program(source, filename, events=None, transport=None, visible_json=None
         counts_mode(1)
         counts_take()   # nothing left from before
         run.source = source
+    scope = None
     try:
         tree = compile(source, filename, "exec")
         scope = {"__name__": "__main__", "__builtins__": builtins}
@@ -1305,12 +1453,180 @@ def run_program(source, filename, events=None, transport=None, visible_json=None
             timing_mode(0)
             timing_take()
         RUN = None
+        # A kernel outlives its program: Numba's finalizer of each kernel holds the kernel's function, and
+        # with it the program's globals. Emptying them lets the program's arrays go.
+        if scope is not None:
+            scope.clear()
         scope = None
+        release_memory()
+    result.update(copyReport=timeline.copy_report({key: tuple(value) for key, value in run.copies.items()}),
+                  diskReport=timeline.disk_report(run.reads, run.reads_cut))
+    if run.log is not None:
+        report = None
+        try:
+            report = result["timelineReport"] = timeline.report(run.log, MODEL)
+        except timeline.ModelError as problem:
+            result.setdefault("error", f"ModelError: {problem}\n")
+        races = timeline.missing_waits(run.log.ops) if not run.log.too_long else []
+        if races:
+            if report is not None:
+                report["missingWaits"] = [
+                    {"lines": [run.log.ops[a]["line"], run.log.ops[b]["line"]]} for a, b, _ in races[:16]]
+            if "error" not in result:
+                result["error"] = "MissingWait: " + timeline.missing_wait_text(run.log.ops, races[0], filename) + "\n"
     result.update(ptx="\n".join(run.ptx), launched=len(run.launches),
                   launchReport={"version": 1, "launches": run.launches},
                   cyclesStopped=run.cycles_stopped,
                   deviceLaunches=run.device_launches)
     return json.dumps(result)
+
+
+MODEL = timeline.Settings()
+GPU_MODEL = ModuleType("gpu_model", "The settings of the modelled timeline. Declared for teaching, not measured.")
+GPU_MODEL.model = MODEL
+sys.modules["gpu_model"] = GPU_MODEL
+
+
+def prepare_piece(nbytes):
+    if RUN is not None and RUN.log is not None:
+        RUN.log.cpu(nbytes, RUN.line())
+
+
+# ------------------------------------------------------------- the simulated disk
+
+DISK = "/disk"   # a program's files; empty at the start of each run
+MAX_READS = 2000
+real_open = io.open
+real_fromfile = np.fromfile
+
+
+def on_disk(path):
+    """The path of a file on the simulated disk, or None."""
+    if RUN is None or isinstance(path, int):
+        return None
+    try:
+        full = os.path.realpath(os.fsdecode(os.fspath(path)))
+    except (TypeError, ValueError):
+        return None
+    return full if full.startswith(DISK + "/") else None
+
+
+def note_read(full, nbytes, direct, buffer=0):
+    """One read from the simulated disk: diskReport always, the timeline when it is on."""
+    if isinstance(nbytes, str):
+        nbytes = len(nbytes.encode())   # a file opened as text: count its bytes, not its characters
+    if not nbytes:
+        return
+    line = RUN.line()
+    name = full[len(DISK) + 1:]
+    if len(RUN.reads) < MAX_READS:
+        RUN.reads.append({"file": name, "line": line, "bytes": int(nbytes), "route": "direct" if direct else "cpu"})
+    else:
+        RUN.reads_cut = True
+    if RUN.log is not None:
+        RUN.log.read(nbytes, direct, buffer, name, line)
+
+
+class DiskFile:
+    """A file of the simulated disk, opened to read. Each call that reads is one read from the disk."""
+
+    def __init__(self, file, full):
+        self._file, self._full = file, full
+
+    def read(self, *size):
+        data = self._file.read(*size)
+        note_read(self._full, data if isinstance(data, str) else len(data), False)
+        return data
+
+    def read1(self, *size):
+        data = self._file.read1(*size)
+        note_read(self._full, len(data), False)
+        return data
+
+    def readinto(self, buffer):
+        count = self._file.readinto(buffer)
+        note_read(self._full, count or 0, False)
+        return count
+
+    def readline(self, *size):
+        data = self._file.readline(*size)
+        note_read(self._full, data if isinstance(data, str) else len(data), False)
+        return data
+
+    def readlines(self, *hint):
+        lines = self._file.readlines(*hint)
+        note_read(self._full, "".join(lines) if lines and isinstance(lines[0], str) else sum(map(len, lines)), False)
+        return lines
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        line = self.readline()
+        if not line:
+            raise StopIteration
+        return line
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *problem):
+        self._file.close()
+
+    def __getattr__(self, name):
+        return getattr(self._file, name)
+
+
+def disk_open(file, mode="r", *args, **kwargs):
+    full = on_disk(file)
+    opened = real_open(file, mode, *args, **kwargs)
+    if full is None or any(c in mode for c in "wax+"):
+        return opened
+    return DiskFile(opened, full)
+
+
+def disk_fromfile(file, *args, **kwargs):
+    full = on_disk(file)
+    array = real_fromfile(file, *args, **kwargs)
+    if full is not None:
+        note_read(full, array.nbytes, False)
+    return array
+
+
+builtins.open = io.open = disk_open
+np.fromfile = disk_fromfile
+
+
+def read_into_gpu(path, array):
+    """Read a file of the simulated disk into a GPU array. The course's own call: with model.direct_path off
+    it goes through CPU memory, as a program that reads the file and copies it would; on, it takes the
+    model's direct path, where the disk writes into GPU memory."""
+    full = on_disk(path)
+    if full is None:
+        raise ValueError(f"read_into_gpu reads a file of the simulated disk, in {DISK}.")
+    if not devicearray.is_cuda_ndarray(array) or not array.is_c_contiguous():
+        raise TypeError("read_into_gpu reads into a GPU array in one piece, such as one from cuda.device_array.")
+    nbytes = array.nbytes
+    if os.path.getsize(full) < nbytes:
+        raise ValueError(f"{path} holds {os.path.getsize(full):,} bytes, and the array {nbytes:,}.")
+    if not MODEL.direct_path:
+        with open(full, "rb") as file:
+            host = np.frombuffer(file.read(nbytes), dtype=array.dtype).reshape(array.shape)
+        array.copy_to_device(host)
+        return array
+    with real_open(full, "rb") as file:
+        host = np.frombuffer(file.read(nbytes), dtype=np.uint8)
+    pointer = array.device_ctypes_pointer.value
+    note_read(full, nbytes, True, (pointer, pointer + nbytes))
+    if nbytes:
+        UNTRACED["cuMemcpyHtoD"](pointer, host.ctypes.data, nbytes)   # no copy over the link in this model
+    return array
+
+
+GPU_MODEL.read_into_gpu = read_into_gpu
+
+
+object.__setattr__(MODEL, "_prepare", prepare_piece)
 
 
 def install(backend, aliases_json="{}"):
@@ -1321,7 +1637,7 @@ def install(backend, aliases_json="{}"):
     """
     global _backend
     _backend = backend
-    targets = {"numba": numba, "numba.types": numba.types}
+    targets = {"numba": numba, "numba.types": numba.types, "gpu_model": GPU_MODEL}
     for alias, target in json.loads(aliases_json).items():
         sys.modules[alias] = targets[target]
     os.chdir("/sim")   # GPGPU-Sim reads gpgpusim.config from the working directory

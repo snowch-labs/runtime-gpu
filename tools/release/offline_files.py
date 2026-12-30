@@ -38,11 +38,11 @@ JS, PY = common.ROOT/'runtime'/'js', common.ROOT/'runtime'/'python'
 # The modules, and sw.js. Each starts with directions() (decision 29 of the contract).
 SCRIPTS = ('frame.mjs', 'download.mjs', 'sw.js', 'execution-trace.mjs', 'launch-observation.mjs', 'peer-transport.mjs')
 # Our Python files. The browser reads them as text.
-PYTHON = ('numba-runtime.py', 'cpu-runner.py')
+PYTHON = ('numba-runtime.py', 'cpu-runner.py', 'timeline.py')
 BUILT = ('worker.mjs', 'simulated-gpu.so', 'gpgpusim.config', 'nvptx.wasm', 'libm-nvptx.json', 'llvmlite.zip',
          'numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl', 'numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl',
          'pyodide.asm.js', 'pyodide.asm.wasm', 'pyodide-lock.json', 'python_stdlib.zip',
-         'linux/libsimulated-gpu.so', 'linux/gpgpusim.config', 'linux/gpu-direct.o', 'linux/gpu.h', 'linux/gpucc')
+         'linux/libsimulated-gpu.so', 'linux/gpgpusim.config', 'linux/gpu-host.o', 'linux/gpu.h', 'linux/gpucc')
 DIRECTED = (*SCRIPTS, 'worker.mjs')
 FRAME = 'frame.html'
 MANIFEST = 'offline-manifest.json'

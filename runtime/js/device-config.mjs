@@ -4,14 +4,15 @@
 //
 //   unavailableDeviceFunctionAdvice  sentence appended to the error for a
 //                                    device function the browser lacks
-//   moduleAliases                    extra import names for Numba's modules:
-//                                    {"alias": "numba" | "numba.types"}
+//   moduleAliases                    extra import names for Numba's modules, or for
+//                                    the settings of the modelled timeline:
+//                                    {"alias": "numba" | "numba.types" | "gpu_model"}
 export const defaultDeviceConfig = Object.freeze({
   unavailableDeviceFunctionAdvice: "",
   moduleAliases: Object.freeze({}),
 });
 
-const aliasTargets = new Set(["numba", "numba.types"]);
+const aliasTargets = new Set(["numba", "numba.types", "gpu_model"]);
 const moduleName = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/;
 
 // Return a complete, frozen configuration, or throw if `config` is not valid.
@@ -28,10 +29,10 @@ export function deviceConfig(config = {}) {
   }
   const aliases = config.moduleAliases ?? defaultDeviceConfig.moduleAliases;
   if (!aliases || typeof aliases !== "object" || Array.isArray(aliases)) {
-    throw Error("moduleAliases must map module names to \"numba\" or \"numba.types\".");
+    throw Error("moduleAliases must map module names to \"numba\", \"numba.types\" or \"gpu_model\".");
   }
   for (const [alias, target] of Object.entries(aliases)) {
-    if (!moduleName.test(alias) || alias === "numba" || alias.startsWith("numba.") || !aliasTargets.has(target)) {
+    if (!moduleName.test(alias) || alias === "numba" || alias.startsWith("numba.") || alias === "gpu_model" || !aliasTargets.has(target)) {
       throw Error(`moduleAliases: cannot alias ${alias} to ${target}.`);
     }
   }
