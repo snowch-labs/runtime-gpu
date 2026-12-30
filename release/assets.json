@@ -23,13 +23,13 @@
     },
     {
       "file": "linux/gpu.h",
-      "size": 7457,
-      "sha256": "fe9f2389a8ed0027951b6a68d6acd47c1d1a7ea1e6ebed6a38185f2cfe0aefea"
+      "size": 7455,
+      "sha256": "390f6b67d0a32fbd9880cbc9ee91be39d7f0e659af01a36905ad26e4b2adb3ac"
     },
     {
       "file": "linux/gpucc",
-      "size": 2986,
-      "sha256": "e0974dd1531925168633823c13438a05c347c81e159c8fcc3520464a55896a71"
+      "size": 2982,
+      "sha256": "2fc38c35126f0bb520b27d57742c97ba044f0a1d2d8e50de093146023d1924f8"
     },
     {
       "file": "linux/libsimulated-gpu.so",

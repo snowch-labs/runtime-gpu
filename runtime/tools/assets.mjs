@@ -12,7 +12,8 @@ if (process.argv.includes('--compare')) {
   const listed = JSON.parse(fs.readFileSync(at('release/assets.json'))).built;
   const wrong = built.filter(item => listed.find(other => other.file === item.file)?.sha256 !== item.sha256);
   wrong.push(...listed.filter(item => !built.some(other => other.file === item.file)));
-  for (const item of wrong) console.log(`${item.file} differs from release/assets.json`);
+  // The built size and SHA-256 too, so that a change that was meant can be copied into the list.
+  for (const item of wrong) console.log(`${item.file} differs from release/assets.json` + (built.includes(item) ? `: built ${item.size} bytes, sha256 ${item.sha256}` : ', and was not built'));
   if (!wrong.length) console.log('All built files are the listed ones.');
   process.exitCode = wrong.length ? 1 : 0;
 } else {
