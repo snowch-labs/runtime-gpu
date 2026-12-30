@@ -693,7 +693,8 @@ class Run:
         if self.launch_buffers is not None:
             self.launch_buffers.add(place)
         if self.log is not None:
-            self.log.copy(direction, nbytes, stream, pinned, blocking, place, self.line())
+            host = (int(host_address), int(host_address) + int(nbytes)) if pinned else None
+            self.log.copy(direction, nbytes, stream, pinned, blocking, place, self.line(), host)
 
     def mark(self, kind, **fields):
         if self.events is not None:
@@ -1511,6 +1512,15 @@ def on_disk(path):
     return full if full.startswith(DISK + "/") else None
 
 
+def cpu_bytes(buffer, nbytes):
+    """The CPU addresses (low, high) of the first nbytes of a buffer, for the timeline; 0 if it has none."""
+    try:
+        start = np.asarray(memoryview(buffer)).__array_interface__["data"][0]
+    except (TypeError, ValueError):
+        return 0
+    return (int(start), int(start) + int(nbytes)) if start and nbytes else 0
+
+
 def note_read(full, nbytes, direct, buffer=0):
     """One read from the simulated disk: diskReport always, the timeline when it is on."""
     if isinstance(nbytes, str):
@@ -1545,7 +1555,7 @@ class DiskFile:
 
     def readinto(self, buffer):
         count = self._file.readinto(buffer)
-        note_read(self._full, count or 0, False)
+        note_read(self._full, count or 0, False, cpu_bytes(buffer, count or 0))
         return count
 
     def readline(self, *size):

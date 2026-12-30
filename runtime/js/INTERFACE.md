@@ -347,13 +347,16 @@ nothing. What it does not find:
 
 - two kernels that use the same array: a kernel counts as reading and writing each array it gets, and two
   kernels that only read one would be reported. So two kernels are not compared;
-- the CPU reading or writing a NumPy array while a copy of it is still under way;
+- the CPU reading or writing a NumPy array while a copy of it is still under way, except one case that it
+  does find: a read from the simulated disk into pinned memory (`readinto`) while a copy from or to those
+  bytes may still be under way. A copy of pinned memory uses its bytes until it is done; a copy of
+  pageable memory goes through the driver's buffer and leaves them at once, so it is never reported;
 - a copy to the GPU from pageable memory counts as reaching the GPU only in its stream's order, as on a GPU,
   though in this model the CPU waits for it;
 - copies between two places in GPU memory, and between two GPUs: they are not on the timeline at all.
 
-A use is the bytes that an operation touches: the bytes of a copy, and all the bytes of each array a kernel
-gets. So pieces of one array that do not overlap can be in different streams without a wait.
+A use is the bytes that an operation touches: the bytes of a copy on the GPU, and on the CPU for pinned
+memory, the bytes that a read from the disk fills, and all the bytes of each array a kernel gets. So pieces of one array that do not overlap can be in different streams without a wait.
 `cuda.legacy_default_stream()` is stream 0. `cuda.event_elapsed_time` of a program with too many operations
 gives the simulator's own time.
 

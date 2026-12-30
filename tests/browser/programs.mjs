@@ -378,6 +378,16 @@ except ModuleNotFoundError as error:
     assert.deepEqual(raced.timelineReport.missingWaits, [{lines: [14, 15]}]);
     assert.equal(raced.stdout, '[2. 2.]\n');
     assert.equal((await good(race(true), {timeline: true})).timelineReport.missingWaits, undefined);
+    // A read from the disk into a pinned buffer that a copy in a stream may still read is a missing wait too.
+    // From pageable memory the copy goes through the driver's buffer, so the same program is right.
+    const refill = (wait, host) => work + "np.ones(1024, np.float32).tofile('/disk/one.bin')\ns = cuda.stream()\n" +
+      `h = ${host}\nh[:] = 2\nd = cuda.to_device(h, stream=s)\n` + (wait ? 's.synchronize()\n' : '') +
+      "with open('/disk/one.bin', 'rb') as f:\n    f.readinto(h)\ncuda.synchronize()\nprint(d.copy_to_host()[:2])\n";
+    const refilled = await cuda(refill(false, 'cuda.pinned_array(1024, np.float32)'), {timeline: true});
+    assert.match(refilled.error, /^MissingWait: main\.py, lines 15 and 17: a copy to the GPU in stream 1 and a read from the disk into a pinned buffer/);
+    assert.equal(refilled.stdout, '[2. 2.]\n');
+    assert.equal((await good(refill(true, 'cuda.pinned_array(1024, np.float32)'), {timeline: true})).timelineReport.missingWaits, undefined);
+    assert.equal((await good(refill(false, 'np.zeros(1024, np.float32)'), {timeline: true})).timelineReport.missingWaits, undefined);
     // prepare() and events: the elapsed time is the model's.
     const timed = await good('import numpy as np\nfrom numba import cuda\nfrom course import model\nmodel.cpu_us_per_mb = 1000\n' +
       'a, b = cuda.event(), cuda.event()\na.record()\nmodel.prepare(np.ones(1 << 18, np.float32))\nb.record()\nb.synchronize()\n' +
