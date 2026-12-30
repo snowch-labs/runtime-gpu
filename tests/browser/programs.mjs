@@ -408,6 +408,25 @@ except ModuleNotFoundError as error:
     assert.ok(runs.on.timelineReport.totalUs < runs.plain.timelineReport.totalUs);
     // The disk is empty at the start of the next run.
     assert.equal((await good('import os\nprint(os.listdir("/disk"))\n')).stdout, '[]\n');
+    // Pieces of one array in two streams are separate; the legacy default stream is stream 0.
+    const halves = work + 'ss = [cuda.stream(), cuda.stream()]\nh = cuda.pinned_array(1 << 16, np.float32)\nh[:] = 1\n' +
+      'd = cuda.device_array(1 << 16, np.float32)\nhalf = 1 << 15\nfor k in range(2):\n    p = slice(k * half, (k + 1) * half)\n' +
+      '    d[p].copy_to_device(h[p], stream=ss[k])\n    work[128, 256, ss[k]](d[p])\n    d[p].copy_to_host(h[p], stream=ss[k])\n' +
+      'cuda.synchronize()\nprint(h.sum())\n';
+    const halved = await good(halves, {timeline: true});
+    assert.equal(halved.stdout, '131072.0\n');
+    assert.equal(halved.timelineReport.missingWaits, undefined);
+    const legacy = await good(work + 'h = cuda.pinned_array(1024, np.float32)\nh[:] = 1\nd = cuda.to_device(h, stream=cuda.legacy_default_stream())\n' +
+      'work[4, 256, cuda.stream()](d)\ncuda.synchronize()\n', {timeline: true});
+    assert.deepEqual(legacy.timelineReport.ops.map(o => o.stream), [0, 1]);
+    // A wrong setting and a missing wait together: the setting's error, and the runtime keeps going.
+    const both = await cuda(race(false).replace("model, read_into_gpu", "model, read_into_gpu\nmodel.kernel_us = 'cycles'"), {timeline: true});
+    assert.match(both.error, /ModelError: model\.kernel_us is 'cycles', but this run has no cycles/);
+    // A file of the disk: a bytes path, text, and a loop over its lines are counted in bytes.
+    const lines = await good("open('/disk/t.txt', 'w').write('ab\\ncd\\n')\nprint(len(list(open(b'/disk/t.txt'))))\n" +
+      "f = open('/disk/t.txt')\nprint(next(f), end='')\n");
+    assert.equal(lines.stdout, '2\nab\n');
+    assert.deepEqual(lines.diskReport.reads.map(r => r.bytes), [3, 3, 3]);
   },
   async 'limits: threads, memory and writes past the end'() {
     await start();

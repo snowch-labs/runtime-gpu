@@ -675,15 +675,6 @@ class Run:
             frame = frame.f_back
         return frame.f_lineno if frame is not None else 0
 
-    def buffer_of(self, pointer):
-        """The array that holds a device address, also inside it."""
-        pointer = int(pointer)
-        if pointer in self.buffers:
-            return self.buffers[pointer]
-        for base, size in self.sizes.items():
-            if base <= pointer < base + size:
-                return self.buffers.get(base, 0)
-        return 0
 
     def count_copy(self, direction, nbytes, device_address, host_address, stream, blocking):
         """One copy between the CPU and a GPU: for copyReport, and for the timeline."""
@@ -696,11 +687,12 @@ class Run:
         entry[0] += 1
         entry[1] += int(nbytes)
         entry[2] += not pinned
-        buffer = self.buffer_of(device_address)
+        # The bytes it uses: pieces of one array that do not overlap are separate.
+        place = (int(device_address), int(device_address) + int(nbytes))
         if self.launch_buffers is not None:
-            self.launch_buffers.add(buffer)
+            self.launch_buffers.add(place)
         if self.log is not None:
-            self.log.copy(direction, nbytes, stream, pinned, blocking, buffer, self.line())
+            self.log.copy(direction, nbytes, stream, pinned, blocking, place, self.line())
 
     def mark(self, kind, **fields):
         if self.events is not None:
@@ -794,11 +786,15 @@ def page_locked(address, nbytes):
     return any(base <= address and address + nbytes <= base + size for base, size in PAGE_LOCKED.items())
 
 
+CU_STREAM_LEGACY = 1   # the handle of cuda.legacy_default_stream(): the same stream as 0
+
+
 def handle(value):
     """A stream's or an event's handle as a number; 0 for the default stream."""
     if value is None:
         return 0
-    return int(value.value or 0) if isinstance(value, ctypes._SimpleCData) else int(value)
+    number = int(value.value or 0) if isinstance(value, ctypes._SimpleCData) else int(value)
+    return 0 if number == CU_STREAM_LEGACY else number
 
 
 def observe(name, call):
@@ -887,7 +883,8 @@ def observe(name, call):
             buffers = set(RUN.launch_buffers or ())
             for value in (RUN.arguments[1] if RUN.arguments else ()):
                 if devicearray.is_cuda_ndarray(value) and value.device_ctypes_pointer.value:
-                    buffers.add(RUN.buffer_of(value.device_ctypes_pointer.value))
+                    low = value.device_ctypes_pointer.value
+                    buffers.add((low, low + max(1, value.nbytes)))
             RUN.launch_op = RUN.log.kernel(kernel.py_func.__name__ if kernel else "kernel", handle(args[8]),
                                            buffers, RUN.line())
         try:
@@ -1437,14 +1434,16 @@ def run_program(source, filename, events=None, transport=None, visible_json=None
     result.update(copyReport=timeline.copy_report({key: tuple(value) for key, value in run.copies.items()}),
                   diskReport=timeline.disk_report(run.reads, run.reads_cut))
     if run.log is not None:
+        report = None
         try:
-            result["timelineReport"] = timeline.report(run.log, MODEL)
+            report = result["timelineReport"] = timeline.report(run.log, MODEL)
         except timeline.ModelError as problem:
             result.setdefault("error", f"ModelError: {problem}\n")
         races = timeline.missing_waits(run.log.ops) if not run.log.too_long else []
         if races:
-            result["timelineReport"]["missingWaits"] = [
-                {"lines": [run.log.ops[a]["line"], run.log.ops[b]["line"]]} for a, b, _ in races[:16]]
+            if report is not None:
+                report["missingWaits"] = [
+                    {"lines": [run.log.ops[a]["line"], run.log.ops[b]["line"]]} for a, b, _ in races[:16]]
             if "error" not in result:
                 result["error"] = "MissingWait: " + timeline.missing_wait_text(run.log.ops, races[0], filename) + "\n"
     result.update(ptx="\n".join(run.ptx), launched=len(run.launches),
@@ -1478,14 +1477,16 @@ def on_disk(path):
     if RUN is None or isinstance(path, int):
         return None
     try:
-        full = os.path.realpath(os.fspath(path))
-    except TypeError:
+        full = os.path.realpath(os.fsdecode(os.fspath(path)))
+    except (TypeError, ValueError):
         return None
     return full if full.startswith(DISK + "/") else None
 
 
 def note_read(full, nbytes, direct, buffer=0):
     """One read from the simulated disk: diskReport always, the timeline when it is on."""
+    if isinstance(nbytes, str):
+        nbytes = len(nbytes.encode())   # a file opened as text: count its bytes, not its characters
     if not nbytes:
         return
     line = RUN.line()
@@ -1506,6 +1507,11 @@ class DiskFile:
 
     def read(self, *size):
         data = self._file.read(*size)
+        note_read(self._full, data if isinstance(data, str) else len(data), False)
+        return data
+
+    def read1(self, *size):
+        data = self._file.read1(*size)
         note_read(self._full, len(data), False)
         return data
 
@@ -1516,16 +1522,22 @@ class DiskFile:
 
     def readline(self, *size):
         data = self._file.readline(*size)
-        note_read(self._full, len(data), False)
+        note_read(self._full, data if isinstance(data, str) else len(data), False)
         return data
 
     def readlines(self, *hint):
         lines = self._file.readlines(*hint)
-        note_read(self._full, sum(map(len, lines)), False)
+        note_read(self._full, "".join(lines) if lines and isinstance(lines[0], str) else sum(map(len, lines)), False)
         return lines
 
     def __iter__(self):
-        return iter(self.readline, self._file.read(0))
+        return self
+
+    def __next__(self):
+        line = self.readline()
+        if not line:
+            raise StopIteration
+        return line
 
     def __enter__(self):
         return self
@@ -1577,7 +1589,7 @@ def read_into_gpu(path, array):
     with real_open(full, "rb") as file:
         host = np.frombuffer(file.read(nbytes), dtype=np.uint8)
     pointer = array.device_ctypes_pointer.value
-    note_read(full, nbytes, True, RUN.buffer_of(pointer))
+    note_read(full, nbytes, True, (pointer, pointer + nbytes))
     if nbytes:
         UNTRACED["cuMemcpyHtoD"](pointer, host.ctypes.data, nbytes)   # no copy over the link in this model
     return array

@@ -273,8 +273,8 @@ The model, `runtime/python/timeline.py`:
   `event.synchronize()` and `cuda.synchronize()` work as on a GPU.
 - **A copy** takes `copy_cost_us` plus its bytes over the link. From or to pageable memory it first takes
   its bytes at `pageable_gbps` on the CPU, the copy into the driver's own page-locked buffer, and the CPU
-  waits until the copy is done, even when the program asked for it to be asynchronous. A copy from
-  page-locked memory in a stream other than 0 does not hold up the CPU.
+  waits until the copy is done, even when the program asked for it to be asynchronous. An asynchronous copy
+  from page-locked memory does not hold up the CPU, in stream 0 too.
 - **A kernel** takes `kernel_us`, or with `kernel_us = 'cycles'` its cycles in the timing model at
   `clock_mhz`. That needs `cycles: true` too, and only the first 64 launches carry cycles.
 - **CPU work** is `model.prepare(array)`: it stands for the CPU's work on one piece, such as reading and
@@ -308,11 +308,12 @@ fails with `ModelError` and a reason.
 ```json
 {"version": 1,
  "model": {"link": "PCIe 4.0 x16", "link_gbps": 31.5, "copy_cost_us": 10.0, "pageable_gbps": 20.0,
-           "kernel_us": 100.0, "clock_mhz": 1410.0, "cpu_us_per_mb": 200.0},
+           "kernel_us": 100.0, "clock_mhz": 1410.0, "cpu_us_per_mb": 200.0, "disk_gbps": 7.0,
+           "disk_latency_us": 100.0, "direct_path": false},
  "totalUs": 10335.0,
  "engines": [{"engine": "cpu", "busyUs": 204.8, "idleUs": 10130.2}, {"engine": "to the GPU", "busyUs": 10130.0, "idleUs": 205.0},
              {"engine": "from the GPU", "busyUs": 0.0, "idleUs": 10335.0}, {"engine": "SMs", "busyUs": 100.0, "idleUs": 10235.0}],
- "gpuWaitedUs": {"cpu": 204.8, "copy": 10030.2, "wait": 0.0},
+ "gpuWaitedUs": {"cpu": 204.8, "disk": 0.0, "copy": 10030.2, "wait": 0.0},
  "ops": [{"kind": "copy", "line": 9, "startUs": 0.2, "endUs": 10.3, "direction": "in", "bytes": 4096, "stream": 0, "pinned": false},
          {"kind": "kernel", "line": 10, "startUs": 10235.0, "endUs": 10335.0, "name": "work", "stream": 0}],
  "opsCut": false,
@@ -330,7 +331,7 @@ fails with `ModelError` and a reason.
 | `opsCut` | whether there were more |
 | `vary` | with `model.vary`: the value the program set, and for each value the same fields as above |
 | `missingWaits` | the first 16 pairs of lines, with a missing wait. See below |
-| `tooLong` | a program with more than 20,000 operations gets no timeline, only this |
+| `tooLong` | a program with more than 5,000 operations (copies, kernels, reads, events, waits and synchronisations) gets no timeline, only this, and is not checked for a missing wait |
 
 **A missing wait fails the run.** Two operations in different streams that use the same array, at least one
 of them writing it, with no event, wait of a stream or synchronisation that puts them in order. On a real GPU
@@ -343,7 +344,13 @@ nothing. What it does not find:
   kernels that only read one would be reported. So two kernels are not compared;
 - the CPU reading or writing a NumPy array while a copy of it is still under way;
 - a copy to the GPU from pageable memory counts as reaching the GPU only in its stream's order, as on a GPU,
-  though in this model the CPU waits for it.
+  though in this model the CPU waits for it;
+- copies between two places in GPU memory, and between two GPUs: they are not on the timeline at all.
+
+A use is the bytes that an operation touches: the bytes of a copy, and all the bytes of each array a kernel
+gets. So pieces of one array that do not overlap can be in different streams without a wait.
+`cuda.legacy_default_stream()` is stream 0. `cuda.event_elapsed_time` of a program with too many operations
+gives the simulator's own time.
 
 ## The simulated disk
 

@@ -34,7 +34,7 @@ DEFAULTS = {
 NUMBERS = ("copy_cost_us", "pageable_gbps", "kernel_us", "clock_mhz", "cpu_us_per_mb", "link_gbps", "disk_gbps",
            "disk_latency_us")
 MB = 1024 * 1024
-MAX_OPS = 20_000              # operations kept for one run; a longer program gets no timeline
+MAX_OPS = 5_000               # operations kept for one run; a longer program gets no timeline and no check
 MAX_REPORTED = 2_000          # operations named in the report
 MAX_VALUES = 101
 
@@ -67,7 +67,7 @@ class Settings:
         raise AttributeError(f"The model has no setting {name}. Its settings are: {', '.join(sorted(DEFAULTS))}.")
 
     def __setattr__(self, name, value):
-        self._values[name] = checked(name, value)
+        self._values["link" if name == "link_gbps" else name] = checked(name, value)
 
     def __repr__(self):
         return "model(" + ", ".join(f"{k}={v!r}" for k, v in sorted(self._values.items())) + ")"
@@ -281,6 +281,8 @@ def simulate(ops, s):
             held[i] = "host" if at == host and at > 0 else ready
             event_op[op["event"]] = i
             times[i] = (at, at)
+            if op["stream"] == 0:
+                stream_last[0] = null_last = i
         elif kind == "wait":
             at = event_op.get(op["event"])
             stream_last[op["stream"]] = latest([stream_last.get(op["stream"]), at])
@@ -290,8 +292,10 @@ def simulate(ops, s):
         elif kind == "sync":
             if op["event"] is not None:
                 host_waits(event_op.get(op["event"]))
+            elif op["stream"]:
+                host_waits(stream_last.get(op["stream"]))   # its work already waited for earlier work of stream 0
             else:
-                host_waits(ready_for(op["stream"] or 0))
+                host_waits(ready_for(0))
             times[i] = (host, host)
     last = latest([null_last, *stream_last.values()])
     total = max(host, end(last))
@@ -367,8 +371,10 @@ def ordering(ops):
             host_closure |= pre | (1 << i)
         elif kind == "record":
             stream = op["stream"]
-            pre = stream_closure.get(stream, 0) | null_closure if stream else all_closure
+            pre = stream_closure.get(stream, 0) | null_closure if stream else all_closure | host_closure
             event_closure[op["event"]] = pre
+            if not stream:
+                stream_closure[0] = null_closure = pre | (1 << i)
         elif kind == "wait":
             stream = op["stream"]
             stream_closure[stream] = stream_closure.get(stream, 0) | event_closure.get(op["event"], 0)
@@ -377,7 +383,7 @@ def ordering(ops):
             if op["event"] is not None:
                 host_closure |= event_closure.get(op["event"], 0)
             elif op["stream"] is not None and op["stream"]:
-                host_closure |= stream_closure.get(op["stream"], 0) | null_closure
+                host_closure |= stream_closure.get(op["stream"], 0)
             else:
                 host_closure |= all_closure
             pre = host_closure
@@ -402,21 +408,28 @@ def missing_waits(ops):
     Two kernels are not compared: a kernel counts as writing every array it gets, and two kernels that
     only read one array would be reported."""
     before = ordering(ops)
-    uses = {}                  # buffer -> [(op index, writes)]
+    uses = []                  # (low, high, op index, writes)
     found = []
     for i, op in enumerate(ops):
         if op["kind"] not in ("copy", "kernel", "read"):
             continue
-        for buffer in set(op["reads"]) | set(op["writes"]):
-            writes = buffer in op["writes"]
-            for j, other_writes in uses.get(buffer, ()):
-                if not (writes or other_writes) or before[i] >> j & 1:
+        for place in set(op["reads"]) | set(op["writes"]):
+            writes = place in op["writes"]
+            low, high = span(place)
+            for other_low, other_high, j, other_writes in uses:
+                if other_high <= low or high <= other_low or not (writes or other_writes) or before[i] >> j & 1:
                     continue
                 if op["kind"] == "kernel" and ops[j]["kind"] == "kernel":
                     continue
-                found.append((j, i, buffer))
-            uses.setdefault(buffer, []).append((i, writes))
+                if not found or found[-1][:2] != (j, i):
+                    found.append((j, i, place))
+            uses.append((low, high, i, writes))
     return found
+
+
+def span(place):
+    """The addresses that a use covers: (low, high), or one number for a whole array."""
+    return tuple(place) if isinstance(place, tuple) else (place, place + 1)
 
 
 def describe_op(op, names):
@@ -467,9 +480,11 @@ def report(log, settings):
     result, head = summary(log.ops, s)
     names = stream_names(log.ops)
     shown = []
-    for i, (op, (start, end)) in enumerate(zip(log.ops[:MAX_REPORTED], result["times"])):
+    for i, (op, (start, end)) in enumerate(zip(log.ops, result["times"])):
         if op["kind"] not in ("copy", "kernel", "cpu", "read"):
             continue
+        if len(shown) == MAX_REPORTED:
+            break
         entry = {"kind": op["kind"], "line": op["line"], "startUs": start, "endUs": end}
         if op["kind"] != "cpu" and i in result["cpu"]:
             entry["cpuUs"] = list(result["cpu"][i])
@@ -482,7 +497,8 @@ def report(log, settings):
         else:
             entry.update(bytes=op["bytes"])
         shown.append(entry)
-    out = {"version": 1, "model": stated(s), **head, "ops": shown, "opsCut": len(log.ops) > MAX_REPORTED}
+    out = {"version": 1, "model": stated(s), **head, "ops": shown,
+           "opsCut": sum(op["kind"] in ("copy", "kernel", "cpu", "read") for op in log.ops) > MAX_REPORTED}
     vary = object.__getattribute__(settings, "_vary")
     if vary:
         name, start, stop, steps = vary

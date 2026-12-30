@@ -284,6 +284,51 @@ class Disk(unittest.TestCase):
         self.assertIs(model(direct_path=True).direct_path, True)
 
 
+class Review(unittest.TestCase):
+    """Cases a review found."""
+
+    def test_a_stream_sync_does_not_wait_for_later_work_of_stream_0(self):
+        log = timeline.Log()
+        log.kernel("a", S1, [(0, 100)], line=3)
+        log.kernel("b", 0, [(200, 300)], line=4)
+        log.sync(line=5, stream=S1)
+        log.read(MB, True, (200, 300), "data.bin", line=6)
+        r = timeline.report(log, model(disk_latency_us=0, disk_gbps=1e9))
+        self.assertAlmostEqual(r["ops"][2]["startUs"], 100.0)          # after a, not after b
+        self.assertEqual([(log.ops[a]["line"], log.ops[b]["line"]) for a, b, _ in timeline.missing_waits(log.ops)], [(4, 6)])
+
+    def test_a_record_on_stream_0_holds_up_the_other_streams(self):
+        log = timeline.Log()
+        log.kernel("a", S1, [(0, 100)], line=3)
+        log.record(1, 0, line=4)
+        log.copy("out", 100, S2, pinned=True, blocking=False, buffer=(0, 100), line=5)
+        self.assertEqual(timeline.missing_waits(log.ops), [])
+        ops = timeline.report(log, model())["ops"]
+        self.assertGreaterEqual(ops[1]["startUs"], ops[0]["endUs"])
+
+    def test_pieces_of_one_array_that_do_not_overlap_are_separate(self):
+        log = timeline.Log()
+        log.copy("in", 100, S1, pinned=True, blocking=False, buffer=(0, 100), line=3)
+        log.copy("in", 100, S2, pinned=True, blocking=False, buffer=(100, 200), line=4)
+        self.assertEqual(timeline.missing_waits(log.ops), [])
+        log.kernel("a", S2, [(50, 150)], line=5)
+        self.assertEqual([(log.ops[a]["line"], log.ops[b]["line"]) for a, b, _ in timeline.missing_waits(log.ops)], [(3, 5)])
+
+    def test_link_gbps_sets_the_link(self):
+        s = model()
+        s.link_gbps = 50
+        self.assertEqual(s.link_gbps, 50.0)
+        self.assertAlmostEqual(total(one_large(pinned=True), model(link_gbps=50, copy_cost_us=0, kernel_us=0)), 4000 * KB / 50e3)
+
+    def test_ops_counts_only_what_a_learner_sees(self):
+        log = timeline.Log()
+        for k in range(timeline.MAX_REPORTED + 10):
+            log.record(k, 0, line=3)
+        log.kernel("a", 0, [0], line=4)
+        r = timeline.report(log, model())
+        self.assertEqual([len(r["ops"]), r["opsCut"]], [1, False])
+
+
 class Settings(unittest.TestCase):
     def test_a_wrong_setting_is_refused_with_a_reason(self):
         s = timeline.Settings()
