@@ -24,7 +24,7 @@ DEFAULTS = {
     "link": "PCIe 4.0 x16",
     "copy_cost_us": 10.0,     # the fixed cost of each copy over the link
     "pageable_gbps": 20.0,    # the copy inside CPU memory, into the driver's own page-locked buffer
-    "kernel_us": 100.0,       # each launch; or "cycles": the timing model's cycles at clock_mhz
+    "kernel_us": 20.0,        # each launch: a small kernel, launch included; or "cycles": the timing model's cycles at clock_mhz
     "clock_mhz": 1410.0,      # the SM clock of the model GPU in gpgpusim.config
     "cpu_us_per_mb": 200.0,   # prepare(): the CPU's work on each MB of a piece
     "disk_gbps": 7.0,         # the read rate PCIe 4.0 NVMe drives are commonly sold at: a data sheet's figure

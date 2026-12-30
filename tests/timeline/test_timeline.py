@@ -293,7 +293,7 @@ class Review(unittest.TestCase):
         log.kernel("b", 0, [(200, 300)], line=4)
         log.sync(line=5, stream=S1)
         log.read(MB, True, (200, 300), "data.bin", line=6)
-        r = timeline.report(log, model(disk_latency_us=0, disk_gbps=1e9))
+        r = timeline.report(log, model(kernel_us=100, disk_latency_us=0, disk_gbps=1e9))
         self.assertAlmostEqual(r["ops"][2]["startUs"], 100.0)          # after a, not after b
         self.assertEqual([(log.ops[a]["line"], log.ops[b]["line"]) for a, b, _ in timeline.missing_waits(log.ops)], [(4, 6)])
 

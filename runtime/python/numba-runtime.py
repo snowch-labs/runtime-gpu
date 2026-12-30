@@ -10,6 +10,7 @@ comes from LLVM libc and musl instead of libdevice (tools/libm).
 The worker calls install() once, then run_program() for each run.
 """
 import builtins
+import gc
 import io
 from contextlib import redirect_stderr, redirect_stdout
 import ctypes
@@ -1381,6 +1382,20 @@ def describe_error(error, filename):
     return text[-4500:]
 
 
+def release_memory():
+    """Give the memory of a run's arrays back to the simulated GPU, before the next run.
+
+    Numba frees GPU memory late: its memory manager keeps the frees in a queue of its own, and runs them
+    only when there are more than 10 or they hold a fifth of the memory. The simulated GPU has 64 MiB,
+    so the last frees of each run piled up from run to run, until a program that fits ran out of memory.
+    The collector first frees arrays that a cycle of references holds, as a traceback can."""
+    gc.collect()
+    for device in list(driver.driver.devices.values()):
+        context = device.primary_context
+        if context is not None:
+            context.memory_manager.deallocations.clear()
+
+
 def run_program(source, filename, events=None, transport=None, visible_json=None, driver_version=None, inventory_json="[]",
                 options_json="{}"):
     """Execute one program. Returns JSON with the console, launches and PTX.
@@ -1397,6 +1412,7 @@ def run_program(source, filename, events=None, transport=None, visible_json=None
     RUN.filename = filename
     MODEL.reset()
     RUN.reads_cut = False
+    release_memory()   # what the last run freed after it ended, as its result went
     shutil.rmtree(DISK, ignore_errors=True)
     os.makedirs(DISK)
     if options.get("timeline") and len(visible) == 1:
@@ -1409,6 +1425,7 @@ def run_program(source, filename, events=None, transport=None, visible_json=None
         counts_mode(1)
         counts_take()   # nothing left from before
         run.source = source
+    scope = None
     try:
         tree = compile(source, filename, "exec")
         scope = {"__name__": "__main__", "__builtins__": builtins}
@@ -1430,7 +1447,12 @@ def run_program(source, filename, events=None, transport=None, visible_json=None
             timing_mode(0)
             timing_take()
         RUN = None
+        # A kernel outlives its program: Numba's finalizer of each kernel holds the kernel's function, and
+        # with it the program's globals. Emptying them lets the program's arrays go.
+        if scope is not None:
+            scope.clear()
         scope = None
+        release_memory()
     result.update(copyReport=timeline.copy_report({key: tuple(value) for key, value in run.copies.items()}),
                   diskReport=timeline.disk_report(run.reads, run.reads_cut))
     if run.log is not None:

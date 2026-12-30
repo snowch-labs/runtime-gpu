@@ -406,6 +406,20 @@ except ModuleNotFoundError as error:
     const busy = (r, e) => r.timelineReport.engines.find(x => x.engine === e).busyUs;
     assert.ok(busy(runs.plain, 'cpu') > busy(runs.on, 'cpu') && busy(runs.on, 'to the GPU') === 0);
     assert.ok(runs.on.timelineReport.totalUs < runs.plain.timelineReport.totalUs);
+    // A run gives all its GPU memory back: an array kept to the end of each run once piled up in the 64 MiB.
+    const free = 'from numba import cuda\nprint(cuda.current_context().get_memory_info()[0])\n';
+    const before = (await good(free)).stdout;
+    // A kernel's function holds the program's globals, and Numba keeps the kernel.
+    const kept = `from numba import cuda
+import numpy as np
+@cuda.jit
+def one(a):
+    a[0] = 1
+kept = cuda.to_device(np.ones(1 << 20, np.float32))
+one[1, 1](kept)
+`;
+    for (let k = 0; k < 3; k++) await good(kept);
+    assert.equal((await good(free)).stdout, before);
     // The disk is empty at the start of the next run.
     assert.equal((await good('import os\nprint(os.listdir("/disk"))\n')).stdout, '[]\n');
     // Pieces of one array in two streams are separate; the legacy default stream is stream 0.

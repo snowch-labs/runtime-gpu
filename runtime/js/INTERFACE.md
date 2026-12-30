@@ -290,14 +290,16 @@ from gpu_model import model
 model.link = 'PCIe 4.0 x16'   # or 'PCIe 3.0 x16', 'PCIe 5.0 x16', or a speed in GB/s
 model.copy_cost_us = 10       # the fixed cost of each copy
 model.pageable_gbps = 20      # the copy inside CPU memory
-model.kernel_us = 100         # or 'cycles'
+model.kernel_us = 20          # or 'cycles'
 model.clock_mhz = 1410        # the SM clock of gpgpusim.config
 model.cpu_us_per_mb = 200     # prepare()
 model.vary('copy_cost_us', 0, 50, steps=11)
 ```
 
 The link speeds are what each generation of PCI Express is built to carry in one direction with 16 lanes,
-from its specification. The other numbers are chosen for teaching. A setting that the model cannot take
+from its specification. The other numbers are chosen for teaching. `kernel_us` is of the order of a small
+kernel on a GPU of this kind, its launch included, so that copies of a few hundred KB take about as long as
+the work on them; a large kernel takes far longer. A setting that the model cannot take
 fails with `ModelError` and a reason.
 
 `model.vary(name, start, stop, steps)` asks for the timeline again for `steps` values of one number, from
@@ -308,17 +310,17 @@ fails with `ModelError` and a reason.
 ```json
 {"version": 1,
  "model": {"link": "PCIe 4.0 x16", "link_gbps": 31.5, "copy_cost_us": 10.0, "pageable_gbps": 20.0,
-           "kernel_us": 100.0, "clock_mhz": 1410.0, "cpu_us_per_mb": 200.0, "disk_gbps": 7.0,
+           "kernel_us": 20.0, "clock_mhz": 1410.0, "cpu_us_per_mb": 200.0, "disk_gbps": 7.0,
            "disk_latency_us": 100.0, "direct_path": false},
- "totalUs": 10335.0,
- "engines": [{"engine": "cpu", "busyUs": 204.8, "idleUs": 10130.2}, {"engine": "to the GPU", "busyUs": 10130.0, "idleUs": 205.0},
-             {"engine": "from the GPU", "busyUs": 0.0, "idleUs": 10335.0}, {"engine": "SMs", "busyUs": 100.0, "idleUs": 10235.0}],
+ "totalUs": 10255.0,
+ "engines": [{"engine": "cpu", "busyUs": 204.8, "idleUs": 10050.2}, {"engine": "to the GPU", "busyUs": 10130.0, "idleUs": 125.0},
+             {"engine": "from the GPU", "busyUs": 0.0, "idleUs": 10255.0}, {"engine": "SMs", "busyUs": 20.0, "idleUs": 10235.0}],
  "gpuWaitedUs": {"cpu": 204.8, "disk": 0.0, "copy": 10030.2, "wait": 0.0},
  "ops": [{"kind": "copy", "line": 9, "startUs": 0.2, "endUs": 10.3, "direction": "in", "bytes": 4096, "stream": 0, "pinned": false},
-         {"kind": "kernel", "line": 10, "startUs": 10235.0, "endUs": 10335.0, "name": "work", "stream": 0}],
+         {"kind": "kernel", "line": 10, "startUs": 10235.0, "endUs": 10255.0, "name": "work", "stream": 0}],
  "opsCut": false,
  "vary": {"name": "copy_cost_us", "set": 10.0,
-          "values": [{"value": 0.0, "totalUs": 335.0, "engines": [], "gpuWaitedUs": {}}]}}
+          "values": [{"value": 0.0, "totalUs": 255.0, "engines": [], "gpuWaitedUs": {}}]}}
 ```
 
 | Field | Meaning |
