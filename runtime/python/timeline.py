@@ -248,7 +248,11 @@ def simulate(ops, s):
         elif kind in ("copy", "kernel"):
             stream = op["stream"]
             staging, work = durations(op, s)
-            cpu_work(staging, i)
+            # To the GPU, the CPU first copies the bytes into the driver's buffer. From the GPU, it copies them out
+            # of it once they have arrived, so its part comes after the copy.
+            back = kind == "copy" and op["direction"] == "out"
+            if not back:
+                cpu_work(staging, i)
             engine = ENGINE[op["direction"]] if kind == "copy" else "SMs"
             ready, before = ready_for(stream), engine_last[engine]
             start = max(host, end(ready), end(before))
@@ -263,6 +267,8 @@ def simulate(ops, s):
                 null_last = i
             if kind == "copy" and (op["blocking"] or not op["pinned"]):
                 host_waits(i)   # in this model a copy from pageable memory always waits
+            if back:
+                cpu_work(staging, i)
         elif kind == "read":
             # The program waits for a read, on either route. A read is in no stream: like the call it stands
             # for, it does not wait for the GPU's earlier work, so a program has to wait for that itself.

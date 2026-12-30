@@ -75,6 +75,18 @@ class Copies(unittest.TestCase):
         s = model(pageable_gbps=20)
         self.assertAlmostEqual(total(log, s) - total(pinned, s), 4 * MB / 20e3, places=6)
 
+    def test_a_copy_back_to_pageable_memory_copies_inside_the_cpu_after_the_bytes_arrive(self):
+        # The CPU copies the bytes out of the driver's buffer once the copy over the link has brought them,
+        # so a kernel before the copy cannot hide that work.
+        log = timeline.Log()
+        log.kernel("work", 0, [0], line=1)
+        log.copy("out", 4 * MB, 0, pinned=False, blocking=True, buffer=0, line=2)
+        s = model(copy_cost_us=10, kernel_us=100, pageable_gbps=20)
+        copy = next(op for op in timeline.report(log, s)["ops"] if op["kind"] == "copy")
+        self.assertAlmostEqual(copy["startUs"], 100, places=6)
+        self.assertEqual(copy["cpuUs"], [copy["endUs"], copy["endUs"] + 4 * MB / 20e3])
+        self.assertAlmostEqual(total(log, s), 100 + 10 + 4 * MB / 31.5e3 + 4 * MB / 20e3, places=6)
+
     def test_the_link_sets_the_time_of_the_bytes(self):
         self.assertAlmostEqual(total(one_large(pinned=True), model(link="PCIe 3.0 x16", copy_cost_us=0, kernel_us=0)),
                                4000 * KB / 15.75e3, places=6)
