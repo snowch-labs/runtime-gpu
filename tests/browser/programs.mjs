@@ -378,6 +378,16 @@ except ModuleNotFoundError as error:
     assert.deepEqual(raced.timelineReport.missingWaits, [{lines: [14, 15]}]);
     assert.equal(raced.stdout, '[2. 2.]\n');
     assert.equal((await good(race(true), {timeline: true})).timelineReport.missingWaits, undefined);
+    // A read from the disk into a pinned buffer that a copy in a stream may still read is a missing wait too.
+    // From pageable memory the copy goes through the driver's buffer, so the same program is right.
+    const refill = (wait, host) => work + "np.ones(1024, np.float32).tofile('/disk/one.bin')\ns = cuda.stream()\n" +
+      `h = ${host}\nh[:] = 2\nd = cuda.to_device(h, stream=s)\n` + (wait ? 's.synchronize()\n' : '') +
+      "with open('/disk/one.bin', 'rb') as f:\n    f.readinto(h)\ncuda.synchronize()\nprint(d.copy_to_host()[:2])\n";
+    const refilled = await cuda(refill(false, 'cuda.pinned_array(1024, np.float32)'), {timeline: true});
+    assert.match(refilled.error, /^MissingWait: main\.py, lines 15 and 17: a copy to the GPU in stream 1 and a read from the disk into a pinned buffer/);
+    assert.equal(refilled.stdout, '[2. 2.]\n');
+    assert.equal((await good(refill(true, 'cuda.pinned_array(1024, np.float32)'), {timeline: true})).timelineReport.missingWaits, undefined);
+    assert.equal((await good(refill(false, 'np.zeros(1024, np.float32)'), {timeline: true})).timelineReport.missingWaits, undefined);
     // prepare() and events: the elapsed time is the model's.
     const timed = await good('import numpy as np\nfrom numba import cuda\nfrom course import model\nmodel.cpu_us_per_mb = 1000\n' +
       'a, b = cuda.event(), cuda.event()\na.record()\nmodel.prepare(np.ones(1 << 18, np.float32))\nb.record()\nb.synchronize()\n' +
@@ -441,6 +451,119 @@ one[1, 1](kept)
       "f = open('/disk/t.txt')\nprint(next(f), end='')\n");
     assert.equal(lines.stdout, '2\nab\n');
     assert.deepEqual(lines.diskReport.reads.map(r => r.bytes), [3, 3, 3]);
+  },
+  async 'managed memory: one array for the CPU and the GPU, and its pages on the timeline'() {
+    await start({config: {moduleAliases: {course: 'gpu_model'}}});
+    const managed = (steps, read) => `import numpy as np
+from numba import cuda
+
+@cuda.jit
+def twice(a):
+    i = cuda.grid(1)
+    if i < a.size:
+        a[i] *= 2
+
+` + `a = cuda.managed_array(1 << 18, np.float32)\na[:] = 1\nfor step in range(${steps}):\n` +
+      `    twice[1024, 256](a)\n    cuda.synchronize()\n${read}print(a[0], a[-1], cuda.get_current_device().MANAGED_MEMORY)\n`;
+    // The CPU sees what the kernel wrote, and the kernel what the CPU wrote, with no copy in the program.
+    const plain = await good(managed(3, '    a[0] = 5\n'));
+    assert.equal(plain.stdout, '5.0 8.0 1\n');
+    assert.deepEqual(plain.copyReport.links, []);
+    // On the timeline: 1 MB is 16 pages of 64 KB, which move in before each kernel and out after each wait.
+    const timed = await good(managed(2, ''), {timeline: true});
+    assert.equal(timed.stdout, '4.0 4.0 1\n');
+    const moves = timed.timelineReport.ops.map(o => [o.kind, o.direction, o.pages, o.bytes, o.line]);
+    assert.deepEqual(moves, [['migrate', 'in', 16, 1 << 20, 13], ['kernel', undefined, undefined, undefined, 13],
+      ['migrate', 'out', 16, 1 << 20, 14], ['migrate', 'in', 16, 1 << 20, 13], ['kernel', undefined, undefined, undefined, 13],
+      ['migrate', 'out', 16, 1 << 20, 14]]);
+    assert.equal(timed.timelineReport.model.fault_us, 20);
+    // Pages on the GPU stay there for the next kernel, until the CPU changes one: that page comes back first.
+    const read = `import numpy as np
+from numba import cuda
+
+@cuda.jit
+def copy(a, b):
+    i = cuda.grid(1)
+    if i < a.size:
+        b[i] = a[i]
+
+` + 'a = cuda.managed_array(1 << 18, np.float32)\nb = cuda.device_array(1 << 18, np.float32)\n' +
+      'a[:] = 1\ncopy[1024, 256](a, b)\ncopy[1024, 256](a, b)\ncuda.synchronize()\na[0] = 5\ncopy[1024, 256](a, b)\n' +
+      'cuda.synchronize()\nprint(b.copy_to_host()[:2])\n';
+    const kept = await good(read, {timeline: true});
+    assert.equal(kept.stdout, '[5. 1.]\n');
+    assert.deepEqual(kept.timelineReport.ops.filter(o => o.kind !== 'copy').map(o => [o.kind, o.direction, o.pages, o.line]),
+      [['migrate', 'in', 16, 13], ['kernel', undefined, undefined, 13], ['kernel', undefined, undefined, 14],
+        ['migrate', 'out', 1, 17], ['migrate', 'in', 1, 17], ['kernel', undefined, undefined, 17]]);
+    // A wait for one stream brings back only the pages of the kernels in that stream.
+    const two = `import numpy as np
+from numba import cuda
+
+@cuda.jit
+def twice(a):
+    i = cuda.grid(1)
+    if i < a.size:
+        a[i] *= 2
+
+a = cuda.managed_array(1 << 18, np.float32)
+b = cuda.managed_array(1 << 18, np.float32)
+a[:] = 1
+b[:] = 1
+s1, s2 = cuda.stream(), cuda.stream()
+twice[1024, 256, s1](a)
+twice[1024, 256, s2](b)
+s1.synchronize()
+s2.synchronize()
+print(a[0], b[0])
+`;
+    const lineOf = (source, text) => source.split('\n').findIndex(l => l.includes(text)) + 1;
+    const split = await good(two, {timeline: true});
+    assert.equal(split.stdout, '2.0 2.0\n');
+    assert.deepEqual(split.timelineReport.ops.filter(o => o.kind === 'migrate' && o.direction === 'out').map(o => [o.pages, o.line]),
+      [[16, lineOf(two, 's1.synchronize')], [16, lineOf(two, 's2.synchronize')]]);
+    // A page that kernels in two streams wrote moves back only once the CPU has waited for both.
+    // Here the CPU waits first for the stream of the kernel that wrote last.
+    const both = two.replace('twice[1024, 256, s2](b)', 'twice[1024, 256, s2](a)')
+      .replace('s1.synchronize()\ns2.synchronize()', 's2.synchronize()\ns1.synchronize()');
+    assert.notEqual(both, two.replace('twice[1024, 256, s2](b)', 'twice[1024, 256, s2](a)'));
+    const shared = await good(both, {timeline: true});
+    assert.equal(shared.stdout, '4.0 1.0\n');
+    assert.deepEqual(shared.timelineReport.ops.filter(o => o.kind === 'migrate' && o.direction === 'out').map(o => [o.pages, o.line]),
+      [[16, lineOf(both, 's1.synchronize')]]);
+    // Managed memory has 64 MiB of its own, taken at the first managed array, so later arrays fit however much
+    // memory the CPU has taken since. Before, each array went wherever the heap had room, and above 504 MiB
+    // the simulator does not take an address as GPU memory. Each array takes 256 bytes more than its size, so a
+    // fourth of 16 MiB does not fit.
+    const arena = more => 'import numpy as np\nfrom numba import cuda\nkept = [cuda.managed_array(16 << 20, np.uint8)]\n' +
+      `big = np.ones(440 << 20, np.uint8)\nkept += [cuda.managed_array(16 << 20, np.uint8) for k in range(${more})]\n` +
+      'print(len(kept), all(int(a.device_ctypes_pointer.value) + a.nbytes <= 0x1F880000 for a in kept))\n';
+    assert.equal((await good(arena(2))).stdout, '3 True\n');
+    await bad(arena(3), /OUT_OF_MEMORY/);
+    // A read from the disk into managed memory that a kernel may still use is a missing wait.
+    const into = wait => `import numpy as np
+from numba import cuda
+
+@cuda.jit
+def twice(a):
+    i = cuda.grid(1)
+    if i < a.size:
+        a[i] *= 2
+
+np.ones(1 << 18, np.float32).tofile('/disk/m.bin')
+a = cuda.managed_array(1 << 18, np.float32)
+s = cuda.stream()
+twice[1024, 256, s](a)
+${wait ? 's.synchronize()\n' : ''}with open('/disk/m.bin', 'rb') as f:
+    f.readinto(a)
+cuda.synchronize()
+print(a[0])
+`;
+    const early = await cuda(into(false), {timeline: true});
+    assert.match(early.error, /^MissingWait: main\.py, lines 13 and 15: the kernel twice in stream 1 and a read from the disk into managed memory/);
+    assert.equal((await good(into(true), {timeline: true})).stdout, '1.0\n');
+    // The timing model, and a write past the end, as for any GPU array.
+    assert.equal((await good(managed(1, ''), {cycles: true})).stdout, '2.0 2.0 1\n');
+    await bad(kernel('x[8] = 1', 'x') + 'x = cuda.managed_array(8, np.uint8)\nkernel[1, 1](x)\ncuda.synchronize()\n', /past the end/i);
   },
   async 'limits: threads, memory and writes past the end'() {
     await start();

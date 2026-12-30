@@ -61,11 +61,15 @@ What is refused, with a message that says so:
   `_or` are refused too.
 - **Device functions without a version here,** such as `j0f`.
 - **More than 1,024 threads in a block,** and more than 1,048,576 threads in one launch.
-- **More than 64 MiB of memory on one simulated GPU.** Each array takes 256 bytes more than its size.
+- **More than 64 MiB of memory on one simulated GPU, and more than 64 MiB of managed memory.** Each array takes
+  256 bytes more than its size. Managed memory has its 64 MiB apart from the GPUs' memory. It is taken at
+  the first managed array, below the 504 MiB up to which the simulator takes an address as GPU memory, so a
+  program that holds more than about 400 MiB before its first managed array may find none.
 - **More than two GPUs.**
 - **More than 80 blocks in a cooperative launch.**
-- **Mapped and managed memory, sharing between processes, and linking of CUDA C.** Numba's CPU
-  compiler, CuPy and cffi are not there either.
+- **Mapped memory, sharing between processes, and linking of CUDA C.** Numba's CPU
+  compiler, CuPy and cffi are not there either. Managed memory (`cuda.managed_array`) works, in the browser only:
+  the library for Linux refuses it.
 
 What is **not** noticed:
 
@@ -77,6 +81,9 @@ What is **not** noticed:
   this model GPU. That is slow (about 5,000 cycles a second with many warps), a launch may run at most 500,000 cycles, and
   only one simulated GPU, not with `counts`, and only the first 64 launches of a run carry cycles. Without `cycles` there is no
   model of time. Streams run one after the other. The times in the trace are the browser's.
+- **When a real GPU would move pages of managed memory.** In the modelled timeline a page moves to the GPU before
+  a kernel that gets its array, and back after the CPU waits for the kernel that wrote it. The runtime cannot see the CPU
+  read a page, so it counts every page that a kernel wrote as read. See "Timeline" in INTERFACE.md.
 - **How full the GPU would be.** `cuda.cg_max_blocksize` and similar answers come from fixed numbers for one
   kind of GPU with 108 cores. They leave out registers and shared memory.
 

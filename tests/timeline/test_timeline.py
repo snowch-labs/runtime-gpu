@@ -211,6 +211,44 @@ class MissingWait(unittest.TestCase):
         log.copy("out", 4 * MB, S2, pinned=True, blocking=False, buffer=7, line=11)
         self.assertEqual(len(timeline.missing_waits(log.ops)), 1)
 
+    # A read from the disk into a pinned buffer that a copy in a stream may still be reading.
+    def buffer_race(self, between=(), pinned=True):
+        log = timeline.Log()
+        host = (100, 100 + 4 * MB) if pinned else None
+        log.copy("in", 4 * MB, S1, pinned=pinned, blocking=False, buffer=7, line=10, host=host)
+        for step in between:
+            step(log)
+        log.read(4 * MB, False, (100, 100 + 4 * MB), "1.bin", line=12)
+        return log
+
+    def test_a_read_into_a_pinned_buffer_that_a_copy_still_reads_is_found(self):
+        log = self.buffer_race()
+        found = timeline.missing_waits(log.ops)
+        self.assertEqual([(a, b) for a, b, _ in found], [(0, 1)])
+        text = timeline.missing_wait_text(log.ops, found[0], "main.py")
+        self.assertIn("lines 10 and 12", text)
+        self.assertIn("a read from the disk into a pinned buffer", text)
+        self.assertIn("synchronize the stream before the read", text)
+
+    def test_waiting_for_the_copy_before_the_read_puts_them_in_order(self):
+        self.assertEqual(timeline.missing_waits(self.buffer_race([lambda l: l.sync(line=11, stream=S1)]).ops), [])
+        self.assertEqual(timeline.missing_waits(self.buffer_race([lambda l: l.sync(line=11)]).ops), [])
+
+    def test_a_pageable_copy_leaves_the_cpu_bytes_at_once(self):
+        self.assertEqual(timeline.missing_waits(self.buffer_race(pinned=False).ops), [])
+
+    def test_a_read_into_another_buffer_is_not_a_race(self):
+        log = timeline.Log()
+        log.copy("in", 4 * MB, S1, pinned=True, blocking=False, buffer=7, line=10, host=(100, 100 + 4 * MB))
+        log.read(4 * MB, False, (100 + 4 * MB, 100 + 8 * MB), "1.bin", line=12)
+        self.assertEqual(timeline.missing_waits(log.ops), [])
+
+    def test_a_copy_back_into_a_pinned_buffer_then_a_read_into_it_is_found(self):
+        log = timeline.Log()
+        log.copy("out", 4 * MB, S1, pinned=True, blocking=False, buffer=7, line=10, host=(100, 100 + 4 * MB))
+        log.read(4 * MB, False, (100, 100 + 4 * MB), "1.bin", line=12)
+        self.assertEqual(len(timeline.missing_waits(log.ops)), 1)
+
     def test_two_kernels_are_not_compared(self):
         log = timeline.Log()
         log.kernel("a", S1, [7], line=10)
@@ -339,6 +377,74 @@ class Review(unittest.TestCase):
         log.kernel("a", 0, [0], line=4)
         r = timeline.report(log, model())
         self.assertEqual([len(r["ops"]), r["opsCut"]], [1, False])
+
+
+class Managed(unittest.TestCase):
+    """Pages of managed memory that move, as numba-runtime.py logs them."""
+
+    def turns(self, steps=2):
+        log = timeline.Log()
+        for k in range(steps):
+            log.migrate("in", 64, 4 * MB, S1, line=4)
+            log.kernel("work", S1, [(0, 4 * MB)], line=4)
+            log.sync(line=5)
+            log.migrate("out", 64, 4 * MB, 0, line=5)
+        return log
+
+    def test_pages_cost_a_fault_each_and_their_bytes_over_the_link(self):
+        s = model(fault_us=20, link=32.0)
+        ops = timeline.report(self.turns(1), s)["ops"]
+        self.assertEqual([(o["kind"], o.get("direction")) for o in ops],
+                         [("migrate", "in"), ("kernel", None), ("migrate", "out")])
+        move = 64 * 20 + 4 * MB / 32e3
+        self.assertAlmostEqual(ops[0]["endUs"], move)
+        self.assertAlmostEqual(ops[1]["startUs"], move)    # the kernel waits for its pages
+        self.assertAlmostEqual(ops[2]["startUs"], ops[1]["endUs"])
+        self.assertAlmostEqual(ops[2]["endUs"] - ops[2]["startUs"], move)
+        self.assertEqual((ops[0]["pages"], ops[0]["bytes"], ops[0]["stream"]), (64, 4 * MB, 1))
+        self.assertNotIn("stream", ops[2])
+
+    def test_the_cpu_waits_for_pages_that_come_back(self):
+        log = self.turns(1)
+        log.cpu(MB, line=6)
+        report = timeline.report(log, model(fault_us=20, cpu_us_per_mb=100))
+        self.assertAlmostEqual(report["ops"][3]["startUs"], report["ops"][2]["endUs"])
+        self.assertAlmostEqual(report["totalUs"], report["ops"][2]["endUs"] + 100)
+
+    def test_the_sms_waiting_for_pages_count_as_copies(self):
+        waited = timeline.report(self.turns(2), model(fault_us=20))["gpuWaitedUs"]
+        self.assertGreater(waited["copy"], 0)
+        self.assertEqual(waited["cpu"] + waited["disk"], 0)
+
+    def test_fault_us_can_vary(self):
+        s = model()
+        s.vary("fault_us", 0, 40, steps=3)
+        rows = timeline.report(self.turns(2), s)["vary"]["values"]
+        # 4 moves of 64 pages: each microsecond more per fault adds 256.
+        self.assertAlmostEqual(rows[2]["totalUs"] - rows[1]["totalUs"], 20 * 256)
+        with self.assertRaises(timeline.ModelError):
+            s.fault_us = -1
+
+    def test_a_kernel_after_pages_came_back_is_in_order(self):
+        self.assertEqual(timeline.missing_waits(self.turns(2).ops), [])
+
+    def test_a_wait_for_one_stream_is_not_a_wait_for_the_other(self):
+        # numba-runtime.py moves back only the pages of kernels that the log says the CPU has waited for.
+        log = timeline.Log()
+        first = log.kernel("short", S1, [(0, MB)], line=3)
+        second = log.kernel("long", S2, [(MB, 2 * MB)], line=4)
+        log.sync(line=5, stream=S1)
+        self.assertEqual((log.waited(first), log.waited(second)), (True, False))
+        event = 7
+        log.record(event, S2, line=6)
+        log.sync(line=7, event=event)
+        self.assertTrue(log.waited(second))
+        third = log.kernel("after", S2, [(MB, 2 * MB)], line=8)
+        self.assertFalse(log.waited(third))
+        log.sync(line=9)
+        self.assertTrue(log.waited(third))
+        # What the log says the CPU has waited for is what ordering() gives after the last op, a wait for all.
+        self.assertEqual(timeline.ordering(log.ops)[-1], log.order.host)
 
 
 class Settings(unittest.TestCase):

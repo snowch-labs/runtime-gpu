@@ -34,7 +34,7 @@
     {
       "file": "linux/libsimulated-gpu.so",
       "size": 2636632,
-      "sha256": "29553c95142142440a4ab4e861be008438e49c09ecb6d7d8827a20958fce9c1e"
+      "sha256": "a8ec0721ccd2e72fd180e573ecb602e7717f2e0c141bc3430fb2e954da630525"
     },
     {
       "file": "llvmlite.zip",
@@ -78,8 +78,8 @@
     },
     {
       "file": "simulated-gpu.so",
-      "size": 2593745,
-      "sha256": "bf36a5543e2859195a2869a404c8fda1205a47c3e5384ab50a59682b90ec7bcc"
+      "size": 2596807,
+      "sha256": "e8e9631ae699ae2e112eb1d596c39a275947816fcdcfad81ec2b44b1e6c99599"
     },
     {
       "file": "worker.mjs",
