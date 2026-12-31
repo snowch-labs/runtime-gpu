@@ -52,6 +52,10 @@ writeFileSync(join(src, "pyodide.mjs"), loader.replace(other, "n.setCdnUrl(r.ind
 await build({
   absWorkingDir: src, entryPoints: ["worker.mjs"], outfile: join(OUT, "worker.mjs"), bundle: true, format: "esm",
   minifyWhitespace: true, minifySyntax: true, legalComments: "inline", logLevel: "error",
+  // Pyodide's loader is under MPL-2.0. Say so in the file itself, not only on the notices page.
+  banner: { js: "/*! This file holds Pyodide's loader, pyodide.mjs, under the Mozilla Public License 2.0, with one line "
+    + "changed. The licence is licences/MPL-2.0.txt beside this file, and the notices page of this runtime lists its "
+    + "source. Our own code in this file is under the MIT licence, in licences/MIT.txt. */" },
   external: ["node:*", "module", "fs", "path", "url", "vm", "crypto", "ws"],
 });
 

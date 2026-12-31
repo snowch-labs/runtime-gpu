@@ -32,16 +32,23 @@ const modules = {
   // test_random fills a 1.8 GB array; tests/numba-docs/random_3d_reduced.py runs it smaller.
 };
 
-// The runtime leaves out Numba's own tests, and these programs need one helper module of them.
-// So the program brings that one along, from the package that runtime/build.sh built.
+// The runtime leaves out Numba's own tests and its CUDA tests. These programs need one helper module
+// of the first and the doc_examples of the second. So the program brings them along, unchanged, from
+// the package that runtime/build.sh built.
 const wheel = process.env.NUMBA_WHEEL ?? fileURLToPath(new URL('../../build/python-packages/out/numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl', import.meta.url));
-const helper = name => JSON.stringify(execFileSync('unzip', ['-p', wheel, 'numba/tests/' + name], {encoding: 'utf8'}));
-const unittestProgram = (name) => `import os, sys, unittest, numba
+const unzip = name => execFileSync('unzip', ['-p', wheel, 'numba/' + name], {encoding: 'utf8'});
+const unittestProgram = (name) => {
+  const files = {};
+  for (const file of ['tests/__init__.py', 'tests/support.py', 'cuda/tests/__init__.py', 'cuda/tests/doc_examples/__init__.py',
+    `cuda/tests/doc_examples/test_${name}.py`]) files[file] = unzip(file);
+  return `import importlib, os, sys, unittest, numba, numba.cuda
 if '/tmp/numba' not in numba.__path__:
-    os.makedirs('/tmp/numba/tests')
-    for file, text in {'__init__.py': ${helper('__init__.py')}, 'support.py': ${helper('support.py')}}.items():
-        with open('/tmp/numba/tests/' + file, 'w') as out: out.write(text)
     numba.__path__.append('/tmp/numba')
+    numba.cuda.__path__.append('/tmp/numba/cuda')
+for file, text in ${JSON.stringify(files)}.items():
+    os.makedirs(os.path.dirname('/tmp/numba/' + file), exist_ok=True)
+    with open('/tmp/numba/' + file, 'w') as out: out.write(text)
+importlib.invalidate_caches()   # a file new in a folder that an earlier run read
 from numba.cuda.tests.doc_examples import test_${name} as module
 suite = unittest.defaultTestLoader.loadTestsFromModule(module)
 result = unittest.TextTestRunner(stream=sys.stdout, verbosity=2).run(suite)
@@ -49,6 +56,7 @@ for test, tb in result.errors + result.failures:
     print(tb)
 print("RESULT", result.wasSuccessful(), result.testsRun, len(result.skipped))
 `;
+};
 
 const at = await open(process.argv[2]), {ask, raw, events} = at;
 const start = async args => { await at.visit(); return ask('start', args); };
