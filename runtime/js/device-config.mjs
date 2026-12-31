@@ -7,9 +7,13 @@
 //   moduleAliases                    extra import names for Numba's modules, or for
 //                                    the settings of the modelled timeline:
 //                                    {"alias": "numba" | "numba.types" | "gpu_model"}
+//   docs                             a course's own words for help(), by dotted name:
+//                                    {"numba.cuda.jit": "text"}. help() shows them
+//                                    first, then the object's own description
 export const defaultDeviceConfig = Object.freeze({
   unavailableDeviceFunctionAdvice: "",
   moduleAliases: Object.freeze({}),
+  docs: Object.freeze({}),
 });
 
 const aliasTargets = new Set(["numba", "numba.types", "gpu_model"]);
@@ -36,8 +40,20 @@ export function deviceConfig(config = {}) {
       throw Error(`moduleAliases: cannot alias ${alias} to ${target}.`);
     }
   }
+  const docs = config.docs ?? defaultDeviceConfig.docs;
+  if (!docs || typeof docs !== "object" || Array.isArray(docs)) {
+    throw Error("docs must map dotted names, such as numba.cuda.jit, to text.");
+  }
+  if (Object.keys(docs).length > 500) throw Error("docs may name at most 500 objects.");
+  for (const [name, text] of Object.entries(docs)) {
+    if (!moduleName.test(name) || name.length > 200) throw Error(`docs: ${name.slice(0, 200)} is not a dotted name of at most 200 characters.`);
+    if (typeof text !== "string" || !text.trim() || text.length > 4000) {
+      throw Error(`docs: the text for ${name} must be a text of 1 to 4,000 characters.`);
+    }
+  }
   return Object.freeze({
     unavailableDeviceFunctionAdvice: advice,
     moduleAliases: Object.freeze({ ...aliases }),
+    docs: Object.freeze({ ...docs }),
   });
 }

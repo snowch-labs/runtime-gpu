@@ -73,7 +73,7 @@ function env(over = {}) {
   let launched = 0, closed = 0, launch;
   const events = [], asked = [], hanging = [];
   // The machine: "hang" never answers, until it breaks.
-  const machine = {times: {load: 1, restore: 2}, close: () => { closed++; },
+  const machine = {times: over.times ?? {load: 1, restore: 2}, close: () => { closed++; },
     ask: async (name, data) => {
       asked.push([name, data]);
       return data?.source === 'hang' ? new Promise((_, no) => hanging.push(no)) : over.ask?.(name, data) ?? {name, data};
@@ -1161,6 +1161,14 @@ test('start hands over what the page chose, and refuses an unknown choice', asyn
   const small = env();
   const answer = await frame.commands({...small.env, memory: {choose: () => ({compiler: 'late', why: 'small-device'})}}).start();
   assert.deepEqual([answer.compiler, answer.why, small.launch.data.compiler], ['late', 'small-device', 'late']);
+});
+
+test('the names in config.docs that the worker could not set go to the page, apart from the times', async () => {
+  const missed = [{name: 'numba.cuda.nothere', reason: "ModuleNotFoundError: No module named 'numba.cuda.nothere'"}];
+  const t = env({times: {load: 1, docsNotSet: missed}});
+  const start = await frame.commands(t.env).start({config: {docs: {'numba.cuda.nothere': 'x'}}});
+  assert.deepEqual([start.docsNotSet, start.times], [missed, {load: 1}]);
+  assert.equal('docsNotSet' in await frame.commands(env().env).start(), false);
 });
 
 test('a program that runs too long ends with the worker, and a new start works', async () => {

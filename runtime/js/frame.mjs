@@ -514,8 +514,11 @@ export function commands(env) {
     ended.catch(() => {});
     running = {machine, ended, reject, compiler};
     if (late) lateStatus(running);
+    // Names in config.docs that the runtime could not set: each with the reason.
+    const docsNotSet = machine.times?.docsNotSet;
+    if (docsNotSet) delete machine.times.docsNotSet;
     return {version, restored: true, saved, kept, storage: await storage(), status: judged, checked, times: machine.times,
-      compiler, ...(why ? {why} : {})};
+      compiler, ...(why ? {why} : {}), ...(docsNotSet ? {docsNotSet} : {})};
   }
   return {
     async hello() {

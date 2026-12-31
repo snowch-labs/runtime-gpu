@@ -349,6 +349,44 @@ except ModuleNotFoundError as error:
     await at.visit();
     assert.match((await raw('start', {config: {moduleAliases: {mine: 'numpy'}}})).error, /cannot alias mine to numpy/);
   },
+  async 'a page\'s own words in help(), before Numba\'s'() {
+    // One object of each kind: a function, an intrinsic, a stub class, a function in a class, a device function.
+    const names = ['numba.cuda.jit', 'numba.cuda.grid', 'numba.cuda.atomic.add', 'numba.cuda.cudadrv.driver.Event.record',
+      'numba.cuda.shfl_down_sync'];
+    const docs = Object.fromEntries(names.map(name => [name, `Our words for ${name}.`]));
+    const source = 'from numba import cuda\n' + ['cuda.jit', 'cuda.grid', 'cuda.atomic.add', 'cuda.event().record',
+      'cuda.shfl_down_sync'].map(name => `help(${name})\n`).join('');
+    // A second name of an object that has its words is not set: its text would stand under the object's own.
+    const shown = await start({config: {docs: {...docs, 'numba.cuda.nothere': 'Not set.', 'numba.cuda.decorators.jit': 'Not set.',
+      // A bound method (a class method) takes them through its function; a name outside numba has its own heading.
+      'numba.cuda.cudadrv.dummyarray.Array.from_desc': 'Our words for from_desc.', 'json.dumps': 'Our words for dumps.'}}});
+    assert.deepEqual(shown.docsNotSet.map(({name}) => name), ['numba.cuda.nothere', 'numba.cuda.decorators.jit']);
+    assert.equal(shown.docsNotSet[1].reason, 'same object as numba.cuda.jit');
+    const {stdout} = await good(source);
+    for (const name of names) assert.match(stdout, new RegExp(`Our words for ${name.replaceAll('.', '\\.')}\\.\\n( \\|)?\\n( \\|  |    )Numba's own description:\\n`));
+    assert.match(stdout, /Numba's own description:\n    JIT compile a Python function for CUDA GPUs\./);
+    assert.doesNotMatch(stdout, /Not set/);
+    const more = (await good('import json\nfrom numba.cuda.cudadrv.dummyarray import Array\nhelp(Array.from_desc)\nhelp(json.dumps)\n')).stdout;
+    assert.match(more, /Our words for from_desc\./);
+    assert.match(more, /Our words for dumps\.\n\n    Its own description:\n/);
+    // The same in every run, and gone after a start without them.
+    assert.equal((await good(source)).stdout, stdout);
+    const plain = await start();
+    assert.equal(plain.docsNotSet, undefined);
+    assert.doesNotMatch((await good(source)).stdout, /Our words|Numba's own description/);
+    // A class method named by two paths is one function: the second name is not set. A name through an alias
+    // of numba gets the heading of the object's module, Numba's, not of the name.
+    const again = await start({config: {moduleAliases: {course_numba: 'numba'}, docs: {
+      'numba.cuda.cudadrv.dummyarray.Array.from_desc': 'Our words for from_desc.',
+      'numba.cuda.cudadrv.devicearray.dummyarray.Array.from_desc': 'Not set.', 'course_numba.cuda.stream': 'Our words for stream.'}}});
+    assert.deepEqual(again.docsNotSet, [{name: 'numba.cuda.cudadrv.devicearray.dummyarray.Array.from_desc',
+      reason: 'same object as numba.cuda.cudadrv.dummyarray.Array.from_desc'}]);
+    const aliased = (await good('from numba import cuda\nfrom numba.cuda.cudadrv.dummyarray import Array\nhelp(Array.from_desc)\nhelp(cuda.stream)\n')).stdout;
+    assert.doesNotMatch(aliased, /Not set/);
+    assert.match(aliased, /Our words for stream\.\n\n    Numba's own description:\n/);
+    await at.visit();
+    assert.match((await raw('start', {config: {docs: {'numba.cuda.jit': ''}}})).error, /docs: the text for numba\.cuda\.jit/);
+  },
   async 'copies, the modelled timeline and the simulated disk'() {
     await start({config: {moduleAliases: {course: 'gpu_model'}}});
     const work = 'import numpy as np\nfrom numba import cuda\nfrom course import model, read_into_gpu\n\n' +

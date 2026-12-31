@@ -11,6 +11,8 @@ The worker calls install() once, then run_program() for each run.
 """
 import builtins
 import gc
+import importlib
+import inspect
 import io
 from contextlib import redirect_stderr, redirect_stdout
 import ctypes
@@ -24,7 +26,7 @@ import shutil
 import sys
 import sysconfig
 import traceback
-from types import ModuleType, SimpleNamespace
+from types import MethodType, ModuleType, SimpleNamespace
 
 os.environ.update({
     "NUMBA_DISABLE_INTEL_SVML": "1",
@@ -1749,11 +1751,71 @@ GPU_MODEL.read_into_gpu = read_into_gpu
 object.__setattr__(MODEL, "_prepare", prepare_piece)
 
 
-def install(backend, aliases_json="{}"):
+def find_object(name):
+    """The object that a dotted name such as numba.cuda.cudadrv.driver.Event.record names. A part
+    that is not an attribute is imported as a module, if the name so far is a module."""
+    parts = name.split(".")
+    found = importlib.import_module(parts[0])
+    for count, part in enumerate(parts[1:], 2):
+        try:
+            found = getattr(found, part)
+        except AttributeError:
+            if not isinstance(found, ModuleType):
+                raise LookupError(f"{'.'.join(parts[:count - 1])} has no attribute {part}") from None
+            found = importlib.import_module(".".join(parts[:count]))
+    return found
+
+
+ORIGINAL_DOCS = {}   # name: the object's own description, before set_docs changed it
+
+
+def set_docs(docs_json="{}"):
+    """Put a course's words first in what help() shows (docs in device-config.mjs). The object's own
+    description follows, after a line that says whose it is. Nothing of Numba changes but __doc__.
+    Returns the names that were not set, each with the reason."""
+    missed = []
+    first = {}   # id of each object set in this call: the object, kept alive, and the name that set it
+    for name, text in json.loads(docs_json).items():
+        try:
+            found = find_object(name)
+            # A bound method is made anew at each lookup: its function is the object.
+            target = found.__func__ if isinstance(found, MethodType) else found
+            if id(target) in first:
+                # A second name would put the first one's text under the object's own description.
+                missed.append({"name": name, "reason": f"same object as {first[id(target)][1]}"})
+                continue
+            if name not in ORIGINAL_DOCS:
+                ORIGINAL_DOCS[name] = getattr(found, "__doc__", None)
+            original = ORIGINAL_DOCS[name]
+            module = getattr(found, "__module__", None)
+            if not isinstance(module, str):   # such as a function that the runtime wrote in place of Numba's
+                module = name
+            whose = "Numba's own description:" if module.split(".")[0] == "numba" else "Its own description:"
+            doc = inspect.cleandoc(text)
+            if isinstance(original, str) and original.strip():
+                doc += f"\n\n{whose}\n{inspect.cleandoc(original)}"
+            try:
+                found.__doc__ = doc
+            except (AttributeError, TypeError):
+                # A bound method takes its description from its function.
+                if getattr(found, "__func__", None) is None:
+                    raise
+                found.__func__.__doc__ = doc
+            if getattr(found, "__doc__", None) != doc:
+                raise TypeError("its description cannot be changed")
+            first[id(target)] = (target, name)
+        except Exception as error:   # one wrong name must not stop the runtime
+            missed.append({"name": name, "reason": f"{type(error).__name__}: {error}"})
+    return missed
+
+
+def install(backend, aliases_json="{}", docs_json="{}"):
     """Connect the NVPTX compiler and open the simulated device.
 
     aliases_json maps extra module names a lab's programs import to "numba"
-    or "numba.types" (moduleAliases in device-config.mjs).
+    or "numba.types" (moduleAliases in device-config.mjs). docs_json maps
+    dotted names to a course's own words for help() (docs in device-config.mjs).
+    Returns, as JSON, the names of docs_json that were not set.
     """
     global _backend
     _backend = backend
@@ -1768,3 +1830,5 @@ def install(backend, aliases_json="{}"):
     libs.get_cudalib = lambda lib, static=False: (
         "/sim/libcudadevrt.a" if lib == "cudadevrt" else find_library(lib, static))
     cuda.current_context()
+    # Last: finding a name runs getattr, which may reach the driver, so the runtime is ready first.
+    return json.dumps(set_docs(docs_json))
