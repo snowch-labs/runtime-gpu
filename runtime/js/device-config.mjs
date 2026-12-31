@@ -46,7 +46,7 @@ export function deviceConfig(config = {}) {
   }
   if (Object.keys(docs).length > 500) throw Error("docs may name at most 500 objects.");
   for (const [name, text] of Object.entries(docs)) {
-    if (!moduleName.test(name)) throw Error(`docs: ${name} is not a dotted name.`);
+    if (!moduleName.test(name) || name.length > 200) throw Error(`docs: ${name.slice(0, 200)} is not a dotted name of at most 200 characters.`);
     if (typeof text !== "string" || !text.trim() || text.length > 4000) {
       throw Error(`docs: the text for ${name} must be a text of 1 to 4,000 characters.`);
     }

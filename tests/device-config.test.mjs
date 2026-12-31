@@ -18,7 +18,8 @@ test("device configuration: defaults and validation", () => {
     { moduleAliases: { gpu_model: "numba" } }, { moduleAliases: { gpu_model: "gpu_model" } },
     { docs: [] }, { docs: "x" }, { docs: { "numba.cuda.jit": 1 } }, { docs: { "numba.cuda.jit": " " } },
     { docs: { "numba.cuda.jit": "x".repeat(4001) } }, { docs: { "numba..jit": "x" } }, { docs: { "cuda.jit()": "x" } },
-    { docs: Object.fromEntries(Array.from({ length: 501 }, (_, i) => [`m.f${i}`, "x"])) }]) {
+    { docs: Object.fromEntries(Array.from({ length: 501 }, (_, i) => [`m.f${i}`, "x"])) },
+    { docs: { ["m." + "f".repeat(199)]: "x" } }]) {
     assert.throws(() => deviceConfig(bad), undefined, JSON.stringify(bad));
   }
   const course = { unavailableDeviceFunctionAdvice: "Run it on a real GPU.",
@@ -27,6 +28,11 @@ test("device configuration: defaults and validation", () => {
       "numba.cuda.cudadrv.driver.Event.record": "Records the event." } };
   assert.deepEqual(deviceConfig(course), course);
   assert.ok(Object.isFrozen(deviceConfig(course).docs));
+  // The limits themselves are allowed: 500 names, 4,000 characters of text, 200 of a name.
+  const most = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`m.f${i}`, "x"]));
+  assert.equal(Object.keys(deviceConfig({ docs: most }).docs).length, 500);
+  const longest = { ["m." + "f".repeat(198)]: "x".repeat(4000) };
+  assert.deepEqual(deviceConfig({ docs: longest }).docs, longest);
   // The settings of the modelled timeline may have a course's own name.
   assert.deepEqual(deviceConfig({ moduleAliases: { course: "gpu_model" } }).moduleAliases, { course: "gpu_model" });
 });

@@ -26,7 +26,7 @@ import shutil
 import sys
 import sysconfig
 import traceback
-from types import ModuleType, SimpleNamespace
+from types import MethodType, ModuleType, SimpleNamespace
 
 os.environ.update({
     "NUMBA_DISABLE_INTEL_SVML": "1",
@@ -1774,13 +1774,23 @@ def set_docs(docs_json="{}"):
     description follows, after a line that says whose it is. Nothing of Numba changes but __doc__.
     Returns the names that were not set, each with the reason."""
     missed = []
+    first = {}   # id of each object set in this call: the object, kept alive, and the name that set it
     for name, text in json.loads(docs_json).items():
         try:
             found = find_object(name)
+            # A bound method is made anew at each lookup: its function is the object.
+            target = found.__func__ if isinstance(found, MethodType) else found
+            if id(target) in first:
+                # A second name would put the first one's text under the object's own description.
+                missed.append({"name": name, "reason": f"same object as {first[id(target)][1]}"})
+                continue
             if name not in ORIGINAL_DOCS:
                 ORIGINAL_DOCS[name] = getattr(found, "__doc__", None)
             original = ORIGINAL_DOCS[name]
-            whose = "Numba's own description:" if name.split(".")[0] == "numba" else "Its own description:"
+            module = getattr(found, "__module__", None)
+            if not isinstance(module, str):   # such as a function that the runtime wrote in place of Numba's
+                module = name
+            whose = "Numba's own description:" if module.split(".")[0] == "numba" else "Its own description:"
             doc = inspect.cleandoc(text)
             if isinstance(original, str) and original.strip():
                 doc += f"\n\n{whose}\n{inspect.cleandoc(original)}"
@@ -1793,6 +1803,7 @@ def set_docs(docs_json="{}"):
                 found.__func__.__doc__ = doc
             if getattr(found, "__doc__", None) != doc:
                 raise TypeError("its description cannot be changed")
+            first[id(target)] = (target, name)
         except Exception as error:   # one wrong name must not stop the runtime
             missed.append({"name": name, "reason": f"{type(error).__name__}: {error}"})
     return missed
@@ -1811,7 +1822,6 @@ def install(backend, aliases_json="{}", docs_json="{}"):
     targets = {"numba": numba, "numba.types": numba.types, "gpu_model": GPU_MODEL}
     for alias, target in json.loads(aliases_json).items():
         sys.modules[alias] = targets[target]
-    missed = set_docs(docs_json)
     os.chdir("/sim")   # GPGPU-Sim reads gpgpusim.config from the working directory
     # GPGPU-Sim implements the device runtime calls of grid synchronisation
     # itself; Numba only checks that cudadevrt exists before using it.
@@ -1820,4 +1830,5 @@ def install(backend, aliases_json="{}", docs_json="{}"):
     libs.get_cudalib = lambda lib, static=False: (
         "/sim/libcudadevrt.a" if lib == "cudadevrt" else find_library(lib, static))
     cuda.current_context()
-    return json.dumps(missed)
+    # Last: finding a name runs getattr, which may reach the driver, so the runtime is ready first.
+    return json.dumps(set_docs(docs_json))

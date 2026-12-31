@@ -356,11 +356,19 @@ except ModuleNotFoundError as error:
     const docs = Object.fromEntries(names.map(name => [name, `Our words for ${name}.`]));
     const source = 'from numba import cuda\n' + ['cuda.jit', 'cuda.grid', 'cuda.atomic.add', 'cuda.event().record',
       'cuda.shfl_down_sync'].map(name => `help(${name})\n`).join('');
-    const shown = await start({config: {docs: {...docs, 'numba.cuda.nothere': 'Not set.'}}});
-    assert.deepEqual(shown.docsNotSet.map(({name}) => name), ['numba.cuda.nothere']);
+    // A second name of an object that has its words is not set: its text would stand under the object's own.
+    const shown = await start({config: {docs: {...docs, 'numba.cuda.nothere': 'Not set.', 'numba.cuda.decorators.jit': 'Not set.',
+      // A bound method (a class method) takes them through its function; a name outside numba has its own heading.
+      'numba.cuda.cudadrv.dummyarray.Array.from_desc': 'Our words for from_desc.', 'json.dumps': 'Our words for dumps.'}}});
+    assert.deepEqual(shown.docsNotSet.map(({name}) => name), ['numba.cuda.nothere', 'numba.cuda.decorators.jit']);
+    assert.equal(shown.docsNotSet[1].reason, 'same object as numba.cuda.jit');
     const {stdout} = await good(source);
     for (const name of names) assert.match(stdout, new RegExp(`Our words for ${name.replaceAll('.', '\\.')}\\.\\n( \\|)?\\n( \\|  |    )Numba's own description:\\n`));
     assert.match(stdout, /Numba's own description:\n    JIT compile a Python function for CUDA GPUs\./);
+    assert.doesNotMatch(stdout, /Not set/);
+    const more = (await good('import json\nfrom numba.cuda.cudadrv.dummyarray import Array\nhelp(Array.from_desc)\nhelp(json.dumps)\n')).stdout;
+    assert.match(more, /Our words for from_desc\./);
+    assert.match(more, /Our words for dumps\.\n\n    Its own description:\n/);
     // The same in every run, and gone after a start without them.
     assert.equal((await good(source)).stdout, stdout);
     const plain = await start();

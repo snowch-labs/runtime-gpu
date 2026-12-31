@@ -85,8 +85,8 @@ the browser closed the page while the compiler loaded. Then `why` in the result 
 `closed-before`. A course can show that, and can offer `'early'`, which also clears the mark.
 
 The result has `restored: true`, `compiler`, `why`, `saved`, `kept`, `storage`, `status`, `checked`
-and `times`, and `docsNotSet` when a name in `docs` was not set. `times` has the milliseconds of each step, and `memory`, the size of Python's memory in
-bytes. When the runtime has started already, the result has `already: true`.
+and `times`, and `docsNotSet` when a name in `docs` was not set. `times` has the milliseconds of each
+step, and `memory`, the size of Python's memory in bytes. When the runtime has started already, the result has `already: true`.
 
 `start` gets about 15 MB, compressed. The compiler is about 10 MB more. Each file is checked against
 `offline-manifest.json`: a kept one before the start, and one from the network when it comes. A
@@ -97,7 +97,7 @@ wrong one is fetched once more, past the browser's cache. Nothing checks `frame.
 |---|---|
 | `unavailableDeviceFunctionAdvice` | one sentence, at most 200 characters, added to the error for a device function that the browser does not have |
 | `moduleAliases` | more names for Numba's modules: `{"name": "numba"}` or `{"name": "numba.types"}`; or for the settings of the timeline: `{"name": "gpu_model"}`. See "Timeline" |
-| `docs` | the course's own words for `help()`: `{"numba.cuda.jit": "text"}`. At most 500 names, each text 1 to 4,000 characters. See "help()" below |
+| `docs` | the course's own words for `help()`: `{"numba.cuda.jit": "text"}`. At most 500 names of at most 200 characters, each text 1 to 4,000 characters. From v0.1.0-rc.8: v0.1.0-rc.7 and earlier refuse the field, and the start fails. See "help()" below |
 
 ### help()
 
@@ -112,15 +112,19 @@ Numba's own description:
 Numba's docstring, as Numba wrote it.
 ```
 
-For a name outside `numba` the second heading is "Its own description:". An object without a docstring
-shows the course's text alone. Only `__doc__` changes: no file of Numba changes. A name is found by
-attribute, and a part that is not an attribute is imported as a module. Functions, classes (such as
-`numba.cuda.laneid` and `numba.cuda.atomic.add`), functions in classes, and objects with their own
+When the object's module is not one of Numba's, the second heading is "Its own description:". An object
+without a docstring shows the course's text alone. Only `__doc__` changes: no file of Numba changes. A
+name is found by attribute, and a part that is not an attribute is imported as a module. Functions,
+classes (such as `numba.cuda.laneid` and `numba.cuda.atomic.add`), functions in classes, class methods
+(through their function), and objects with their own
 `__dict__` (such as `numba.cuda.grid` and `numba.cuda.shfl_down_sync`) work. Built-in functions, such as
 `math.exp`, do not.
 
 A name that does not resolve, or whose description cannot change, leaves that object as it was, and the
-runtime starts all the same. The worker writes a warning to the browser's console, and the result of
+runtime starts all the same. A second name for an object that an earlier name set, such as
+`numba.cuda.decorators.jit` after `numba.cuda.jit`, is not set either, so that the first text never stands
+under the object's own description. The names are looked up last in the start, when the simulated GPU is
+ready, since a lookup can run code. The worker writes a warning to the browser's console, and the result of
 `start` has `docsNotSet`: `[{name, reason}]`. A program that changes a `__doc__` itself keeps the change
 until the next `start`, as with any module that a program changes.
 
