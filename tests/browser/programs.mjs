@@ -374,6 +374,16 @@ except ModuleNotFoundError as error:
     const plain = await start();
     assert.equal(plain.docsNotSet, undefined);
     assert.doesNotMatch((await good(source)).stdout, /Our words|Numba's own description/);
+    // A class method named by two paths is one function: the second name is not set. A name through an alias
+    // of numba gets the heading of the object's module, Numba's, not of the name.
+    const again = await start({config: {moduleAliases: {course_numba: 'numba'}, docs: {
+      'numba.cuda.cudadrv.dummyarray.Array.from_desc': 'Our words for from_desc.',
+      'numba.cuda.cudadrv.devicearray.dummyarray.Array.from_desc': 'Not set.', 'course_numba.cuda.stream': 'Our words for stream.'}}});
+    assert.deepEqual(again.docsNotSet, [{name: 'numba.cuda.cudadrv.devicearray.dummyarray.Array.from_desc',
+      reason: 'same object as numba.cuda.cudadrv.dummyarray.Array.from_desc'}]);
+    const aliased = (await good('from numba import cuda\nfrom numba.cuda.cudadrv.dummyarray import Array\nhelp(Array.from_desc)\nhelp(cuda.stream)\n')).stdout;
+    assert.doesNotMatch(aliased, /Not set/);
+    assert.match(aliased, /Our words for stream\.\n\n    Numba's own description:\n/);
     await at.visit();
     assert.match((await raw('start', {config: {docs: {'numba.cuda.jit': ''}}})).error, /docs: the text for numba\.cuda\.jit/);
   },

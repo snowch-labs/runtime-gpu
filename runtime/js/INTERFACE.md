@@ -86,7 +86,8 @@ the browser closed the page while the compiler loaded. Then `why` in the result 
 
 The result has `restored: true`, `compiler`, `why`, `saved`, `kept`, `storage`, `status`, `checked`
 and `times`, and `docsNotSet` when a name in `docs` was not set. `times` has the milliseconds of each
-step, and `memory`, the size of Python's memory in bytes. When the runtime has started already, the result has `already: true`.
+step, and `memory`, the size of Python's memory in bytes. When the runtime has started already, the
+result has `already: true`.
 
 `start` gets about 15 MB, compressed. The compiler is about 10 MB more. Each file is checked against
 `offline-manifest.json`: a kept one before the start, and one from the network when it comes. A
@@ -112,13 +113,15 @@ Numba's own description:
 Numba's docstring, as Numba wrote it.
 ```
 
-When the object's module is not one of Numba's, the second heading is "Its own description:". An object
-without a docstring shows the course's text alone. Only `__doc__` changes: no file of Numba changes. A
-name is found by attribute, and a part that is not an attribute is imported as a module. Functions,
-classes (such as `numba.cuda.laneid` and `numba.cuda.atomic.add`), functions in classes, class methods
-(through their function), and objects with their own
-`__dict__` (such as `numba.cuda.grid` and `numba.cuda.shfl_down_sync`) work. Built-in functions, such as
-`math.exp`, do not.
+When the object's module is not one of Numba's, the second heading is "Its own description:". The module
+decides, not the name: `course_numba.cuda.stream`, through an alias in `moduleAliases`, gets "Numba's own
+description:". An object that names no module, such as a function the runtime wrote in place of Numba's,
+goes by the name in `docs` instead. An object without a docstring shows the course's text alone. Only
+`__doc__` changes: no file of Numba changes. A name is found by attribute, and a part that is not an
+attribute is imported as a module. Functions, classes (such as `numba.cuda.laneid` and
+`numba.cuda.atomic.add`), functions in classes, class methods (through their function), and objects with
+their own `__dict__` (such as `numba.cuda.grid` and `numba.cuda.shfl_down_sync`) work. Built-in functions,
+such as `math.exp`, do not.
 
 A name that does not resolve, or whose description cannot change, leaves that object as it was, and the
 runtime starts all the same. A second name for an object that an earlier name set, such as
