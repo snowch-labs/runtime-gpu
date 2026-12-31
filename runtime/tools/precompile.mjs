@@ -6,9 +6,12 @@
 // Python itself does the work, in Pyodide, so the bytecode and the compression are the same on
 // every machine. Each .py is replaced by a .pyc. These changes are made too, and the notices
 // name them:
-// - files that no program needs in a browser are left out: Numba's tests and its compiler for
-//   extension modules (numba/tests/, numba/pycc/), NumPy's f2py, C and C++ files, .pyi files,
-//   and compiled test modules but _multiarray_tests, which numpy.testing uses;
+// - files that no program needs in a browser are left out: Numba's tests, its CUDA tests and its
+//   compiler for extension modules (numba/tests/, numba/cuda/tests/, numba/pycc/), NumPy's f2py,
+//   C and C++ files, Numba's CUDA C++ files (.cu) and C++ headers (.hpp), .pyi files, and compiled
+//   test modules but _multiarray_tests, which numpy.testing uses. Numba's one .cu outside its tests,
+//   numba/cuda/cpp_function_wrappers.cu, is for NVIDIA's linker, which the runtime does not use:
+//   numba-runtime.py writes those functions itself;
 // - numba/core/config.py gets MACHINE_BITS = 64. The simulated GPU has 64-bit addresses, and
 //   Pyodide has 32-bit ones.
 import { loadPyodide } from "pyodide";
@@ -16,7 +19,7 @@ import { loadPyodide } from "pyodide";
 const PACK = `
 import zipfile, io, importlib._bootstrap_external as external
 
-LEFT_OUT = ("numba/tests/", "numpy/f2py/", "numba/pycc/")
+LEFT_OUT = ("numba/tests/", "numba/cuda/tests/", "numpy/f2py/", "numba/pycc/")
 BITS = b"MACHINE_BITS = tuple.__itemsize__ * 8"
 DATE = (2020, 1, 1, 0, 0, 0)
 
@@ -32,6 +35,7 @@ def pack(data, root):
         for item in source.infolist():
             name = item.filename
             if (name.startswith(LEFT_OUT) or name.endswith((".pyi", ".c", ".h", ".cpp"))
+                    or name.startswith("numba/") and name.endswith((".cu", ".hpp"))
                     or ("_tests.cpython" in name and "_multiarray_tests" not in name)):
                 continue
             body = source.read(item)

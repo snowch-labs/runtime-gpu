@@ -33,7 +33,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ==============================================================================
 Numba's list of parts with a licence of their own
 From numba-0.68.1-files-removed.tar.gz, LICENSES.third-party
-This is Numba's own list, unchanged. Two files that it names are not in our copy of Numba: cuda_fp16.h and cuda_fp16.hpp. We took them out before the build.
+This is Numba's own list. Only spaces at the ends of lines are taken out. Two files that it names are not in our copy of Numba: cuda_fp16.h and cuda_fp16.hpp. We took them out before the build.
 ==============================================================================
 
 The Numba source tree includes vendored libraries governed by the following
@@ -610,6 +610,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Notices in single files of Numba
 From numba-0.68.1-files-removed.tar.gz, numba/*
 SPDX-License-Identifier: BSD-2-Clause means the BSD 2-Clause licence. Its conditions and its disclaimer are those of Numba's own licence, at the top of this file.
+Our copy of Numba is compiled, and compiling takes out comments. So the copyright lines at the top of a file are here too when that comment names no licence. The licence of such a file is in the list above.
 ==============================================================================
 
 From numba/_hashtable.cpp:
@@ -726,3 +727,9 @@ Latest version:
 https://raw.githubusercontent.com/python/pythoncapi-compat/0041177c4f348c8952b4c8980b2c90856e61c7c7/pythoncapi_compat.h
 
 SPDX-License-Identifier: 0BSD
+
+----------------------------------------
+From numba/misc/appdirs.py, the copyright lines at its top, in a comment that names no licence:
+
+Copyright (c) 2005-2010 ActiveState Software Inc.
+Copyright (c) 2013 Eddy Petrișor

@@ -8,7 +8,9 @@ make.py calls add() first and manifest() last, over the final folder:
   build, each with the directions comment of contract section 2,
   "Directions for third parties", put first;
 - the other built files and the Python files, byte for byte. pyodide.asm.js is
-  Pyodide's own file, unchanged, so it has no comment of ours;
+  Pyodide's own file, unchanged, so it has no comment of ours. Numba's package
+  must not hold what components.json says it leaves out: its tests, its CUDA
+  tests, numba/pycc, and C, C++, CUDA C++, PTX and .pyi files;
 - frame.html, with the runtime's name and version, a link to the notices
   page, and the source files, the offline archive, the release page and the
   reporting route as plain links beside the save control;
@@ -30,6 +32,7 @@ import html
 import json
 from pathlib import Path
 import shutil
+import zipfile
 
 import common
 from common import require
@@ -50,6 +53,19 @@ PLACEHOLDERS = ('runtime', 'version', 'sources', 'archive', 'release', 'report')
 # No page here uses the files for Linux: runtime-linux takes them. So a save leaves them out unless it asks.
 LINUX = [n for n in BUILT if n.startswith('linux/')]
 SETS = {'core': {'title': 'Python programs'}, 'linux': {'title': 'The simulator for C programs in Linux', 'files': LINUX}}
+
+
+# What runtime/tools/precompile.mjs leaves out of Numba's package (see components.json). The source archive keeps it.
+NUMBA_WHEEL = 'numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl'
+NUMBA_LEFT_OUT = ('numba/tests/', 'numba/cuda/tests/', 'numba/pycc/')
+NUMBA_LEFT_OUT_ENDS = ('.c', '.h', '.cpp', '.hpp', '.cu', '.ptx', '.pyi')
+
+
+def numba_left_out(wheel):
+    """Stop if Numba's package holds a file that the statement in components.json says is left out."""
+    with zipfile.ZipFile(wheel) as z:
+        found = [n for n in z.namelist() if n.startswith(NUMBA_LEFT_OUT) or n.startswith('numba/') and n.endswith(NUMBA_LEFT_OUT_ENDS)]
+    require(not found, f'{NUMBA_WHEEL} holds files that it should leave out: {", ".join(found[:5])}')
 
 
 def e(text):
@@ -88,6 +104,7 @@ def add(folder, s, v, runtime, built, policy_sources, archive_name, root=common.
     folder.mkdir(parents=True)
     names = sorted(common.tree_files(runtime))
     require(names == sorted(BUILT), f'Unexpected files in the build: {names}')
+    numba_left_out(runtime/NUMBA_WHEEL)
     head = directions(s, v).encode()
     for source, items in ((JS, SCRIPTS), (PY, PYTHON), (runtime, BUILT)):
         for name in items:

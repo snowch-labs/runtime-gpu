@@ -387,7 +387,7 @@
     {
       "name": "numba",
       "title": "Numba 0.68.1",
-      "statement": "Built by us. Files taken out of the source: the list beside the source archive names both with the reason. In the package we left out the tests of Numba's core and its compiler for extension modules, C and C++ files and type stubs, set MACHINE_BITS in numba/core/config.py to 64, and compiled the Python files ahead of time.",
+      "statement": "Built by us. Files taken out of the source: the list beside the source archive names both with the reason. In the package we left out Numba's tests (numba/tests and numba/cuda/tests), its compiler for extension modules, C and C++ files, CUDA C++ files and type stubs. The source archive keeps all of these. We set MACHINE_BITS in numba/core/config.py to 64, because the simulated GPU has 64-bit addresses, and compiled the Python files ahead of time. Compiling takes out comments: licences/numba.txt holds the notices and copyright lines from the comments of the files.",
       "licences": [
         "BSD-2-Clause"
       ],

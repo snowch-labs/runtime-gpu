@@ -7,6 +7,7 @@ import io
 import json
 from pathlib import Path
 import tarfile
+import zipfile
 
 import common
 import inventory as inv
@@ -20,7 +21,16 @@ SITE = {'runtime': 'runtime-gpu', 'version': VERSION, 'repository': 'snowch-labs
         'origin': 'https://snowch-labs.github.io/', 'folder': 'runtime-gpu/',
         'report': 'https://example.invalid/report'}
 STATE = b'\0asm simulator bytes'
+def zipped(files):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, 'w') as z:
+        for name, data in files.items():
+            z.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)), data)
+    return out.getvalue()
+
+
 BUILT = {n: ('stand-in for ' + n).encode() for n in offline_files.BUILT}
+BUILT[offline_files.NUMBA_WHEEL] = zipped({'numba/__init__.pyc': b'', 'numba/cuda/random.pyc': b''})
 BUILT.update({'worker.mjs': b'export default 1;\n', 'nvptx.wasm': b'\0asm', 'gpgpusim.config': b'-one\n', 'simulated-gpu.so': STATE})
 KERNEL, TOOL = b'kernel source\n' * 10, b'tool source\n' * 10
 LIST = b'files taken out\n\nTerms of their own.\n\n    numba/cuda/cuda_fp16.h\n    numba/cuda/cuda_fp16.hpp\n'

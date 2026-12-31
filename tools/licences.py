@@ -37,11 +37,13 @@ def whole(heading, archive, path, note=''):
     return dict(heading=heading, archive=archive, path=path, note=note, kind='whole')
 
 
-def blocks(heading, archive, *patterns, note='', copyrights=False, tags=False):
+def blocks(heading, archive, *patterns, note='', copyrights=False, tags=False, headers=False):
     """Each different notice in the comments of these files, once. With copyrights: each wording once,
     with every copyright line of the files that use it. With tags: also a comment that only names its
-    licence."""
-    return dict(heading=heading, archive=archive, patterns=patterns, note=note, kind='blocks', copyrights=copyrights, tags=tags)
+    licence. With headers: also the copyright lines of a file's first comment that holds no notice, for
+    the files that we hand on compiled, without their comments."""
+    return dict(heading=heading, archive=archive, patterns=patterns, note=note, kind='blocks', copyrights=copyrights, tags=tags,
+                headers=headers)
 
 
 def part(heading, archive, path, start, end=None, note=''):
@@ -123,11 +125,13 @@ TEXTS = {
     'numba.txt': ('Numba 0.68.1', [
         whole('Numba', 'numba-0.68.1', 'LICENSE'),
         whole("Numba's list of parts with a licence of their own", 'numba-0.68.1', 'LICENSES.third-party',
-              "This is Numba's own list, unchanged. Two files that it names are not in our copy of Numba: "
-              'cuda_fp16.h and cuda_fp16.hpp. We took them out before the build.'),
-        blocks('Notices in single files of Numba', 'numba-0.68.1', 'numba/*', tags=True,
+              "This is Numba's own list. Only spaces at the ends of lines are taken out. Two files that it names are not in "
+              'our copy of Numba: cuda_fp16.h and cuda_fp16.hpp. We took them out before the build.'),
+        blocks('Notices in single files of Numba', 'numba-0.68.1', 'numba/*', tags=True, headers=True,
                note='SPDX-License-Identifier: BSD-2-Clause means the BSD 2-Clause licence. Its conditions and its disclaimer are '
-                    "those of Numba's own licence, at the top of this file.")]),
+                    "those of Numba's own licence, at the top of this file.\n"
+                    'Our copy of Numba is compiled, and compiling takes out comments. So the copyright lines at the top of a '
+                    'file are here too when that comment names no licence. The licence of such a file is in the list above.')]),
     'llvmlite.txt': ('llvmlite 0.50.0, llvmlite.zip', [
         whole('llvmlite', 'llvmlite-', 'LICENSE'),
         whole("llvmlite's list of parts with a licence of their own", 'llvmlite-', 'LICENSE.thirdparty')]),
@@ -187,6 +191,14 @@ def notices(text, tags=False):
             yield bare(m[0])
 
 
+def header(text, tags=False):
+    """The copyright lines of the comment at the top of a file, when that comment is not a notice of its own."""
+    first = COMMENT.search(text)
+    if not first or text[:first.start()].strip() or next(notices(first[0], tags), None) is not None:
+        return []
+    return [' '.join(line.split()) for line in bare(first[0]).splitlines() if COPYRIGHT.search(line)]
+
+
 def split(notice):
     """The copyright lines, up to the terms, and the terms."""
     at = re.search(r'(All rights reserved\.?\s*)?(Redistribution and use|Permission is|Permission to use)', notice, re.I)
@@ -214,6 +226,10 @@ def section(p, files):
             if p['copyrights'] and None in who and not head and not GRANT.search(terms):
                 continue
             body.append(f'From {next(iter(who.values()))}' + (' and others' if len(who) > 1 else '') + ':\n\n' + (head + '\n\n' if head else '') + terms)
+        for path in sorted(files) if p['headers'] else ():
+            lines = any(fnmatch.fnmatchcase(path, q) for q in p['patterns']) and header(files[path], p['tags'])
+            if lines:
+                body.append(f'From {path}, the copyright lines at its top, in a comment that names no licence:\n\n' + '\n'.join(lines))
         text, where = ('\n\n' + '-' * 40 + '\n').join(body), ', '.join(p['patterns'])
     else:
         text, where = files[p['path']], p['path']

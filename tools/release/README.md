@@ -23,7 +23,9 @@ archive that is not the one in `runtime/sources.json`.
 
 In the version folder, `index.html` is the notices page: each part with its files, licences
 and source files. It is static. `offline-manifest.json` lists every other file, so that the
-frame can keep and check them. Each module, and `sw.js`, starts with a comment that gives
+frame can keep and check them. The folder's `SHA256SUMS` lists every file but itself and
+`offline-manifest.json`: the manifest holds the SHA-256 of `SHA256SUMS`, so `SHA256SUMS`, written
+first, cannot hold the manifest's. `inventory.json` and `SHA256SUMS` on the release list both. Each module, and `sw.js`, starts with a comment that gives
 the addresses of the notices and of the release.
 
 The offline archive holds all of it in one folder, with `OFFLINE.md`, a start page and a
