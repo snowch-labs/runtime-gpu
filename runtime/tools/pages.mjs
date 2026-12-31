@@ -52,10 +52,12 @@ writeFileSync(join(src, "pyodide.mjs"), loader.replace(other, "n.setCdnUrl(r.ind
 await build({
   absWorkingDir: src, entryPoints: ["worker.mjs"], outfile: join(OUT, "worker.mjs"), bundle: true, format: "esm",
   minifyWhitespace: true, minifySyntax: true, legalComments: "inline", logLevel: "error",
-  // Pyodide's loader is under MPL-2.0. Say so in the file itself, not only on the notices page.
-  banner: { js: "/*! This file holds Pyodide's loader, pyodide.mjs, under the Mozilla Public License 2.0, with one line "
-    + "changed. The licence is licences/MPL-2.0.txt beside this file, and the notices page of this runtime lists its "
-    + "source. Our own code in this file is under the MIT licence, in licences/MIT.txt. */" },
+  // The file joins several works. Say which, with their licences, in the file itself, not only on the notices page.
+  banner: { js: "/*! This file joins several works, each under its own licence, in the folder licences/ beside it: "
+    + "our own code (MIT, MIT.txt); Pyodide's loader, pyodide.mjs, with one line changed (MPL-2.0, MPL-2.0.txt), "
+    + "with ErrorStackParser and stackframe inside it (MIT, pyodide-javascript.txt); and the JavaScript that "
+    + "Emscripten 4.0.20 wrote for the compiler (emscripten-4.0.20.txt). The notices page of this runtime lists "
+    + "every part and its source. */" },
   external: ["node:*", "module", "fs", "path", "url", "vm", "crypto", "ws"],
 });
 
