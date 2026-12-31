@@ -109,10 +109,13 @@ async function start(data, part) {
     python.runPython(text(file.numbaCode), { globals: scope, filename: "numba-runtime.py" });
   });
   part(0.95);
-  await timed("simulator", () => scope.get("install")(runs.ptxFor, JSON.stringify(config.moduleAliases)));
+  const missed = JSON.parse(await timed("simulator", () =>
+    scope.get("install")(runs.ptxFor, JSON.stringify(config.moduleAliases), JSON.stringify(config.docs))));
+  // A name in docs that does not resolve leaves that description as it was. The runtime goes on.
+  for (const { name, reason } of missed) console.warn(`docs: ${name} was not set: ${reason}`);
   runProgram = scope.get("run_program");
   runCpu = python.runPython(text(file.cpuCode) + "\nrun_cpu_program");
-  return { ...times, memory: memoryBytes() };
+  return { ...times, memory: memoryBytes(), ...(missed.length ? { docsNotSet: missed } : {}) };
 }
 
 // ---- The compiler ----

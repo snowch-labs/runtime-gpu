@@ -11,6 +11,8 @@ The worker calls install() once, then run_program() for each run.
 """
 import builtins
 import gc
+import importlib
+import inspect
 import io
 from contextlib import redirect_stderr, redirect_stdout
 import ctypes
@@ -1749,17 +1751,67 @@ GPU_MODEL.read_into_gpu = read_into_gpu
 object.__setattr__(MODEL, "_prepare", prepare_piece)
 
 
-def install(backend, aliases_json="{}"):
+def find_object(name):
+    """The object that a dotted name such as numba.cuda.cudadrv.driver.Event.record names. A part
+    that is not an attribute is imported as a module, if the name so far is a module."""
+    parts = name.split(".")
+    found = importlib.import_module(parts[0])
+    for count, part in enumerate(parts[1:], 2):
+        try:
+            found = getattr(found, part)
+        except AttributeError:
+            if not isinstance(found, ModuleType):
+                raise LookupError(f"{'.'.join(parts[:count - 1])} has no attribute {part}") from None
+            found = importlib.import_module(".".join(parts[:count]))
+    return found
+
+
+ORIGINAL_DOCS = {}   # name: the object's own description, before set_docs changed it
+
+
+def set_docs(docs_json="{}"):
+    """Put a course's words first in what help() shows (docs in device-config.mjs). The object's own
+    description follows, after a line that says whose it is. Nothing of Numba changes but __doc__.
+    Returns the names that were not set, each with the reason."""
+    missed = []
+    for name, text in json.loads(docs_json).items():
+        try:
+            found = find_object(name)
+            if name not in ORIGINAL_DOCS:
+                ORIGINAL_DOCS[name] = getattr(found, "__doc__", None)
+            original = ORIGINAL_DOCS[name]
+            whose = "Numba's own description:" if name.split(".")[0] == "numba" else "Its own description:"
+            doc = inspect.cleandoc(text)
+            if isinstance(original, str) and original.strip():
+                doc += f"\n\n{whose}\n{inspect.cleandoc(original)}"
+            try:
+                found.__doc__ = doc
+            except (AttributeError, TypeError):
+                # A bound method takes its description from its function.
+                if getattr(found, "__func__", None) is None:
+                    raise
+                found.__func__.__doc__ = doc
+            if getattr(found, "__doc__", None) != doc:
+                raise TypeError("its description cannot be changed")
+        except Exception as error:   # one wrong name must not stop the runtime
+            missed.append({"name": name, "reason": f"{type(error).__name__}: {error}"})
+    return missed
+
+
+def install(backend, aliases_json="{}", docs_json="{}"):
     """Connect the NVPTX compiler and open the simulated device.
 
     aliases_json maps extra module names a lab's programs import to "numba"
-    or "numba.types" (moduleAliases in device-config.mjs).
+    or "numba.types" (moduleAliases in device-config.mjs). docs_json maps
+    dotted names to a course's own words for help() (docs in device-config.mjs).
+    Returns, as JSON, the names of docs_json that were not set.
     """
     global _backend
     _backend = backend
     targets = {"numba": numba, "numba.types": numba.types, "gpu_model": GPU_MODEL}
     for alias, target in json.loads(aliases_json).items():
         sys.modules[alias] = targets[target]
+    missed = set_docs(docs_json)
     os.chdir("/sim")   # GPGPU-Sim reads gpgpusim.config from the working directory
     # GPGPU-Sim implements the device runtime calls of grid synchronisation
     # itself; Numba only checks that cudadevrt exists before using it.
@@ -1768,3 +1820,4 @@ def install(backend, aliases_json="{}"):
     libs.get_cudalib = lambda lib, static=False: (
         "/sim/libcudadevrt.a" if lib == "cudadevrt" else find_library(lib, static))
     cuda.current_context()
+    return json.dumps(missed)

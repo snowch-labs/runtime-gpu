@@ -349,6 +349,26 @@ except ModuleNotFoundError as error:
     await at.visit();
     assert.match((await raw('start', {config: {moduleAliases: {mine: 'numpy'}}})).error, /cannot alias mine to numpy/);
   },
+  async 'a page\'s own words in help(), before Numba\'s'() {
+    // One object of each kind: a function, an intrinsic, a stub class, a function in a class, a device function.
+    const names = ['numba.cuda.jit', 'numba.cuda.grid', 'numba.cuda.atomic.add', 'numba.cuda.cudadrv.driver.Event.record',
+      'numba.cuda.shfl_down_sync'];
+    const docs = Object.fromEntries(names.map(name => [name, `Our words for ${name}.`]));
+    const source = 'from numba import cuda\n' + ['cuda.jit', 'cuda.grid', 'cuda.atomic.add', 'cuda.event().record',
+      'cuda.shfl_down_sync'].map(name => `help(${name})\n`).join('');
+    const shown = await start({config: {docs: {...docs, 'numba.cuda.nothere': 'Not set.'}}});
+    assert.deepEqual(shown.docsNotSet.map(({name}) => name), ['numba.cuda.nothere']);
+    const {stdout} = await good(source);
+    for (const name of names) assert.match(stdout, new RegExp(`Our words for ${name.replaceAll('.', '\\.')}\\.\\n( \\|)?\\n( \\|  |    )Numba's own description:\\n`));
+    assert.match(stdout, /Numba's own description:\n    JIT compile a Python function for CUDA GPUs\./);
+    // The same in every run, and gone after a start without them.
+    assert.equal((await good(source)).stdout, stdout);
+    const plain = await start();
+    assert.equal(plain.docsNotSet, undefined);
+    assert.doesNotMatch((await good(source)).stdout, /Our words|Numba's own description/);
+    await at.visit();
+    assert.match((await raw('start', {config: {docs: {'numba.cuda.jit': ''}}})).error, /docs: the text for numba\.cuda\.jit/);
+  },
   async 'copies, the modelled timeline and the simulated disk'() {
     await start({config: {moduleAliases: {course: 'gpu_model'}}});
     const work = 'import numpy as np\nfrom numba import cuda\nfrom course import model, read_into_gpu\n\n' +
