@@ -289,6 +289,17 @@ class Release(Temp):
         for name in ('nvptx.wasm', 'gpgpusim.config', 'simulated-gpu.so'):
             self.assertEqual((folder/name).read_bytes(), fx.BUILT[name])
 
+    def test_numba_without_what_it_leaves_out(self):
+        # components.json says the package leaves these out. The source archive keeps them.
+        for name in ('numba/tests/support.pyc', 'numba/cuda/tests/__init__.pyc', 'numba/pycc/cc.pyc',
+                     'numba/cuda/cpp_function_wrappers.cu', 'numba/cuda/tests/data/jitlink.ptx',
+                     'numba/core/typeconv/typeconv.hpp', 'numba/_helperlib.c', 'numba/core/config.pyi'):
+            wheel = self.tmp/'numba.whl'
+            wheel.write_bytes(fx.zipped({'numba/__init__.pyc': b'', name: b''}))
+            with self.subTest(name), self.assertRaisesRegex(ValueError, 'should leave out: ' + re.escape(name)):
+                offline_files.numba_left_out(wheel)
+        offline_files.numba_left_out(fx.write(self.tmp, fx.BUILT)/offline_files.NUMBA_WHEEL)
+
     def test_the_manifest_lists_every_other_file(self):
         out, report = fx.made(self.tmp)
         folder = fx.folder(out)

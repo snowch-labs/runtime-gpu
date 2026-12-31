@@ -34,7 +34,8 @@ const modules = {
 
 // The runtime leaves out Numba's own tests and its CUDA tests. These programs need one helper module
 // of the first and the doc_examples of the second. So the program brings them along, unchanged, from
-// the package that runtime/build.sh built.
+// the package that runtime/build.sh built. That package must be the one the site under test was made
+// from: CI builds both in one job. Locally, NUMBA_WHEEL or an old build/ folder could name another one.
 const wheel = process.env.NUMBA_WHEEL ?? fileURLToPath(new URL('../../build/python-packages/out/numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl', import.meta.url));
 const unzip = name => execFileSync('unzip', ['-p', wheel, 'numba/' + name], {encoding: 'utf8'});
 const unittestProgram = (name) => {
