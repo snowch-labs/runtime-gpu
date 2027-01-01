@@ -43,8 +43,8 @@
     },
     {
       "file": "numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl",
-      "size": 3434779,
-      "sha256": "ac5425712f74275d884ac677435aac5ad6116c1ddb5300c3870770981126aa34"
+      "size": 2960502,
+      "sha256": "22057312540c92024d537dd14ea3606fc6277fd9cfdbb29d635b2eb4f5a35d81"
     },
     {
       "file": "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl",
@@ -83,8 +83,8 @@
     },
     {
       "file": "worker.mjs",
-      "size": 107153,
-      "sha256": "5807ac62c2a6b84d4d54389c45e99c0440a66cd7a9d79c55b2339a6a3a254a78"
+      "size": 108399,
+      "sha256": "f55b3879e9a8f4deedcb09fd006d2e09ce92eed2a8f0617e2af83a3f09b23ebe"
     }
   ]
 }
