@@ -84,6 +84,9 @@ test('a broken download does not stay, and a wrong file is fetched again', () =>
 test('every licence text belongs to a component', () => {
   assert.equal(fs.readFileSync(at('licences/linux/MIT.txt'), 'utf8'), fs.readFileSync(at('LICENSE'), 'utf8'));
   assert.equal(fs.readFileSync(at('licences/linux/MIT-0.txt'), 'utf8'), fs.readFileSync(at('runtime/recipes/gpgpu-sim-linux/programs/MIT-0.txt'), 'utf8'));
+  for (const name of ['numba.txt', 'numba-docstrings.txt']) {
+    assert.ok(fs.readFileSync(at('licences/linux/' + name)).equals(fs.readFileSync(at('licences/' + name))), 'licences/linux/' + name);
+  }
   assert.deepEqual([...new Set(components.flatMap(c => c.notices))].map(name => place(name.slice('licences/'.length))).sort(),
     files.filter(name => name.startsWith('licences/') || name === 'LICENSE').sort());
 });

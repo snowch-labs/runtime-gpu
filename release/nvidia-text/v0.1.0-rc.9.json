@@ -11,21 +11,23 @@
   "how": "Every maximal run of 6 or more words, as lowercase letters and digits, that matches one of 67 NVIDIA documentation pages (in pages) fetched on 2027-01-02.",
   "runs_1_476": "Numba 0.68.1's package and numba-runtime.py, measured in rc.8 on 2027-01-02. rc.9 builds the same bytes of both; the CI build compares every built file with release/assets.json.",
   "runs_477_4290": "Every other served and offline-archive file, measured on 2027-01-02: rc.8's files checked against rc.9's SHA256SUMS, with the version-stamped modules and frame.html made for rc.9. OFFLINE.md and start.html, as made for rc.9, were measured again: start.html holds the one run listed, OFFLINE.md none. linux/gpu.h, timeline.py and licences/numba-docstrings.txt are measured as they are at this commit; the notice file now holds 25 runs, 4291-4298 among them.",
-  "start_lines": "line is where that run starts. The measurement searched the copy's source for the run's words; where they stand more than once in a file, the place whose surrounding words match the served text is taken, and for a .pyc string the place inside that string's code object. start_marks lists runs by n, single or as [first, last]. same_place: several runs in the served file come from one place in the source. alike: by the number of places in the file where the same words stand with the same surrounding words, so the served order decides which is this run's. by_numbers: the source search matched these runs' number lists to a file by their numbers alone, with no matching words around them, so the file and line are in the served file.",
+  "runs_4299_4336": "licences/linux/numba.txt and licences/linux/numba-docstrings.txt have the bytes of licences/numba.txt and licences/numba-docstrings.txt, for the simulator for Linux. Their runs are those of the two files (copy_of), and the measurement's tool, run on them against the same 67 pages, gave the same runs.",
+  "start_lines": "line is where that run starts. The measurement searched the copy's source for the run's words; where they stand more than once in a file, the place whose surrounding words match the served text is taken, and for a .pyc string the place inside that string's code object. start_marks lists runs by n, single or as [first, last]. same_place: several runs in the served file come from one place in the source. alike: by the number of places in the file where the same words stand with the same surrounding words, so the served order decides which is this run's. by_numbers: the source search matched these runs' number lists to a file by their numbers alone, with no matching words around them, so the file and line are in the served file. tools/release/lc29_record.py finds these starts from listed.json, the served files and the source archives.",
   "built_page": "index.html is made by the release and names its commit, so its SHA-256 is known only after the build. The page made as the release makes it, with this commit's components and notice files, was measured against the same 67 pages with the measurement's tool: no run of 6 or more words, and none in frame.html or OFFLINE.md. Built files and source files were rc.8's; they change only sizes and SHA-256s on the page."
  },
  "totals": {
-  "runs_listed": 2174,
-  "covered": 1520,
-  "licence_text": 221,
+  "runs_listed": 2212,
+  "covered": 1539,
+  "licence_text": 239,
   "owner_decision": 433,
   "counted_list": 253,
   "counted_unbroken": 1864,
   "notice_in_numba.txt": 967,
-  "notice_in_numba-docstrings.txt": 553,
+  "notice_in_numba-docstrings.txt": 572,
   "fallback_F1": 12,
   "reworded_before_release": 7,
-  "runs_in_all": 4291
+  "runs_in_all": 4329,
+  "pending": 1
  },
  "decisions": {
   "D1": {
@@ -64,7 +66,8 @@
   "D2.5": "Decision D2, item 5, factual technical phrases (C). GPGPU-Sim's descriptions of a device attribute and a launch limit, and LLVM NVPTX diagnostics naming the PTX ISA version of a feature. Accepted as factual technical phrases.",
   "D2.6": "Decision D2, item 6, code strings the tool does not count (A, other). Code, not prose: LLVM IR type and constant lists, array printouts in NumPy docstring examples and a C parameter list. Accepted as code strings.",
   "N1": "licences/numba.txt",
-  "N2": "licences/numba-docstrings.txt"
+  "N2": "licences/numba-docstrings.txt",
+  "P": "Pending: no decision names this run yet. The owner decides it before the release."
  },
  "sorting": {
   "repository": "snowch-labs/course-and-lab-shared",
@@ -121,6 +124,8 @@
   {"file": "licences/linux/flex.txt", "sha256": "3370d707950f76e1812a0b7258e1c21e9126ed732a5906ac79beae3084379010", "size": 444},
   {"file": "licences/linux/gcc-and-glibc.txt", "sha256": "d7c65f59f14ede5b40f0e0656d456588f16268c4e09612006e02dbbf2fce062d", "size": 16746},
   {"file": "licences/linux/gpgpu-sim.txt", "sha256": "8a3d909ce375466c6a52a9b164581c075628d63431171934df39f4efebb7ee15", "size": 25473, "counts": {"runs": 20, "licence_text": 20}},
+  {"file": "licences/linux/numba-docstrings.txt", "sha256": "4264f71587add7237e76e43e25ad37c453982599e447baf44aa81164cd0dd624", "size": 31253, "counts": {"runs": 25, "covered": 19, "licence_text": 6}},
+  {"file": "licences/linux/numba.txt", "sha256": "0caf306a504b12e8e60f8aeef78d98d7d18828242eff0e5c149cd7f9a725de9b", "size": 33692, "counts": {"runs": 13, "licence_text": 12, "pending": 1}},
   {"file": "licences/linux/zlib.txt", "sha256": "d250dbb33a9fe1f9475fa4ef84bd46fa964a64b85fec9bbd3afc6ec6ef4d2e5c", "size": 1238},
   {"file": "licences/llvm.txt", "sha256": "de3db04e05cbe84371fabaa8a41dc4c2eb842ff716538f3591fba402ba9c26d9", "size": 62717, "counts": {"runs": 27, "licence_text": 26, "decided": 1}},
   {"file": "licences/llvmlite.txt", "sha256": "59df26c56afb3e6bb9209ff5409d4711a1491bb1846d444aaed357bd77820214", "size": 14343, "counts": {"runs": 4, "licence_text": 4}},
@@ -354,7 +359,7 @@
    "project": "runtime-gpu",
    "version": "v0.1.0-rc.9",
    "source_archive": {"file": "runtime-gpu-source.tar.gz", "sha256": "made by the release from the release commit; the release's SHA256SUMS gives it"},
-   "shipped_in": ["index.html", "licences/MPL-2.0.txt", "licences/bzip2.txt", "licences/cpython.txt", "licences/emscripten-3.1.58.txt", "licences/emscripten-4.0.20.txt", "licences/gpgpu-sim.txt", "licences/libm.txt", "licences/linux/GPL-3.0.txt", "licences/linux/LGPL-2.1.txt", "licences/linux/gpgpu-sim.txt", "licences/llvm.txt", "licences/llvmlite.txt", "licences/numba-docstrings.txt", "licences/numba.txt", "licences/numpy.txt", "linux/gpu.h", "numba-runtime.py", "offline archive: start.html", "timeline.py"],
+   "shipped_in": ["index.html", "licences/MPL-2.0.txt", "licences/bzip2.txt", "licences/cpython.txt", "licences/emscripten-3.1.58.txt", "licences/emscripten-4.0.20.txt", "licences/gpgpu-sim.txt", "licences/libm.txt", "licences/linux/GPL-3.0.txt", "licences/linux/LGPL-2.1.txt", "licences/linux/gpgpu-sim.txt", "licences/linux/numba-docstrings.txt", "licences/linux/numba.txt", "licences/llvm.txt", "licences/llvmlite.txt", "licences/numba-docstrings.txt", "licences/numba.txt", "licences/numpy.txt", "linux/gpu.h", "numba-runtime.py", "offline archive: start.html", "timeline.py"],
    "files": [
 ["F40", "licences/MPL-2.0.txt", "3e0957ebc3e9594323d897ccfb3b9b94bf56c742a6cad94ec3ad2950411be3d3", null, "B3"],
 ["F41", "licences/bzip2.txt", "1fc3d3bc24e887cc0266d456360061bbc65dc50895434eb3b07558eb59c5802d", null, "B3"],
@@ -366,6 +371,8 @@
 ["F47", "licences/linux/GPL-3.0.txt", "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986", null, "B3"],
 ["F48", "licences/linux/LGPL-2.1.txt", "592987e8510228d546540b84a22444bde98e48d03078d3b2eefcd889bec5ce8c", null, "B3"],
 ["F49", "licences/linux/gpgpu-sim.txt", "8a3d909ce375466c6a52a9b164581c075628d63431171934df39f4efebb7ee15", null, "B3"],
+["F261", "licences/linux/numba-docstrings.txt", "4264f71587add7237e76e43e25ad37c453982599e447baf44aa81164cd0dd624", null, "B3"],
+["F260", "licences/linux/numba.txt", "0caf306a504b12e8e60f8aeef78d98d7d18828242eff0e5c149cd7f9a725de9b", null, "B3"],
 ["F50", "licences/llvm.txt", "de3db04e05cbe84371fabaa8a41dc4c2eb842ff716538f3591fba402ba9c26d9", null, "B3"],
 ["F51", "licences/llvmlite.txt", "59df26c56afb3e6bb9209ff5409d4711a1491bb1846d444aaed357bd77820214", null, "B3"],
 ["F52", "licences/numba-docstrings.txt", "4264f71587add7237e76e43e25ad37c453982599e447baf44aa81164cd0dd624", null, "B3"],
@@ -663,14 +670,15 @@
    {"n": 4282, "words": 6, "file": "runtime/python/timeline.py", "line": 501, "page": "P2", "section": "3.2.8.7.7.2", "served_file": "timeline.py", "now_sha256": "7218c6d4c9881c3ac795968c5c24adf1e09b09db8bc0db970460420b945f3fe3"}
   ]
  },
- "runs_fields": "Each run is a row: n, words, file, line, place, answer, covered_by, notice, and a last object with any of offset, found_in, same_words_as, overlaps and fallback. n: the run's number in the measurement. words: its length. file: an id in copies (the file in the copy's source archive; line is where the run starts there, or [line, word] when other listed runs of the same length and place start in that line), or an id in served_ids, a served file's name, when the run has no source line (line is then in the served file, or offset gives its byte in a binary). place: the NVIDIA page and section it matches, in places and pages. answer: in answers. covered_by: the covering file, in covering_files. notice: the notice file, in answers, that carries the covering file's NVIDIA copyright line and licence text. found_in: where it was found when the notice is not carried or the licence is not listed. same_words_as: the Numba runs with the same words. overlaps: runs that share words with it. fallback: in fallbacks. A decision answer names a decision in decisions. Counted runs are not listed one by one: per_file gives their counts.",
+ "runs_fields": "Each run is a row: n, words, file, line, place, answer, covered_by, notice, and a last object with any of offset, found_in, same_words_as, overlaps, fallback and copy_of. n: the run's number in the measurement. words: its length. file: an id in copies (the file in the copy's source archive; line is where the run starts there, or [line, word] when other listed runs of the same length and place start in that line), or an id in served_ids, a served file's name, when the run has no source line (line is then in the served file, or offset gives its byte in a binary). place: the NVIDIA page and section it matches, in places and pages. answer: in answers. covered_by: the covering file, in covering_files. notice: the notice file, in answers, that carries the covering file's NVIDIA copyright line and licence text. found_in: where it was found when the notice is not carried or the licence is not listed. same_words_as: the Numba runs with the same words. overlaps: runs that share words with it. fallback: in fallbacks. copy_of: the run of the same place in a served file with the same bytes. A decision answer names a decision in decisions. Counted runs are not listed one by one: per_file gives their counts.",
  "served_ids": {
   "S1": "libm-nvptx.json",
   "S2": "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl",
-  "S3": "nvptx.wasm"
+  "S3": "nvptx.wasm",
+  "S4": "pyodide.asm.js"
  },
  "start_marks": {
-  "same_place": [[494, 495], [518, 519], [542, 543], [566, 567], [590, 591], [798, 807], [819, 823], [1087, 1096], [1106, 1109], [1182, 1186], 1261, 1633, 1910, 1912, [1915, 1923], [1925, 1930], 1934, 1936, 1938, 1941, 1943, [1945, 1946], 1948, 1950, [1952, 1956], [3663, 3664], [3666, 3667], [3669, 3670], [3687, 3688], [3696, 3697], [4007, 4008], 4029, [4034, 4036], [4045, 4046], [4055, 4074], [4098, 4119], [4121, 4123], [4125, 4127], [4130, 4132], 4203, 4229, [4272, 4281]],
+  "same_place": [[494, 495], [518, 519], [542, 543], [566, 567], [590, 591], [798, 807], [819, 823], [1087, 1096], [1106, 1109], [1182, 1186], 1261, 1633, 1910, 1912, [1915, 1923], [1925, 1930], 1934, 1936, 1938, 1941, 1943, [1945, 1946], 1948, 1950, [1952, 1956], [3663, 3664], [3666, 3667], [3669, 3670], [3687, 3688], [3696, 3697], 4029, [4034, 4035], [4045, 4046], [4055, 4074], [4098, 4119], [4121, 4123], [4125, 4127], [4130, 4132], 4203, 4229, [4272, 4281]],
   "alike": {
    "2": [1947, [3662, 3665], 3687, 3698, [4030, 4034], 4039, [4098, 4127], 4134, 4137, 4142],
    "3": [1922, 1946, 4038, 4053],
@@ -679,7 +687,7 @@
 [4139, 4140]
    ],
    "7": [4132],
-   "8": [4036, 4130, 4143],
+   "8": [4130, 4143],
    "9": [
 [814, 823]
    ],
@@ -688,15 +696,7 @@
 [808, 813]
    ]
   },
-  "by_numbers": [
-[488, 493],
-[496, 517],
-[520, 541],
-[544, 565],
-[568, 589],
-[592, 797],
-[824, 850]
-  ]
+  "by_numbers": [[488, 493], [496, 517], [520, 541], [544, 565], [568, 589], [592, 797], [824, 850], [4007, 4008], 4036]
  },
  "build_changes": {
   "B1": "none: copied into the package unchanged",
@@ -2864,8 +2864,8 @@
 [3863,8,"F59",18,"X12","C","C11","N1"],
 [3912,6,"F62",142,"X170","C","C27","N1"],
 [4006,6,"F143",49,"X182","D2.1"],
-[4007,6,"F252",[135,2],"X90","C","C44","N2"],
-[4008,6,"F252",[135,2],"X90","C","C44","N2"],
+[4007,6,"S4",[10,46216],"X90","C","C44","N2"],
+[4008,6,"S4",[10,47013],"X90","C","C44","N2"],
 [4029,10,"F254",[3,26],"X88","C","C34","N2"],
 [4030,10,"F254",[3,27],"X88","C","C34","N2"],
 [4031,10,"F254",[3,28],"X88","C","C34","N2"],
@@ -2873,7 +2873,7 @@
 [4033,10,"F254",[3,30],"X88","C","C34","N2"],
 [4034,10,"F254",[3,31],"X88","C","C34","N2"],
 [4035,10,"F254",[3,31],"X88","C","C34","N2"],
-[4036,8,"F254",[3,26],"X88","C","C31","N2"],
+[4036,8,"S4",10,"X88","C","C31","N2"],
 [4037,6,"F257",134,"X183","D2.1"],
 [4038,6,"F60",754,"X11","D2.1"],
 [4039,6,"F61",867,"X107","D2.1"],
@@ -3109,6 +3109,44 @@
 [4295,6,"F52",409,"X92","C","C37","N2"],
 [4296,6,"F52",418,"X92","C","C37","N2"],
 [4297,6,"F52",427,"X92","C","C37","N2"],
-[4298,6,"F52",436,"X92","C","C37","N2"]
+[4298,6,"F52",436,"X92","C","C37","N2"],
+[4299,7,"F260",23,"X1","L","C1",null,{"copy_of":1049}],
+[4300,7,"F260",106,"X1","L","C1",null,{"copy_of":1050}],
+[4301,7,"F260",480,"X1","L","C1",null,{"copy_of":1051}],
+[4302,7,"F260",523,"X1","L","C1",null,{"copy_of":1052}],
+[4303,7,"F260",599,"X1","L","C1",null,{"copy_of":1053}],
+[4304,7,"F260",651,"X1","L","C1",null,{"copy_of":1054}],
+[4305,6,"F260",31,"X1","L","C1",null,{"copy_of":1055}],
+[4306,6,"F260",114,"X1","L","C1",null,{"copy_of":1056}],
+[4307,6,"F260",488,"X1","L","C1",null,{"copy_of":1057}],
+[4308,6,"F260",531,"X1","L","C1",null,{"copy_of":1058}],
+[4309,6,"F260",607,"X1","L","C1",null,{"copy_of":1059}],
+[4310,6,"F260",659,"X1","L","C1",null,{"copy_of":1060}],
+[4311,6,"F260",539,"X2","P",null,null,{"same_words_as":[9],"copy_of":1061}],
+[4312,7,"F261",11,"X92","C","C35","N2",{"copy_of":1032}],
+[4313,6,"F261",57,"X92","C","C37","N2",{"copy_of":1033}],
+[4314,6,"F261",300,"X92","C","C37","N2",{"copy_of":1034}],
+[4315,6,"F261",309,"X92","C","C37","N2",{"copy_of":1035}],
+[4316,6,"F261",319,"X92","C","C37","N2",{"copy_of":1036}],
+[4317,6,"F261",328,"X92","C","C37","N2",{"copy_of":1037}],
+[4318,6,"F261",346,"X92","C","C37","N2",{"copy_of":1038}],
+[4319,6,"F261",355,"X92","C","C37","N2",{"copy_of":1039}],
+[4320,6,"F261",364,"X92","C","C37","N2",{"copy_of":1040}],
+[4321,7,"F261",30,"X1","L","C1",null,{"copy_of":1041}],
+[4322,7,"F261",284,"X1","L","C1",null,{"copy_of":1042}],
+[4323,6,"F261",37,"X1","L","C1",null,{"copy_of":1043}],
+[4324,6,"F261",292,"X1","L","C1",null,{"copy_of":1044}],
+[4325,6,"F261",42,"X38","C","C36","N2",{"copy_of":1045}],
+[4326,6,"F261",168,"X58","L",null,null,{"copy_of":1046}],
+[4327,9,"F261",221,"X1","L",null,null,{"copy_of":1047}],
+[4328,7,"F261",337,"X93","C","C38","N2",{"copy_of":1048}],
+[4329,6,"F261",373,"X92","C","C37","N2",{"copy_of":4291}],
+[4330,6,"F261",382,"X92","C","C37","N2",{"copy_of":4292}],
+[4331,7,"F261",391,"X93","C","C38","N2",{"copy_of":4293}],
+[4332,6,"F261",400,"X92","C","C37","N2",{"copy_of":4294}],
+[4333,6,"F261",409,"X92","C","C37","N2",{"copy_of":4295}],
+[4334,6,"F261",418,"X92","C","C37","N2",{"copy_of":4296}],
+[4335,6,"F261",427,"X92","C","C37","N2",{"copy_of":4297}],
+[4336,6,"F261",436,"X92","C","C37","N2",{"copy_of":4298}]
  ]
 }

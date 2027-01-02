@@ -145,7 +145,8 @@ class Record(unittest.TestCase):
             if r['answer'] == 'C' or r.get('covered_by'):
                 self.assertIn(r.get('covered_by'), REC['covering_files'], r['n'])
             if r['answer'] not in ('C', 'L'):
-                self.assertIn(r['answer'][:2], REC['decisions'], r['n'])
+                # P: pending. No decision names the run yet, and the record says so in its totals.
+                self.assertTrue(r['answer'][:2] in REC['decisions'] or r['answer'] == 'P', r['n'])
             self.assertEqual(r['notice'] is not None, r['answer'] == 'C', r['n'])
             if r.get('found_in'):
                 self.assertIn(r['found_in'], REC['covering_files'])
@@ -165,7 +166,9 @@ class Record(unittest.TestCase):
         self.assertEqual(len({r['n'] for r in RUNS}), len(RUNS))
         self.assertEqual(t['covered'], answers['C'])
         self.assertEqual(t['licence_text'], answers['L'])
-        self.assertEqual(t['owner_decision'], len(RUNS) - answers['C'] - answers['L'])
+        self.assertEqual(t['owner_decision'], len(RUNS) - answers['C'] - answers['L'] - answers['P'])
+        self.assertEqual(t.get('pending', 0), answers['P'])
+        self.assertEqual('P' in REC['answers'], answers['P'] > 0)
         self.assertEqual(t['notice_in_numba.txt'], notices['licences/numba.txt'])
         self.assertEqual(t['notice_in_numba-docstrings.txt'], notices['licences/numba-docstrings.txt'])
         self.assertEqual(t['counted_list'], sum(e['list'] for e in REC['per_file']['files']))
@@ -178,7 +181,8 @@ class Record(unittest.TestCase):
             for k, v in e.get('counts', {}).items():
                 per[k] += v
         self.assertEqual(per['runs'], t['runs_in_all'])
-        self.assertEqual((per['covered'], per['licence_text'], per['decided']), (t['covered'], t['licence_text'], t['owner_decision']))
+        self.assertEqual((per['covered'], per['licence_text'], per['decided'], per['pending']),
+                         (t['covered'], t['licence_text'], t['owner_decision'], t.get('pending', 0)))
 
     def test_the_counted_runs_are_where_the_counts_say(self):
         rows = collections.Counter()

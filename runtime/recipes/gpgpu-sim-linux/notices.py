@@ -9,6 +9,8 @@ DOWNLOADS holds the archives of runtime/sources.json, WORKDIR is where build.sh 
 made by tools/licences.py, as for the WebAssembly build, with the names of the files changed. New is
 gcc-and-glibc.txt, the pieces of GCC and glibc that the compiler puts into every shared library,
 flex.txt, the two GNU licences, which are those of Debian, and our own MIT-0.txt and MIT.txt.
+numba.txt and numba-docstrings.txt are copies of those in licences/: some strings in the library match
+NVIDIA's documentation, and those two files carry the notices that cover them (LC-29's record).
 """
 from pathlib import Path
 import sys
@@ -95,6 +97,8 @@ def make(downloads, work):
         out[name] = (debian/'usr/share/common-licenses'/file).read_text().replace('\f', '')
     out['MIT-0.txt'] = (Path(__file__).resolve().parent/'programs'/'MIT-0.txt').read_text()
     out['MIT.txt'] = (ROOT/'LICENSE').read_text()
+    for name in ('numba.txt', 'numba-docstrings.txt'):
+        out[name] = (ROOT/'licences'/name).read_text()
     text = (debian/'usr/share/doc/libgcc-12-dev/copyright').read_text()
     start = text.index('GCC RUNTIME LIBRARY EXCEPTION')
     last = 'requirements of the license of GCC.'

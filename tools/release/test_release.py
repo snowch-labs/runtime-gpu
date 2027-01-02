@@ -100,11 +100,8 @@ class RealPolicy(unittest.TestCase):
         _, _, names, rows, kinds = self.rows()
         mine = [c for c in rows if any(f.startswith('linux/') for f in c['files'])]
         self.assertTrue(all(c['name'].startswith('linux-') and all(f.startswith('linux/') for f in c['files']) for c in mine))
-        # Whoever takes linux/ and licences/linux/, has every notice, apart from the two notice files that
-        # the NVIDIA text record names for runs in linux/libsimulated-gpu.so (LC-29). Those must be taken too.
-        nvidia = {'licences/numba.txt', 'licences/numba-docstrings.txt'}
-        self.assertEqual({n for c in mine for n in c['notices']}, {n for n in names if n.startswith('licences/linux/')} | nvidia)
-        self.assertEqual([c['name'] for c in mine if nvidia & set(c['notices'])], ['linux-gpgpu-sim'])
+        # Whoever takes linux/ and licences/linux/, has every notice.
+        self.assertEqual({n for c in mine for n in c['notices']}, {n for n in names if n.startswith('licences/linux/')})
         self.assertIn('gcc-and-glibc-debian-source.tar', {s for c in mine for s in c['source']})
         # A saved copy of Python's files holds these notices too.
         self.assertTrue(all(f.startswith('linux/') for f in offline_files.SETS['linux']['files']))
