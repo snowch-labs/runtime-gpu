@@ -1,0 +1,1124 @@
+{
+ "about": "The record of text matching NVIDIA's documentation in runtime-gpu v0.1.0-rc.9, in the form of the DRAFT rule LC-29 of course-and-lab-shared. LC-29 is not approved: this file is kept or dropped by the owner's decision on it. It is technical evidence, not a legal opinion. It never quotes a run.",
+ "version": "v0.1.0-rc.9",
+ "covers": "The files that a learner's browser receives or that the offline archive holds, apart from the source archives that the release offers as the source of what it ships.",
+ "measured": {
+  "on": "runtime-gpu v0.1.0-rc.8, on 2027-01-02, against 67 NVIDIA documentation pages fetched that day",
+  "why_it_holds_for_this_version": "v0.1.0-rc.9 changes no built file of v0.1.0-rc.8: release/assets.json is the same, and the CI build's compare step checks the bytes. So Numba's package and numba-runtime.py, where every run is, have rc.8's bytes. rc.9 adds only notice files and the pages that name the version, which hold no run.",
+  "what": "Every maximal run of 6 or more words in the strings of the compiled Numba files, in the two licence files of Numba's package, in the 12 .so files and in numba-runtime.py. None is in the .so files."
+ },
+ "totals": {
+  "runs": 476,
+  "covered": 430,
+  "not_found": 46,
+  "licence_text": 12,
+  "notice_in_numba.txt": 397,
+  "notice_in_numba-docstrings.txt": 21
+ },
+ "decision": {
+  "url": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348",
+  "date": "2027-01-02",
+  "groups": {
+   "a": "code strings, accepted",
+   "b": "everyday phrases, accepted",
+   "d": "Numba's LICENSES.third-party line 501, accepted; Numba's notice is kept whole"
+  },
+  "scope": "Numba 0.68.1 with these SHA-256s, and runtime-gpu numba-runtime.py with its SHA-256. It does not carry over to another version of either."
+ },
+ "answers": {
+  "covered, notice carried": "Found word for word in the covering file, a documentation file of an NVIDIA repository under a listed open licence. The copy carries that file's NVIDIA copyright line and licence text in the notice file named.",
+  "licence text": "The words of a listed open licence, shipped whole as the licence or notice of its part (LC-28's licence-text sentence). The covering file is given for the record only.",
+  "owner's decision (a)": "Not found. The owner accepted it in the decision, group (a): code strings.",
+  "owner's decision (b)": "Not found. The owner accepted it in the decision, group (b): everyday phrases.",
+  "owner's decision (d)": "Not found. The owner accepted it in the decision, group (d)."
+ },
+ "pages": {
+  "P1": {
+   "title": "CUDA C++ Best Practices Guide",
+   "url": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+  },
+  "P2": {
+   "title": "CUDA C++ Programming Guide 12.4 (archive)",
+   "url": "https://docs.nvidia.com/cuda/archive/12.4.0/cuda-c-programming-guide/index.html"
+  },
+  "P3": {
+   "title": "CUDA Driver API EXEC",
+   "url": "https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__EXEC.html"
+  },
+  "P4": {
+   "title": "PTX ISA 8.4 (archive 12.4.0)",
+   "url": "https://docs.nvidia.com/cuda/archive/12.4.0/parallel-thread-execution/index.html"
+  },
+  "P5": {
+   "title": "NVRTC User Guide",
+   "url": "https://docs.nvidia.com/cuda/nvrtc/index.html"
+  },
+  "P6": {
+   "title": "CUDA Driver API UNIFIED",
+   "url": "https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__UNIFIED.html"
+  },
+  "P7": {
+   "title": "CUDA C Programming Guide 10.2 (archive)",
+   "url": "https://docs.nvidia.com/cuda/archive/10.2/cuda-c-programming-guide/index.html"
+  },
+  "P8": {
+   "title": "CUDA Math API DOUBLE",
+   "url": "https://docs.nvidia.com/cuda/cuda-math-api/cuda_math_api/group__CUDA__MATH__DOUBLE.html"
+  },
+  "P9": {
+   "title": "CUDA Programming Guide 13.x, writing-cuda-kernels",
+   "url": "https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html"
+  },
+  "P10": {
+   "title": "CUDA Math API INTRINSIC__DOUBLE",
+   "url": "https://docs.nvidia.com/cuda/cuda-math-api/cuda_math_api/group__CUDA__MATH__INTRINSIC__DOUBLE.html"
+  },
+  "P11": {
+   "title": "CUDA Driver API MEM",
+   "url": "https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__MEM.html"
+  },
+  "P12": {
+   "title": "CUDA Runtime API EXECUTION",
+   "url": "https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART__EXECUTION.html"
+  },
+  "P13": {
+   "title": "CUDA Driver API OCCUPANCY",
+   "url": "https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__OCCUPANCY.html"
+  },
+  "P14": {
+   "title": "CUDA Driver API CTX",
+   "url": "https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__CTX.html"
+  },
+  "P15": {
+   "title": "CUDA Driver API STREAM",
+   "url": "https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__STREAM.html"
+  },
+  "P16": {
+   "title": "CUDA Programming Guide 13.x, asynchronous-execution",
+   "url": "https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/asynchronous-execution.html"
+  },
+  "P17": {
+   "title": "CUDA Driver API LIBRARY",
+   "url": "https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__LIBRARY.html"
+  },
+  "P18": {
+   "title": "CUDA Driver API EVENT",
+   "url": "https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__EVENT.html"
+  },
+  "P19": {
+   "title": "libNVVM API",
+   "url": "https://docs.nvidia.com/cuda/libnvvm-api/index.html"
+  },
+  "P20": {
+   "title": "NVVM IR Specification",
+   "url": "https://docs.nvidia.com/cuda/nvvm-ir-spec/index.html"
+  },
+  "P21": {
+   "title": "CUDA Runtime API DEVICE",
+   "url": "https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART__DEVICE.html"
+  },
+  "P22": {
+   "title": "CUDA Driver API TYPES",
+   "url": "https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__TYPES.html"
+  },
+  "P23": {
+   "title": "CUDA Programming Guide 13.x, cpp-language-extensions",
+   "url": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/cpp-language-extensions.html"
+  },
+  "P24": {
+   "title": "CUDA Driver API DEVICE",
+   "url": "https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__DEVICE.html"
+  },
+  "P25": {
+   "title": "CUDA Math API INTRINSIC__INT",
+   "url": "https://docs.nvidia.com/cuda/cuda-math-api/cuda_math_api/group__CUDA__MATH__INTRINSIC__INT.html"
+  },
+  "P26": {
+   "title": "CUDA Math API HALF2__FUNCTIONS",
+   "url": "https://docs.nvidia.com/cuda/cuda-math-api/cuda_math_api/group__CUDA__MATH____HALF2__FUNCTIONS.html"
+  },
+  "P27": {
+   "title": "libdevice User's Guide, functions",
+   "url": "https://docs.nvidia.com/cuda/libdevice-users-guide/libdevice_users_guide/functions.html"
+  },
+  "P28": {
+   "title": "CUDA Math API HALF__FUNCTIONS",
+   "url": "https://docs.nvidia.com/cuda/cuda-math-api/cuda_math_api/group__CUDA__MATH____HALF__FUNCTIONS.html"
+  },
+  "P29": {
+   "title": "PTX ISA (current)",
+   "url": "https://docs.nvidia.com/cuda/parallel-thread-execution/index.html"
+  },
+  "P30": {
+   "title": "CUDA Programming Guide 13.x, programming-model",
+   "url": "https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/programming-model.html"
+  },
+  "P31": {
+   "title": "CUDA Programming Guide 13.x, cooperative-groups",
+   "url": "https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cooperative-groups.html"
+  }
+ },
+ "covering_files": {
+  "C1": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.30.4",
+   "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+   "path": "numba_cuda/numba/cuda/cloudpickle/cloudpickle.py",
+   "sha256": "a39ea8676cc643b2ee9672e456c67a3b05e812889d5a5bc25062b312f15d5a8c",
+   "licence": "own header: SPDX BSD-2-Clause, NVIDIA named"
+  },
+  "C2": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.30.4",
+   "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+   "path": "numba_cuda/numba/cuda/core/analysis.py",
+   "sha256": "26d7ea86d586473db0a9d29543b5ad86318b573e7e1bcfc7dfea250e1891a1bb",
+   "licence": "own header: SPDX BSD-2-Clause, NVIDIA named"
+  },
+  "C3": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.30.4",
+   "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+   "path": "numba_cuda/numba/cuda/core/base.py",
+   "sha256": "a0a1bc7c6425a90cfbe2c7f34325dbf34490a5b9ceda4df2a8b11833caaf0e89",
+   "licence": "own header: SPDX BSD-2-Clause, NVIDIA named"
+  },
+  "C4": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/core/callconv.py",
+   "sha256": "6adf1f08c08b224cbe06aa8c9a7184c10d4378a22d79e37b456471cbba73caa1",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C5": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.30.4",
+   "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+   "path": "numba_cuda/numba/cuda/core/ir_utils.py",
+   "sha256": "b14d3ff91757119909529af5c97ee93c2f31c986d2b1c1ce58c78e17c6a2d189",
+   "licence": "own header: SPDX BSD-2-Clause, NVIDIA named"
+  },
+  "C6": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.30.4",
+   "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+   "path": "numba_cuda/numba/cuda/memory_management/nrt_context.py",
+   "sha256": "4c5196834967d69740b4a3f7b2ff4370e0c0100413167a226225934e95fd369d",
+   "licence": "own header: SPDX BSD-2-Clause, NVIDIA named"
+  },
+  "C7": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/tests/doc_examples/test_matmul.py",
+   "sha256": "36b9443afb51d790eaac6705ad030d266bb6470ed2950b730c50b1403217e9ae",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C8": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.30.4",
+   "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+   "path": "numba_cuda/numba/cuda/typing/npydecl.py",
+   "sha256": "1e73a2f63db3fce1197ea84935d923ed106879338e22a74618952f89eaf262c8",
+   "licence": "own header: SPDX BSD-2-Clause, NVIDIA named"
+  },
+  "C9": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/typing/templates.py",
+   "sha256": "79aa367abc48fd4ae9672a215dfc9f924d323dc007aba0fbd7f0466167857f12",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C10": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.30.4",
+   "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+   "path": "numba_cuda/numba/cuda/core/unsafe/refcount.py",
+   "sha256": "57e11fea2bb16f4d24991438aa6a8eb671b1efd3dc5cb416605a4503b7fe70ce",
+   "licence": "own header: SPDX BSD-2-Clause, NVIDIA named"
+  },
+  "C11": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/cudadrv/devicearray.py",
+   "sha256": "602d740358dc079e00fb23ee1c270b3d591baf0a97ed7e42edfeb289088491d7",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C12": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.30.4",
+   "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+   "path": "numba_cuda/numba/cuda/cpython/numbers.py",
+   "sha256": "89b0099658f631b7fe4475b2f9e7fb8318b61d5a185029488f7f8b926ecf26f1",
+   "licence": "own header: SPDX BSD-2-Clause, NVIDIA named"
+  },
+  "C13": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "docs/source/reference/types.rst",
+   "sha256": "b533f68f00d0727024066b0338d674ea2a678d04dc177f5b4ea70e502d8f9b09",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C14": {
+   "repository": "NVIDIA/cutlass",
+   "tag": "HEAD",
+   "commit": "c01754ffdfe8dfb16b5e26b73ffea8028f687a55",
+   "path": "media/docs/cutlass_compiler/cute_dialect.rst",
+   "sha256": "1bbf91198d645a20ffb62db71a97b1dcf7a2717b2e3dda7084f43fe8a64666f3",
+   "licence": "no own header; repository LICENSE.txt (SHA-256 4487183416eb822a8c564d45fa2b20c78cb338687eeb8b5b896224efe19df68d): BSD-3-Clause, names NVIDIA CORPORATION & AFFILIATES (2017-2026); the EULA in the repository covers the CUTLASS DSLs"
+  },
+  "C15": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/api.py",
+   "sha256": "698ea5197cc221f86955b1f0f84488cf656c01dfe942f94561894631c4c64230",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C16": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/cudadrv/driver.py",
+   "sha256": "e00bb354430a120de27e9fb2f24391613fb1536a393b14820284eba4e9b6b5d0",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C17": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "docs/source/reference/envvars.rst",
+   "sha256": "4eee0b2b615efd876b5dcb3c5fda78dfafd972f306b42b52e875fe673e5f95f0",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C18": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/cudadrv/nvvm.py",
+   "sha256": "789c49855e1877f335ed689be55a3ff0834e889c62ddac9ce9600877ff2fa336",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C19": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/decorators.py",
+   "sha256": "13c6f5f854b998d151b0bcc2be5041318aad5f2eff3e215773bb3d24f50ddc62",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C20": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/dispatcher.py",
+   "sha256": "4476bd4df9c856290e7ed578c981a338172c7e6da2264bf736d11cedef5f676c",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C21": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/intrinsics.py",
+   "sha256": "9efa0afb2460198c97dbcfce5e76a823ce7d4a3ff67e6ae187311aa993daa31e",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C22": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/kernels/reduction.py",
+   "sha256": "46c56e6e0f2e36e9b1371a3d1c19455420e2700f8a64ab24b0a21dd24b604326",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C23": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/libdevice.py",
+   "sha256": "8ce78dae3b3a2b4f25bfb3fa78434b21550c3fe589451f3a6bb1dca35cb507de",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C24": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/cudadrv/drvapi.py",
+   "sha256": "3a78d85a79b2f199527d8a2e873c982295be009df1d581e3df661c058db17ade",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C25": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/random.py",
+   "sha256": "577d0a685764b83ca3c683f5e1ac33f8a918de54485ea219bae1f6ed4a2d20d1",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C26": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/simulator/cudadrv/devices.py",
+   "sha256": "ee4ab45eece58057993e5622165d6c9841264740428a06a592df82383b1f3c2a",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C27": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "numba_cuda/numba/cuda/stubs.py",
+   "sha256": "3550e81f7219487f20029b1386fbcb26ac755a20b06726898fbdeca9e3cee386",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C28": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.17.0",
+   "commit": "9c539cc08922ef8e1e89ed3f1673e02f1b84774f",
+   "path": "numba_cuda/numba/cuda/stubs.py",
+   "sha256": "24cb385e0f081e502ae4be9205859c60dcd77c918ceafd2564241a39be71f424",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C29": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.19.0",
+   "commit": "69f7918c4e68f30a077c3ac6191ea034df9cbc71",
+   "path": "docs/source/reference/kernel.rst",
+   "sha256": "2202eeb383ed7ff880265e7eabbf91a87fa1a45fa839e75b4878b6c5a872000e",
+   "licence": "no own header; repository LICENSE (SHA-256 78779813e5e30129b06f17ec3f90089a07f347066ead91aa1f57fa385c09e22a): BSD-2-Clause, names NVIDIA CORPORATION (2024) and Anaconda (2012)"
+  },
+  "C30": {
+   "repository": "NVIDIA/numba-cuda",
+   "tag": "v0.30.4",
+   "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+   "path": "numba_cuda/numba/cuda/np/ufunc/decorators.py",
+   "sha256": "bb823ac22e324b2c1c9ff65b9c1ee93a834b6bd83cc44471271c1b1b73a943f5",
+   "licence": "own header: SPDX BSD-2-Clause, NVIDIA named"
+  },
+  "C31": {
+   "repository": "NVIDIA/warp",
+   "tag": "HEAD",
+   "commit": "b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e",
+   "path": "docs/user_guide/differentiability.rst",
+   "sha256": "fced6a996d85a8985d13517be3b3eff5484868df5fc8109fd95fc8eebc421d59",
+   "licence": "no own header; repository LICENSE.md (SHA-256 47107323a174bfffeaffdc5b778152c3f9bdf66b2ecec4229542480d5937bcf9): Apache-2.0, names NVIDIA CORPORATION & AFFILIATES (2022)"
+  },
+  "C32": {
+   "repository": "NVIDIA/warp",
+   "tag": "HEAD",
+   "commit": "b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e",
+   "path": "docs/user_guide/interoperability/jax.rst",
+   "sha256": "ff05be316a957ff486538905e89175695ec03dc3e9a491d7340d3de03b499f78",
+   "licence": "no own header; repository LICENSE.md (SHA-256 47107323a174bfffeaffdc5b778152c3f9bdf66b2ecec4229542480d5937bcf9): Apache-2.0, names NVIDIA CORPORATION & AFFILIATES (2022)"
+  }
+ },
+ "copies": [
+  {
+   "project": "Numba",
+   "version": "0.68.1",
+   "source_archive": {
+    "file": "numba-0.68.1-files-removed.tar.gz",
+    "sha256": "4bcba2ca04cac3215be4fa1369858a6697b5e4623be5c80bd3b6b1c713c76239"
+   },
+   "shipped_in": "numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl",
+   "build_changes": "Each .py file is compiled to .pyc, which takes out comments and keeps docstrings and other strings. LICENSE and LICENSES.third-party are copied into the package's numba-0.68.1.dist-info/licenses/ unchanged. The build sets MACHINE_BITS in numba/core/config.py, which holds no run, and leaves out tests and other files that the notices page names.",
+   "files": [
+    {
+     "path": "LICENSE",
+     "sha256": "3a70e0a21cad03147246f6363d07bf76fae216c72779707f4ae5db06bcacf067",
+     "shipped_as": "numba-0.68.1.dist-info/licenses/LICENSE"
+    },
+    {
+     "path": "LICENSES.third-party",
+     "sha256": "fdc60ca21d827beb3835ffc6b7a99bda14a5cfcb379d0c82c05e3c1ff4a482f2",
+     "shipped_as": "numba-0.68.1.dist-info/licenses/LICENSES.third-party"
+    },
+    {
+     "path": "numba/cloudpickle/cloudpickle.py",
+     "sha256": "015e0c11a7025522f37d0bb595d73130ce5e81f4b705841e21466e15ec340a36",
+     "shipped_as": "numba/cloudpickle/cloudpickle.pyc"
+    },
+    {
+     "path": "numba/core/analysis.py",
+     "sha256": "04b7eefad8abb7c90411c7253dcc032f1d8eb2add9c31fa391cb77a91228cee1",
+     "shipped_as": "numba/core/analysis.pyc"
+    },
+    {
+     "path": "numba/core/base.py",
+     "sha256": "e888ff1a663dc27cce868b8bfa248caefaa836718b7aa57409663cbc7170bc6e",
+     "shipped_as": "numba/core/base.pyc"
+    },
+    {
+     "path": "numba/core/callconv.py",
+     "sha256": "df329882bb35bfeb71a64ae6f3f463ea39e9f66708c52df3abbcd806de3caaaa",
+     "shipped_as": "numba/core/callconv.pyc"
+    },
+    {
+     "path": "numba/core/ir_utils.py",
+     "sha256": "6deaf6b1d9401cc40b20a779f126f7c5e82d73b618c52c7c912ab396496d2ae5",
+     "shipped_as": "numba/core/ir_utils.pyc"
+    },
+    {
+     "path": "numba/core/runtime/context.py",
+     "sha256": "24ff340ee3ca593f4fd2ab176b2eae78762eaadbf80a1c9ec834416cc26ea8b0",
+     "shipped_as": "numba/core/runtime/context.pyc"
+    },
+    {
+     "path": "numba/core/types/misc.py",
+     "sha256": "35c9631557ab1f6b6f57ea369f4b96334779dd3a7dd56a770565e604f1a02129",
+     "shipped_as": "numba/core/types/misc.pyc"
+    },
+    {
+     "path": "numba/core/typing/npydecl.py",
+     "sha256": "b72dd1364cc181f53791cd8e9c14a90bdd4c1b5559780680819f2c0894f99deb",
+     "shipped_as": "numba/core/typing/npydecl.pyc"
+    },
+    {
+     "path": "numba/core/typing/templates.py",
+     "sha256": "e6a536e6f7f367eaf8a445206332e2a254ed9a0cf1c59fef1143f71e28a5dfad",
+     "shipped_as": "numba/core/typing/templates.pyc"
+    },
+    {
+     "path": "numba/core/unsafe/refcount.py",
+     "sha256": "858551b77030da26975ffaef0756b5b58316fbd62d162dc6e43bf1dd23769f7b",
+     "shipped_as": "numba/core/unsafe/refcount.pyc"
+    },
+    {
+     "path": "numba/core/withcontexts.py",
+     "sha256": "6350053b3e42a8f5d284539d37689158d1fd4205db0691d190a8bca02f6b31db",
+     "shipped_as": "numba/core/withcontexts.pyc"
+    },
+    {
+     "path": "numba/cpython/numbers.py",
+     "sha256": "6399c3356d016278378273bf6392ad079141de097f4c2f247fdd8d4608ebd711",
+     "shipped_as": "numba/cpython/numbers.pyc"
+    },
+    {
+     "path": "numba/cpython/setobj.py",
+     "sha256": "5a8e139a439fc9a57635f05830cc610062b72f86564cc32360a11ffd79a8d411",
+     "shipped_as": "numba/cpython/setobj.pyc"
+    },
+    {
+     "path": "numba/cuda/api.py",
+     "sha256": "7bd63b4505a1f26125dc489edf1ce09e24a08c70bf9e52eb8c10a2631e6936cf",
+     "shipped_as": "numba/cuda/api.pyc"
+    },
+    {
+     "path": "numba/cuda/cudadrv/devicearray.py",
+     "sha256": "94253ccc83a9657291a67adeba8e11965be795a45920765c1fb240596d4c39d3",
+     "shipped_as": "numba/cuda/cudadrv/devicearray.pyc"
+    },
+    {
+     "path": "numba/cuda/cudadrv/driver.py",
+     "sha256": "bd7ddac94b46d221e064945d2167d8e46bcf1a7b2444154c26f0f2a38b351e08",
+     "shipped_as": "numba/cuda/cudadrv/driver.pyc"
+    },
+    {
+     "path": "numba/cuda/cudadrv/enums.py",
+     "sha256": "134967875ee33b812f67f85222add9b5fb04e5b39b98836d29bfe56caeeb98c8",
+     "shipped_as": "numba/cuda/cudadrv/enums.pyc"
+    },
+    {
+     "path": "numba/cuda/cudadrv/nvvm.py",
+     "sha256": "bf68492530107919a81b9f7e867860304a79052540ef7407b44a32eb7e9529aa",
+     "shipped_as": "numba/cuda/cudadrv/nvvm.pyc"
+    },
+    {
+     "path": "numba/cuda/decorators.py",
+     "sha256": "de237d7b7f10b78bfb3ff4df37f1bd011e26f98056a281ec757fd3709cf54e86",
+     "shipped_as": "numba/cuda/decorators.pyc"
+    },
+    {
+     "path": "numba/cuda/dispatcher.py",
+     "sha256": "986cccf75ae3f1cbc6dfd3566f37a75e9ef029dc461e16eceb281fee2d099c6e",
+     "shipped_as": "numba/cuda/dispatcher.pyc"
+    },
+    {
+     "path": "numba/cuda/intrinsics.py",
+     "sha256": "ce4eca0b2cd1c97941a71c0424b83fde81915ce03b6ce0d7e113c4b0c2a7b3d0",
+     "shipped_as": "numba/cuda/intrinsics.pyc"
+    },
+    {
+     "path": "numba/cuda/kernels/reduction.py",
+     "sha256": "7d09da5ada0d076ca9d78dcc35b1350ee8ea148632d0a57fda6a1056f6da44e5",
+     "shipped_as": "numba/cuda/kernels/reduction.pyc"
+    },
+    {
+     "path": "numba/cuda/libdevice.py",
+     "sha256": "e3be8b78811a02d878d3d9bed0e3b548c326639007ccdd80a2d5c8fff93fc981",
+     "shipped_as": "numba/cuda/libdevice.pyc"
+    },
+    {
+     "path": "numba/cuda/libdevicefuncs.py",
+     "sha256": "73cd251a91a814862401d82be1fcdbc7374d0b2258acb76cb3ae1bc1ad0c73ac",
+     "shipped_as": "numba/cuda/libdevicefuncs.pyc"
+    },
+    {
+     "path": "numba/cuda/nvvmutils.py",
+     "sha256": "5b5cebd53a679858d3907174a9ebb9c27047b9bea0ceb9e9cecbe09aed8e2dc5",
+     "shipped_as": "numba/cuda/nvvmutils.pyc"
+    },
+    {
+     "path": "numba/cuda/random.py",
+     "sha256": "9215fc88375d7bf45350f5a102aaf165a707450028ac5afb06890fbb1456ceb8",
+     "shipped_as": "numba/cuda/random.pyc"
+    },
+    {
+     "path": "numba/cuda/simulator/cudadrv/devices.py",
+     "sha256": "458bcb1daacc35e1cdac2605a24c57b60d670480d132edd9a2143cda12d05cdd",
+     "shipped_as": "numba/cuda/simulator/cudadrv/devices.pyc"
+    },
+    {
+     "path": "numba/cuda/stubs.py",
+     "sha256": "6bdb26b03c1b8a64cacb462757cf0e91c6d8aa574c824c7e5a257c2c1e3e306b",
+     "shipped_as": "numba/cuda/stubs.pyc"
+    },
+    {
+     "path": "numba/misc/llvm_pass_timings.py",
+     "sha256": "21102b7f6c46788606e90d5f7c8b8bf3844821e376da84c5c009aea0f895db99",
+     "shipped_as": "numba/misc/llvm_pass_timings.pyc"
+    },
+    {
+     "path": "numba/np/arraymath.py",
+     "sha256": "75058d5f6d601b9c493ebec1004d43ba89adcaf37d7c94f7fd6330f4b3d60781",
+     "shipped_as": "numba/np/arraymath.pyc"
+    },
+    {
+     "path": "numba/np/arrayobj.py",
+     "sha256": "0e30c1aade5f1ec184f26f3c3411282dc88cf089f9fe5abaaf5be54e68869d8b",
+     "shipped_as": "numba/np/arrayobj.pyc"
+    },
+    {
+     "path": "numba/np/ufunc/decorators.py",
+     "sha256": "fc9edbff4e4a0c13c19f216f11c2fecace561929143df9a5d2821d0809c2f880",
+     "shipped_as": "numba/np/ufunc/decorators.pyc"
+    },
+    {
+     "path": "numba/np/ufunc/parallel.py",
+     "sha256": "80166bc1b91b8eb39be147a2216a12ea19130412d784175b9a7cb078e0b29d43",
+     "shipped_as": "numba/np/ufunc/parallel.pyc"
+    },
+    {
+     "path": "numba/np/ufunc/wrappers.py",
+     "sha256": "09d593953d544aa6feb70ff7b408ff0910b4556bf8b48c9e0c9af79f60aae834",
+     "shipped_as": "numba/np/ufunc/wrappers.pyc"
+    },
+    {
+     "path": "numba/parfors/array_analysis.py",
+     "sha256": "e24e8af9f0cc545121a84c3447bd606c7a0d841b06d3427a4517948c29b92488",
+     "shipped_as": "numba/parfors/array_analysis.pyc"
+    },
+    {
+     "path": "numba/parfors/parfor_lowering.py",
+     "sha256": "d119859b1979b8decbc7beb0ac5349d90cade35b2e593dc7a9e7f4eb7b22c681",
+     "shipped_as": "numba/parfors/parfor_lowering.pyc"
+    },
+    {
+     "path": "numba/testing/main.py",
+     "sha256": "10f5b217e042b2b29de7d022e544606c5df045f31c8033a5c9005956b4330855",
+     "shipped_as": "numba/testing/main.pyc"
+    }
+   ]
+  },
+  {
+   "project": "runtime-gpu",
+   "version": "v0.1.0-rc.9",
+   "source_archive": {
+    "file": "runtime-gpu-source.tar.gz",
+    "sha256": "the one that the release of v0.1.0-rc.9 lists"
+   },
+   "shipped_in": "the version folder, as numba-runtime.py",
+   "build_changes": "none: served byte for byte",
+   "files": [
+    {
+     "path": "runtime/python/numba-runtime.py",
+     "sha256": "9a880e7a939f2be73734b20ea606ec41e58414ddc86db597f942bf2433bf908e",
+     "shipped_as": "numba-runtime.py"
+    }
+   ]
+  }
+ ],
+ "runs_fields": "n: the run's number in the appendix of the LC-28 measurement of rc.8. words: its length. file and line: where it starts, in the copy's source archive; the file is in copies. page and section: the NVIDIA page it matches, in pages. overlaps: runs that share words with it. covered_by: the covering file, in covering_files, or null. answer: see answers. notice: the notice file that carries the covering file's copyright line and licence text. decision: the owner's decision.",
+ "runs": [
+  {"n": 1, "words": 7, "file": "LICENSE", "line": 16, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 2, "words": 6, "file": "LICENSE", "line": 24, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 3, "words": 7, "file": "LICENSES.third-party", "line": 68, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 4, "words": 6, "file": "LICENSES.third-party", "line": 76, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 5, "words": 7, "file": "LICENSES.third-party", "line": 442, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 6, "words": 6, "file": "LICENSES.third-party", "line": 450, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 7, "words": 7, "file": "LICENSES.third-party", "line": 485, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 8, "words": 6, "file": "LICENSES.third-party", "line": 493, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 9, "words": 6, "file": "LICENSES.third-party", "line": 501, "page": "P2", "section": "3.2.16.5", "covered_by": null, "answer": "owner's decision (d)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 10, "words": 7, "file": "LICENSES.third-party", "line": 561, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 11, "words": 6, "file": "LICENSES.third-party", "line": 569, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 12, "words": 7, "file": "numba/cloudpickle/cloudpickle.py", "line": 50, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 13, "words": 6, "file": "numba/cloudpickle/cloudpickle.py", "line": 58, "page": "P1", "section": "21.1", "covered_by": "C1", "answer": "licence text"},
+  {"n": 14, "words": 6, "file": "numba/core/analysis.py", "line": 199, "page": "P3", "section": "cuLaunchKernelEx", "covered_by": "C2", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 15, "words": 6, "file": "numba/core/base.py", "line": 954, "page": "P4", "section": "8.4.1", "covered_by": "C3", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 16, "words": 7, "file": "numba/core/callconv.py", "line": 305, "page": "P5", "section": "8", "covered_by": "C4", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 17, "words": 6, "file": "numba/core/ir_utils.py", "line": 668, "page": "P6", "section": "6.45.4", "covered_by": "C5", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 18, "words": 6, "file": "numba/core/runtime/context.py", "line": 57, "page": "P2", "section": "8.6.4.1", "covered_by": "C6", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 19, "words": 6, "file": "numba/core/runtime/context.py", "line": 94, "page": "P2", "section": "8.6.4.1", "covered_by": "C6", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 20, "words": 6, "file": "numba/core/runtime/context.py", "line": 124, "page": "P2", "section": "8.6.4.1", "covered_by": "C6", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 21, "words": 6, "file": "numba/core/runtime/context.py", "line": 158, "page": "P2", "section": "8.6.4.1", "covered_by": "C6", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 22, "words": 6, "file": "numba/core/runtime/context.py", "line": 196, "page": "P2", "section": "8.6.4.1", "covered_by": "C6", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 23, "words": 6, "file": "numba/core/runtime/context.py", "line": 228, "page": "P2", "section": "8.6.4.1", "covered_by": "C6", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 24, "words": 6, "file": "numba/core/runtime/context.py", "line": 263, "page": "P2", "section": "8.6.4.1", "covered_by": "C6", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 25, "words": 6, "file": "numba/core/runtime/context.py", "line": 290, "page": "P2", "section": "8.6.4.1", "covered_by": "C6", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 26, "words": 6, "file": "numba/core/types/misc.py", "line": 197, "page": "P7", "section": "3.2.11.1.2", "covered_by": "C7", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 27, "words": 7, "file": "numba/core/typing/npydecl.py", "line": 32, "page": "P2", "section": "7.29.2", "covered_by": "C8", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 28, "words": 6, "file": "numba/core/typing/templates.py", "line": 847, "page": "P4", "section": "11.5.4", "covered_by": "C9", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 29, "words": 6, "file": "numba/core/unsafe/refcount.py", "line": 16, "page": "P8", "section": "8.1", "covered_by": "C10", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 30, "words": 7, "file": "numba/core/withcontexts.py", "line": 178, "page": "P9", "section": "2.3.3.2", "covered_by": "C11", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 31, "words": 6, "file": "numba/cpython/numbers.py", "line": 67, "page": "P10", "section": "__ddiv_rd", "covered_by": "C12", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 32, "words": 6, "file": "numba/cpython/setobj.py", "line": 111, "page": "P4", "section": "6.5", "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 33, "words": 6, "file": "numba/cpython/setobj.py", "line": 415, "page": "P4", "section": "5.4.3", "covered_by": "C13", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 34, "words": 6, "file": "numba/cpython/setobj.py", "line": 945, "page": "P7", "section": "B.16.3. Notes", "covered_by": "C14", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 35, "words": 6, "file": "numba/cpython/setobj.py", "line": 973, "page": "P7", "section": "B.16.3. Notes", "covered_by": "C14", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 36, "words": 6, "file": "numba/cpython/setobj.py", "line": 996, "page": "P7", "section": "B.16.3. Notes", "covered_by": "C14", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 37, "words": 10, "file": "numba/cuda/api.py", "line": 161, "page": "P11", "section": "cuMemAllocManaged", "covered_by": "C15", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 38, "words": 7, "file": "numba/cuda/api.py", "line": 163, "page": "P7", "section": "3.1.4", "covered_by": "C15", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 39, "words": 6, "file": "numba/cuda/api.py", "line": 227, "page": "P12", "section": "cudaFuncGetAttributes", "covered_by": "C15", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 40, "words": 6, "file": "numba/cuda/api.py", "line": 339, "page": "P2", "section": "17.5.3.3", "covered_by": "C15", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 41, "words": 8, "file": "numba/cuda/cudadrv/devicearray.py", "line": 256, "page": "P9", "section": "2.3.3.2", "covered_by": "C11", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 42, "words": 7, "file": "numba/cuda/cudadrv/driver.py", "line": 1270, "page": "P13", "section": "cuOccupancyMaxActiveBlocksPerMultiprocessor", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 43, "words": 11, "file": "numba/cuda/cudadrv/driver.py", "line": 1271, "page": "P13", "section": "cuOccupancyMaxActiveBlocksPerMultiprocessor", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 44, "words": 9, "file": "numba/cuda/cudadrv/driver.py", "line": 1272, "page": "P13", "section": "cuOccupancyMaxActiveBlocksPerMultiprocessor", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 45, "words": 7, "file": "numba/cuda/cudadrv/driver.py", "line": 1304, "page": "P13", "section": "6.31", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 46, "words": 7, "file": "numba/cuda/cudadrv/driver.py", "line": 1305, "page": "P13", "section": "cuOccupancyMaxActiveBlocksPerMultiprocessor", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 47, "words": 17, "file": "numba/cuda/cudadrv/driver.py", "line": 1306, "page": "P13", "section": "cuOccupancyMaxPotentialBlockSize", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 48, "words": 9, "file": "numba/cuda/cudadrv/driver.py", "line": 1310, "page": "P13", "section": "cuOccupancyMaxActiveBlocksPerMultiprocessor", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 49, "words": 6, "file": "numba/cuda/cudadrv/driver.py", "line": 1357, "page": "P14", "section": "6.2", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 50, "words": 6, "file": "numba/cuda/cudadrv/driver.py", "line": 1651, "page": "P11", "section": "cuMemHostRegister", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 51, "words": 7, "file": "numba/cuda/cudadrv/driver.py", "line": 2256, "page": "P15", "section": "6.37", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 52, "words": 9, "file": "numba/cuda/cudadrv/driver.py", "line": 2261, "page": "P16", "section": "2.5.4.1", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 53, "words": 9, "file": "numba/cuda/cudadrv/driver.py", "line": 2264, "page": "P15", "section": "cuStreamAddCallback", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 54, "words": 8, "file": "numba/cuda/cudadrv/driver.py", "line": 2272, "page": "P15", "section": "cuStreamAddCallback", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 55, "words": 6, "file": "numba/cuda/cudadrv/driver.py", "line": 2347, "page": "P17", "section": "cuLibraryLoadData", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 56, "words": 8, "file": "numba/cuda/cudadrv/driver.py", "line": 2379, "page": "P18", "section": "cuEventElapsedTime", "covered_by": "C16", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 57, "words": 6, "file": "numba/cuda/cudadrv/enums.py", "line": 4, "page": "P4", "section": "1.4", "covered_by": "C17", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 58, "words": 9, "file": "numba/cuda/cudadrv/nvvm.py", "line": 35, "page": "P19", "section": "nvvmAddModuleToProgram", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 59, "words": 8, "file": "numba/cuda/cudadrv/nvvm.py", "line": 38, "page": "P19", "section": "nvvmCompileProgram", "overlaps": [60], "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 60, "words": 8, "file": "numba/cuda/cudadrv/nvvm.py", "line": 39, "page": "P19", "section": "nvvmAddModuleToProgram", "overlaps": [59, 61], "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 61, "words": 18, "file": "numba/cuda/cudadrv/nvvm.py", "line": 40, "page": "P19", "section": "nvvmVerifyProgram", "overlaps": [60, 62], "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 62, "words": 13, "file": "numba/cuda/cudadrv/nvvm.py", "line": 42, "page": "P19", "section": "nvvmCompileProgram", "overlaps": [61], "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 63, "words": 41, "file": "numba/cuda/cudadrv/nvvm.py", "line": 52, "page": "P20", "section": "3.25", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 64, "words": 44, "file": "numba/cuda/cudadrv/nvvm.py", "line": 55, "page": "P20", "section": "3.25", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 65, "words": 8, "file": "numba/cuda/cudadrv/nvvm.py", "line": 215, "page": "P19", "section": "4", "covered_by": "C18", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 66, "words": 6, "file": "numba/cuda/cudadrv/nvvm.py", "line": 216, "page": "P19", "section": "nvvmAddModuleToProgram", "covered_by": "C18", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 67, "words": 6, "file": "numba/cuda/decorators.py", "line": 42, "page": "P2", "section": "5.2.3", "covered_by": "C19", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 68, "words": 8, "file": "numba/cuda/dispatcher.py", "line": 203, "page": "P1", "section": "11.1.1", "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 69, "words": 9, "file": "numba/cuda/dispatcher.py", "line": 282, "page": "P7", "section": "C.4. Multi-Device Synchronizat", "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 70, "words": 6, "file": "numba/cuda/dispatcher.py", "line": 584, "page": "P21", "section": "cudaSetDevice", "overlaps": [71], "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 71, "words": 7, "file": "numba/cuda/dispatcher.py", "line": 584, "page": "P22", "section": "6.5.2", "overlaps": [70], "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 72, "words": 6, "file": "numba/cuda/dispatcher.py", "line": 646, "page": "P9", "section": "2.3.7", "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 73, "words": 8, "file": "numba/cuda/dispatcher.py", "line": 742, "page": "P1", "section": "11.1.1", "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 74, "words": 7, "file": "numba/cuda/dispatcher.py", "line": 748, "page": "P4", "section": "11.4.5", "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 75, "words": 6, "file": "numba/cuda/dispatcher.py", "line": 761, "page": "P12", "section": "cudaFuncGetParamInfo", "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 76, "words": 6, "file": "numba/cuda/dispatcher.py", "line": 781, "page": "P12", "section": "cudaFuncGetParamInfo", "overlaps": [77], "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 77, "words": 9, "file": "numba/cuda/dispatcher.py", "line": 781, "page": "P3", "section": "cuFuncGetAttribute", "overlaps": [76], "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 78, "words": 6, "file": "numba/cuda/dispatcher.py", "line": 800, "page": "P23", "section": "5.4.3", "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 79, "words": 6, "file": "numba/cuda/dispatcher.py", "line": 821, "page": "P12", "section": "cudaFuncGetParamInfo", "overlaps": [80], "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 80, "words": 7, "file": "numba/cuda/dispatcher.py", "line": 821, "page": "P3", "section": "cuFuncGetAttribute", "overlaps": [79], "covered_by": "C20", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 81, "words": 6, "file": "numba/cuda/intrinsics.py", "line": 38, "page": "P9", "section": "2.3.3.2", "covered_by": "C21", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 82, "words": 6, "file": "numba/cuda/intrinsics.py", "line": 133, "page": "P7", "section": "B.12. Atomic Functions", "covered_by": "C21", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 83, "words": 6, "file": "numba/cuda/intrinsics.py", "line": 135, "page": "P20", "section": "15.2", "covered_by": "C21", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 84, "words": 6, "file": "numba/cuda/kernels/reduction.py", "line": 142, "page": "P4", "section": "5.4.3", "covered_by": "C22", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 85, "words": 6, "file": "numba/cuda/kernels/reduction.py", "line": 199, "page": "P1", "section": "10.1.2", "covered_by": "C22", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 86, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 87, "words": 6, "file": "numba/cuda/libdevice.py", "line": 13, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 88, "words": 6, "file": "numba/cuda/libdevice.py", "line": 23, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 89, "words": 6, "file": "numba/cuda/libdevice.py", "line": 33, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 90, "words": 6, "file": "numba/cuda/libdevice.py", "line": 43, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 91, "words": 6, "file": "numba/cuda/libdevice.py", "line": 53, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 92, "words": 6, "file": "numba/cuda/libdevice.py", "line": 63, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 93, "words": 6, "file": "numba/cuda/libdevice.py", "line": 73, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 94, "words": 6, "file": "numba/cuda/libdevice.py", "line": 83, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 95, "words": 6, "file": "numba/cuda/libdevice.py", "line": 93, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 96, "words": 6, "file": "numba/cuda/libdevice.py", "line": 103, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 97, "words": 6, "file": "numba/cuda/libdevice.py", "line": 115, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 98, "words": 6, "file": "numba/cuda/libdevice.py", "line": 127, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 99, "words": 6, "file": "numba/cuda/libdevice.py", "line": 137, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 100, "words": 6, "file": "numba/cuda/libdevice.py", "line": 147, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 101, "words": 6, "file": "numba/cuda/libdevice.py", "line": 157, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 102, "words": 6, "file": "numba/cuda/libdevice.py", "line": 167, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 103, "words": 6, "file": "numba/cuda/libdevice.py", "line": 177, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 104, "words": 6, "file": "numba/cuda/libdevice.py", "line": 191, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 105, "words": 6, "file": "numba/cuda/libdevice.py", "line": 201, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 106, "words": 6, "file": "numba/cuda/libdevice.py", "line": 211, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 107, "words": 6, "file": "numba/cuda/libdevice.py", "line": 221, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 108, "words": 6, "file": "numba/cuda/libdevice.py", "line": 231, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 109, "words": 6, "file": "numba/cuda/libdevice.py", "line": 241, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 110, "words": 6, "file": "numba/cuda/libdevice.py", "line": 251, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 111, "words": 6, "file": "numba/cuda/libdevice.py", "line": 263, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 112, "words": 6, "file": "numba/cuda/libdevice.py", "line": 275, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 113, "words": 6, "file": "numba/cuda/libdevice.py", "line": 285, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 114, "words": 6, "file": "numba/cuda/libdevice.py", "line": 295, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 115, "words": 6, "file": "numba/cuda/libdevice.py", "line": 305, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 116, "words": 6, "file": "numba/cuda/libdevice.py", "line": 315, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 117, "words": 6, "file": "numba/cuda/libdevice.py", "line": 325, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 118, "words": 6, "file": "numba/cuda/libdevice.py", "line": 335, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 119, "words": 6, "file": "numba/cuda/libdevice.py", "line": 347, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 120, "words": 6, "file": "numba/cuda/libdevice.py", "line": 359, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 121, "words": 6, "file": "numba/cuda/libdevice.py", "line": 371, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 122, "words": 6, "file": "numba/cuda/libdevice.py", "line": 383, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 123, "words": 6, "file": "numba/cuda/libdevice.py", "line": 395, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 124, "words": 6, "file": "numba/cuda/libdevice.py", "line": 407, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 125, "words": 6, "file": "numba/cuda/libdevice.py", "line": 419, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 126, "words": 6, "file": "numba/cuda/libdevice.py", "line": 431, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 127, "words": 6, "file": "numba/cuda/libdevice.py", "line": 443, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 128, "words": 6, "file": "numba/cuda/libdevice.py", "line": 455, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 129, "words": 6, "file": "numba/cuda/libdevice.py", "line": 467, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 130, "words": 6, "file": "numba/cuda/libdevice.py", "line": 479, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 131, "words": 6, "file": "numba/cuda/libdevice.py", "line": 489, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 132, "words": 6, "file": "numba/cuda/libdevice.py", "line": 499, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 133, "words": 6, "file": "numba/cuda/libdevice.py", "line": 509, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 134, "words": 6, "file": "numba/cuda/libdevice.py", "line": 519, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 135, "words": 6, "file": "numba/cuda/libdevice.py", "line": 529, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 136, "words": 6, "file": "numba/cuda/libdevice.py", "line": 539, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 137, "words": 6, "file": "numba/cuda/libdevice.py", "line": 549, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 138, "words": 6, "file": "numba/cuda/libdevice.py", "line": 559, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 139, "words": 6, "file": "numba/cuda/libdevice.py", "line": 569, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 140, "words": 6, "file": "numba/cuda/libdevice.py", "line": 579, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 141, "words": 6, "file": "numba/cuda/libdevice.py", "line": 589, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 142, "words": 6, "file": "numba/cuda/libdevice.py", "line": 599, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 143, "words": 6, "file": "numba/cuda/libdevice.py", "line": 609, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 144, "words": 6, "file": "numba/cuda/libdevice.py", "line": 619, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 145, "words": 6, "file": "numba/cuda/libdevice.py", "line": 629, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 146, "words": 6, "file": "numba/cuda/libdevice.py", "line": 639, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 147, "words": 6, "file": "numba/cuda/libdevice.py", "line": 649, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 148, "words": 6, "file": "numba/cuda/libdevice.py", "line": 659, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 149, "words": 6, "file": "numba/cuda/libdevice.py", "line": 669, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 150, "words": 6, "file": "numba/cuda/libdevice.py", "line": 679, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 151, "words": 6, "file": "numba/cuda/libdevice.py", "line": 689, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 152, "words": 6, "file": "numba/cuda/libdevice.py", "line": 699, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 153, "words": 6, "file": "numba/cuda/libdevice.py", "line": 709, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 154, "words": 6, "file": "numba/cuda/libdevice.py", "line": 719, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 155, "words": 6, "file": "numba/cuda/libdevice.py", "line": 729, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 156, "words": 6, "file": "numba/cuda/libdevice.py", "line": 739, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 157, "words": 6, "file": "numba/cuda/libdevice.py", "line": 749, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 158, "words": 6, "file": "numba/cuda/libdevice.py", "line": 759, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 159, "words": 6, "file": "numba/cuda/libdevice.py", "line": 769, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 160, "words": 6, "file": "numba/cuda/libdevice.py", "line": 779, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 161, "words": 6, "file": "numba/cuda/libdevice.py", "line": 789, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 162, "words": 6, "file": "numba/cuda/libdevice.py", "line": 799, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 163, "words": 6, "file": "numba/cuda/libdevice.py", "line": 809, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 164, "words": 6, "file": "numba/cuda/libdevice.py", "line": 819, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 165, "words": 6, "file": "numba/cuda/libdevice.py", "line": 829, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 166, "words": 6, "file": "numba/cuda/libdevice.py", "line": 839, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 167, "words": 6, "file": "numba/cuda/libdevice.py", "line": 849, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 168, "words": 6, "file": "numba/cuda/libdevice.py", "line": 859, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 169, "words": 6, "file": "numba/cuda/libdevice.py", "line": 869, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 170, "words": 6, "file": "numba/cuda/libdevice.py", "line": 879, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 171, "words": 6, "file": "numba/cuda/libdevice.py", "line": 889, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 172, "words": 6, "file": "numba/cuda/libdevice.py", "line": 899, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 173, "words": 6, "file": "numba/cuda/libdevice.py", "line": 909, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 174, "words": 6, "file": "numba/cuda/libdevice.py", "line": 919, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 175, "words": 6, "file": "numba/cuda/libdevice.py", "line": 929, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 176, "words": 6, "file": "numba/cuda/libdevice.py", "line": 939, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 177, "words": 6, "file": "numba/cuda/libdevice.py", "line": 949, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 178, "words": 6, "file": "numba/cuda/libdevice.py", "line": 959, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 179, "words": 6, "file": "numba/cuda/libdevice.py", "line": 969, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 180, "words": 6, "file": "numba/cuda/libdevice.py", "line": 979, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 181, "words": 6, "file": "numba/cuda/libdevice.py", "line": 989, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 182, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1001, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 183, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1013, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 184, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1025, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 185, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1037, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 186, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1047, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 187, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1057, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 188, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1067, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 189, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1079, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 190, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1089, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 191, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1099, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 192, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1109, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 193, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1121, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 194, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1131, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 195, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1141, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 196, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1151, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 197, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1163, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 198, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1175, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 199, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1187, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 200, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1199, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 201, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1211, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 202, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1223, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 203, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1233, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 204, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1243, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 205, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1253, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 206, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1263, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 207, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1273, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 208, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1283, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 209, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1293, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 210, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1303, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 211, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1313, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 212, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1323, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 213, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1333, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 214, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1343, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 215, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1353, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 216, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1363, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 217, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1373, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 218, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1383, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 219, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1393, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 220, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1403, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 221, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1413, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 222, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1423, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 223, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1433, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 224, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1443, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 225, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1453, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 226, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1467, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 227, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1481, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 228, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1495, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 229, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1509, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 230, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1523, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 231, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1537, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 232, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1551, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 233, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1565, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 234, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1579, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 235, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1593, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 236, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1605, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 237, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1617, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 238, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1629, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 239, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1641, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 240, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1653, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 241, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1665, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 242, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1677, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 243, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1689, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 244, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1701, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 245, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1713, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 246, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1723, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 247, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1733, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 248, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1743, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 249, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1753, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 250, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1763, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 251, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1773, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 252, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1783, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 253, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1793, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 254, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1803, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 255, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1813, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 256, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1823, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 257, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1835, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 258, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1847, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 259, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1859, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 260, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1871, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 261, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1883, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 262, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1893, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 263, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1905, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 264, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1917, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 265, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1929, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 266, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1939, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 267, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1949, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 268, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1959, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 269, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1969, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 270, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1979, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 271, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1989, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 272, "words": 6, "file": "numba/cuda/libdevice.py", "line": 1999, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 273, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2009, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 274, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2019, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 275, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2029, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 276, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2039, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 277, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2049, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 278, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2059, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 279, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2069, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 280, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2079, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 281, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2089, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 282, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2099, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 283, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2111, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 284, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2123, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 285, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2135, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 286, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2147, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 287, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2157, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 288, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2167, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 289, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2177, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 290, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2187, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 291, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2197, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 292, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2207, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 293, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2217, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 294, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2227, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 295, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2237, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 296, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2247, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 297, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2257, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 298, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2269, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 299, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2281, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 300, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2291, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 301, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2301, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 302, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2311, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 303, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2321, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 304, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2331, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 305, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2341, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 306, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2351, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 307, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2361, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 308, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2371, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 309, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2381, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 310, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2391, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 311, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2401, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 312, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2411, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 313, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2421, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 314, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2431, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 315, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2443, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 316, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2455, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 317, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2465, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 318, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2475, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 319, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2487, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 320, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2499, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 321, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2511, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 322, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2521, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 323, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2531, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 324, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2543, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 325, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2555, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 326, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2565, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 327, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2575, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 328, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2585, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 329, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2595, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 330, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2605, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 331, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2615, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 332, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2627, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 333, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2639, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 334, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2651, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 335, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2663, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 336, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2673, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 337, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2683, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 338, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2695, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 339, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2707, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 340, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2719, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 341, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2731, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 342, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2743, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 343, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2753, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 344, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2763, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 345, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2773, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 346, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2783, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 347, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2793, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 348, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2803, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 349, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2817, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 350, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2827, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 351, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2839, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 352, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2851, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 353, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2861, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 354, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2871, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 355, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2881, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 356, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2891, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 357, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2901, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 358, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2911, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 359, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2921, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 360, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2931, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 361, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2941, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 362, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2951, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 363, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2961, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 364, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2971, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 365, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2981, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 366, "words": 6, "file": "numba/cuda/libdevice.py", "line": 2991, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 367, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3001, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 368, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3011, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 369, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3021, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 370, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3031, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 371, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3041, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 372, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3051, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 373, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3061, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 374, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3071, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 375, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3083, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 376, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3093, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 377, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3103, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 378, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3113, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 379, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3123, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 380, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3133, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 381, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3143, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 382, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3153, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 383, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3163, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 384, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3173, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 385, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3183, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 386, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3193, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 387, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3203, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 388, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3213, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 389, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3225, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 390, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3237, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 391, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3249, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 392, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3261, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 393, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3273, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 394, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3285, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 395, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3297, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 396, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3309, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 397, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3323, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 398, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3333, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 399, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3343, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 400, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3353, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 401, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3363, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 402, "words": 6, "file": "numba/cuda/libdevice.py", "line": 3375, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C23", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 403, "words": 6, "file": "numba/cuda/libdevicefuncs.py", "line": 1025, "page": "P24", "section": "cuFlushGPUDirectRDMAWrites", "covered_by": "C24", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 404, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 22, "page": "P20", "section": "15.1", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 405, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 31, "page": "P20", "section": "15.1", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 406, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 54, "page": "P20", "section": "15.1", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 407, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 68, "page": "P20", "section": "15.1", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 408, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 175, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 409, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 176, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 410, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 177, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 411, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 179, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 412, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 180, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 413, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 181, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 414, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 183, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 415, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 184, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 416, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 185, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 417, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 187, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 418, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 188, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 419, "words": 7, "file": "numba/cuda/nvvmutils.py", "line": 189, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 420, "words": 6, "file": "numba/cuda/nvvmutils.py", "line": 191, "page": "P20", "section": "15.4", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 421, "words": 7, "file": "numba/cuda/random.py", "line": 131, "page": "P7", "section": "3.2.11.1", "covered_by": "C25", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 422, "words": 7, "file": "numba/cuda/random.py", "line": 138, "page": "P7", "section": "3.2.11.1", "covered_by": "C25", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 423, "words": 6, "file": "numba/cuda/simulator/cudadrv/devices.py", "line": 76, "page": "P16", "section": "2.5.4.1", "covered_by": "C26", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 424, "words": 6, "file": "numba/cuda/stubs.py", "line": 79, "page": "P7", "section": "B.17.1. Description", "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 425, "words": 6, "file": "numba/cuda/stubs.py", "line": 87, "page": "P7", "section": "B.17.1. Description", "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 426, "words": 6, "file": "numba/cuda/stubs.py", "line": 167, "page": "P20", "section": "15.6.1", "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 427, "words": 7, "file": "numba/cuda/stubs.py", "line": 197, "page": "P7", "section": "B.15.2. Description", "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 428, "words": 7, "file": "numba/cuda/stubs.py", "line": 208, "page": "P7", "section": "B.15.2. Description", "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 429, "words": 50, "file": "numba/cuda/stubs.py", "line": 218, "page": "P7", "section": "entry for activemask", "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 430, "words": 8, "file": "numba/cuda/stubs.py", "line": 233, "page": "P7", "section": "", "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 431, "words": 6, "file": "numba/cuda/stubs.py", "line": 270, "page": "P4", "section": "9.7.13.3.5", "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 432, "words": 6, "file": "numba/cuda/stubs.py", "line": 287, "page": "P4", "section": "9.7.1.15", "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 433, "words": 21, "file": "numba/cuda/stubs.py", "line": 295, "page": "P25", "section": "__ffs", "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 434, "words": 13, "file": "numba/cuda/stubs.py", "line": 307, "page": "P4", "section": "9.7.5.3", "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 435, "words": 9, "file": "numba/cuda/stubs.py", "line": 505, "page": "P2", "section": "7.23.2", "overlaps": [436], "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 436, "words": 12, "file": "numba/cuda/stubs.py", "line": 507, "page": "P4", "section": "9.7.17.2", "overlaps": [435], "covered_by": "C27", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 437, "words": 7, "file": "numba/cuda/stubs.py", "line": 592, "page": "P26", "section": "4.8", "covered_by": "C28", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 438, "words": 7, "file": "numba/cuda/stubs.py", "line": 602, "page": "P26", "section": "4.8", "covered_by": "C28", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 439, "words": 8, "file": "numba/cuda/stubs.py", "line": 612, "page": "P26", "section": "4.8", "covered_by": "C28", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 440, "words": 6, "file": "numba/cuda/stubs.py", "line": 622, "page": "P27", "section": "3", "covered_by": "C13", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 441, "words": 6, "file": "numba/cuda/stubs.py", "line": 632, "page": "P27", "section": "3", "covered_by": "C13", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 442, "words": 6, "file": "numba/cuda/stubs.py", "line": 652, "page": "P28", "section": "4.4.1", "covered_by": "C28", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 443, "words": 6, "file": "numba/cuda/stubs.py", "line": 662, "page": "P28", "section": "4.4.1", "covered_by": "C28", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 444, "words": 8, "file": "numba/cuda/stubs.py", "line": 672, "page": "P1", "section": "10.2.5.1", "overlaps": [445], "covered_by": "C29", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 445, "words": 6, "file": "numba/cuda/stubs.py", "line": 672, "page": "P1", "section": "13.2", "overlaps": [444], "covered_by": "C29", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 446, "words": 7, "file": "numba/cuda/stubs.py", "line": 690, "page": "P27", "section": "3", "overlaps": [447], "covered_by": "C28", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 447, "words": 8, "file": "numba/cuda/stubs.py", "line": 692, "page": "P27", "section": "3", "overlaps": [446], "covered_by": "C28", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 448, "words": 7, "file": "numba/cuda/stubs.py", "line": 702, "page": "P27", "section": "3", "overlaps": [449], "covered_by": "C28", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 449, "words": 6, "file": "numba/cuda/stubs.py", "line": 702, "page": "P27", "section": "3", "overlaps": [448], "covered_by": "C28", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 450, "words": 6, "file": "numba/cuda/stubs.py", "line": 702, "page": "P27", "section": "3", "covered_by": "C13", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 451, "words": 6, "file": "numba/cuda/stubs.py", "line": 712, "page": "P27", "section": "3", "covered_by": "C13", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 452, "words": 6, "file": "numba/misc/llvm_pass_timings.py", "line": 259, "page": "P20", "section": "2", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 453, "words": 6, "file": "numba/np/arraymath.py", "line": 2343, "page": "P29", "section": "11.9.2", "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 454, "words": 6, "file": "numba/np/arraymath.py", "line": 2349, "page": "P29", "section": "11.9.2", "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 455, "words": 6, "file": "numba/np/arrayobj.py", "line": 679, "page": "P7", "section": "3.2.11.1", "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 456, "words": 6, "file": "numba/np/arrayobj.py", "line": 5700, "page": "P4", "section": "9.7.8.24.6", "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 457, "words": 9, "file": "numba/np/ufunc/decorators.py", "line": 183, "page": "P7", "section": "2.2", "covered_by": "C30", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 458, "words": 7, "file": "numba/np/ufunc/parallel.py", "line": 593, "page": "P30", "section": "1.2.3.3", "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 459, "words": 7, "file": "numba/np/ufunc/parallel.py", "line": 594, "page": "P31", "section": "4.4.2", "overlaps": [460], "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 460, "words": 6, "file": "numba/np/ufunc/parallel.py", "line": 594, "page": "P4", "section": "2.2.3", "overlaps": [459], "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 461, "words": 6, "file": "numba/np/ufunc/parallel.py", "line": 636, "page": "P1", "section": "13.2", "overlaps": [462], "covered_by": "C13", "answer": "covered, notice carried", "notice": "licences/numba.txt"},
+  {"n": 462, "words": 6, "file": "numba/np/ufunc/parallel.py", "line": 636, "page": "P30", "section": "1.2.3.3", "overlaps": [461, 463], "covered_by": "C31", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 463, "words": 6, "file": "numba/np/ufunc/parallel.py", "line": 636, "page": "P4", "section": "2.2.3", "overlaps": [462], "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 464, "words": 7, "file": "numba/np/ufunc/parallel.py", "line": 732, "page": "P11", "section": "cuMemcpy2D", "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 465, "words": 6, "file": "numba/np/ufunc/wrappers.py", "line": 296, "page": "P6", "section": "cuPointerGetAttribute", "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 466, "words": 6, "file": "numba/parfors/array_analysis.py", "line": 366, "page": "P4", "section": "9.7.9.3", "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 467, "words": 6, "file": "numba/parfors/parfor_lowering.py", "line": 547, "page": "P8", "section": "8.1", "covered_by": "C10", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 468, "words": 6, "file": "numba/testing/main.py", "line": 38, "page": "P5", "section": "3.4", "overlaps": [469], "covered_by": "C32", "answer": "covered, notice carried", "notice": "licences/numba-docstrings.txt"},
+  {"n": 469, "words": 6, "file": "numba/testing/main.py", "line": 38, "page": "P4", "section": "11.4.3", "overlaps": [468], "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 470, "words": 6, "file": "numba/testing/main.py", "line": 473, "page": "P11", "section": "cuMemAllocManaged", "covered_by": null, "answer": "owner's decision (b)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 471, "words": 6, "file": "runtime/python/numba-runtime.py", "line": 511, "page": "P20", "section": "15.6.2", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 472, "words": 7, "file": "runtime/python/numba-runtime.py", "line": 513, "page": "P20", "section": "15.6.2", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 473, "words": 7, "file": "runtime/python/numba-runtime.py", "line": 561, "page": "P4", "section": "9.7.3", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 474, "words": 6, "file": "runtime/python/numba-runtime.py", "line": 563, "page": "P4", "section": "9.7.6.1", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 475, "words": 6, "file": "runtime/python/numba-runtime.py", "line": 575, "page": "P4", "section": "9.7.5.1", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"},
+  {"n": 476, "words": 6, "file": "runtime/python/numba-runtime.py", "line": 577, "page": "P4", "section": "9.7.5.1", "covered_by": null, "answer": "owner's decision (a)", "decision": "https://github.com/snowch-labs/runtime-gpu/issues/25#issuecomment-8305027348"}
+ ]
+}
