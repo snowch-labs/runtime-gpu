@@ -11,7 +11,7 @@
   "how": "Every maximal run of 6 or more words, as lowercase letters and digits, that matches one of 67 NVIDIA documentation pages (in pages) fetched on 2027-01-02.",
   "runs_1_476": "Numba 0.68.1's package and numba-runtime.py, measured in rc.8 on 2027-01-02. rc.9 builds the same bytes of both; the CI build compares every built file with release/assets.json.",
   "runs_477_4290": "Every other served and offline-archive file, measured on 2027-01-02: rc.8's files checked against rc.9's SHA256SUMS, with the version-stamped modules made for rc.9, and linux/gpu.h, timeline.py and licences/numba-docstrings.txt measured again as they are at this commit.",
-  "built_page": "index.html is made by the release. The built page is measured again against the same pages after the build."
+  "built_page": "index.html is made by the release and names its commit, so its SHA-256 is known only after the build. The page made as the release makes it, at 4ff72209b6789f409315bec0184462ae52617134, was measured against the same 67 pages with the measurement's tool: no run of 6 or more words. Five source files were stand-ins there; they change only sizes and SHA-256s on the page. rc.8's page, measured alongside, gave its one known run."
  },
  "totals": {
   "runs_listed": 2166,
