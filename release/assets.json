@@ -23,8 +23,8 @@
     },
     {
       "file": "linux/gpu.h",
-      "size": 7455,
-      "sha256": "390f6b67d0a32fbd9880cbc9ee91be39d7f0e659af01a36905ad26e4b2adb3ac"
+      "size": 7451,
+      "sha256": "268079d560f42cc1b1a5f59ba20e7ae1d9681e214da31114896e68473739b984"
     },
     {
       "file": "linux/gpucc",
