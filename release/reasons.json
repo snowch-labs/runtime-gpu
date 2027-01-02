@@ -1,1 +1,9 @@
-{"reasons": {}}
+{
+  "reasons": {
+    "v0.1.0-rc.6": {
+      "reason": "A newer version replaces this one.",
+      "correction": "This version's notices leave out two copyright lines in the header of Numba's appdirs.py (MIT): ActiveState Software Inc. 2005-2010 and Eddy Petrișor 2013. Numba's source archive on this release keeps them. The notices of v0.1.0-rc.8 and later include both.",
+      "source": "https://github.com/snowch-labs/runtime-gpu/releases/download/runtime-gpu-v0.1.0-rc.6/numba-0.68.1-files-removed.tar.gz"
+    }
+  }
+}
