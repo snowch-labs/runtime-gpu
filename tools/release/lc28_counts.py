@@ -4,7 +4,7 @@
 LC-28 lets a number or letter list, or an unbroken string, in a copy from a project outside
 snowch-labs go without a covering file or a decision. shared's conformance/nvidia_text_shape.py
 sorts each run. The release's record, release/nvidia-text/<version>.json, gives the counts per
-served file (LC-29). The file <version>.counted.json beside it says where each counted run is:
+served file (LC-29). Its listed runs are in <version>.runs.json, which the record names by SHA-256. The file <version>.counted.json beside it says where each counted run is:
 the served file, the member inside it, which string or text, the first word and the length. It
 holds no words.
 
@@ -72,7 +72,17 @@ def version():
 
 
 def record(v=None, root=ROOT):
-    return json.loads((Path(root)/'release'/'nvidia-text'/f'{v or version()}.json').read_text())
+    """The record with its runs. The runs are in a file of their own, which the record names by size and SHA-256."""
+    folder = Path(root)/'release'/'nvidia-text'
+    rec = json.loads((folder/f'{v or version()}.json').read_text())
+    pin = rec['runs_file']
+    data = (folder/pin['file']).read_bytes()
+    require((len(data), hashlib.sha256(data).hexdigest()) == (pin['size'], pin['sha256']),
+            f"{pin['file']} is not the runs file that the record names")
+    runs = json.loads(data)
+    require(runs['record'] == f'{v or version()}.json', f"{pin['file']} names another record")
+    rec['runs'] = runs['runs']
+    return rec
 
 
 def counted(v=None, root=ROOT):

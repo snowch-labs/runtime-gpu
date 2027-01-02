@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Make the NVIDIA text record again from where its runs are (LC-29), and check it.
 
-release/nvidia-text/<version>.json is the record. <version>.listed.json beside it says where each
+release/nvidia-text/<version>.json is the record. Its listed runs are in <version>.runs.json, which
+the record names by size and SHA-256 (runs_file). <version>.listed.json beside them says where each
 listed run is in the served files: the served file, the member inside it, which string or text, the
 first word, the length and 16 hex digits of the SHA-256 of the words. <version>.counted.json does the
 same for the counted runs. None of these files holds a word of a run, and neither does this tool's
@@ -517,7 +518,7 @@ def rec_notices(rec):
 # ---- writing --------------------------------------------------------------------------------------
 
 def dump(rec):
-    """The record as the release keeps it: one run per line, short objects on one line."""
+    """The record and its runs file, as the release keeps them: short objects on one line, one run per line."""
     def flat(v):
         return (not isinstance(v, (dict, list)) or (isinstance(v, list) and all(not isinstance(z, (dict, list)) for z in v))
                 or (isinstance(v, dict) and all(not isinstance(z, (dict, list)) for z in v.values())))
@@ -534,10 +535,17 @@ def dump(rec):
         if isinstance(x, list) and x and all(isinstance(y, list) for y in x):
             return '[\n' + ',\n'.join(json.dumps(v, ensure_ascii=False) for v in x) + '\n' + pad + ']'
         return json.dumps(x, ensure_ascii=False)
-    body = {k: v for k, v in rec.items() if k != 'runs'}
-    text = out(body, 0)
     lines = ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in rec['runs'])
-    return text[:-2] + ',\n "runs": [\n' + lines + '\n ]\n}\n'
+    runs = ('{\n "about": ' + json.dumps(RUNS_ABOUT) + ',\n "record": ' + json.dumps(rec['version'] + '.json')
+            + ',\n "runs": [\n' + lines + '\n ]\n}\n')
+    data = runs.encode()
+    body = {k: v for k, v in rec.items() if k not in ('runs', 'runs_file')}
+    body['runs_file'] = {'file': rec['version'] + '.runs.json', 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+    return out(body, 0) + '\n', runs
+
+
+RUNS_ABOUT = ("The runs that the NVIDIA text record beside this file lists, one per line, in the form its runs_fields gives. "
+              "The record names this file by size and SHA-256. No words.")
 
 
 LISTED_ABOUT = ("Where each run that the record lists is, for tools/release/lc29_record.py to find its start again. No words. "
@@ -573,7 +581,7 @@ def make(rec, where, folder, sources, copies=(), measured=None, root=ROOT, s=Non
 
 def differences(a, b):
     """The keys, and run numbers, where two records differ."""
-    out = [k for k in sorted(set(a) | set(b)) if k != 'runs' and a.get(k) != b.get(k)]
+    out = [k for k in sorted(set(a) | set(b)) if k not in ('runs', 'runs_file') and a.get(k) != b.get(k)]
     ra, rb = {r[0]: r for r in a['runs']}, {r[0]: r for r in b['runs']}
     runs = sorted(n for n in set(ra) | set(rb) if ra.get(n) != rb.get(n))
     if runs:
@@ -603,17 +611,20 @@ def main(argv, root=ROOT):
         else:
             measured = json.loads(Path(value).read_text())
     v = lc28_counts.version()
-    before = path(v, 'record', root).read_text()
-    rec, where = json.loads(before), listed(v, root)
+    before = (path(v, 'record', root).read_text(), path(v, 'runs', root).read_text())
+    original = lc28_counts.record(v, root)
+    rec, where = json.loads(json.dumps(original)), listed(v, root)
     for note in make(rec, where, folder, sources, copies, measured, root):
         print(note)
     text = dump(rec)
     if command == 'write':
-        path(v, 'record', root).write_text(text)
+        path(v, 'record', root).write_text(text[0])
+        path(v, 'runs', root).write_text(text[1])
         path(v, 'listed', root).write_text(dump_where(where))
-        print(f"{path(v, 'record', root).name}: {len(text.encode()):,} bytes, {rec['totals']['runs_listed']} runs listed")
+        print(f"{path(v, 'record', root).name}: {len(text[0].encode()):,} bytes; {path(v, 'runs', root).name}: "
+              f"{len(text[1].encode()):,} bytes, {rec['totals']['runs_listed']} runs listed")
         return
-    problems = differences(json.loads(before), rec)
+    problems = differences(original, rec)
     if text != before and not problems:
         problems = ['the record is not in the form this tool writes']
     if dump_where(where) != path(v, 'listed', root).read_text():

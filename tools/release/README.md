@@ -165,9 +165,18 @@ The tests use a stand-in for GitHub. They cannot prove a real release, attestati
 
 ## The NVIDIA text record
 
-`release/nvidia-text/<version>.json` lists the runs of six or more words in the served files that match
-NVIDIA's documentation (shared's LC-28 and LC-29), with no words. `<version>.listed.json` and
-`<version>.counted.json` say where each run is in the served files. `lc29_record.py` works out from those
+The record of runs of six or more words in the served files that match NVIDIA's documentation
+(shared's LC-28 and LC-29) is four files in `release/nvidia-text/`, none of which holds a word:
+
+| File | What |
+|---|---|
+| `<version>.json` | The record: what was measured, the copies and their files, the covering files, the decisions, the answers, the counts per served file and the totals. `runs_file` names the runs file by size and SHA-256 |
+| `<version>.runs.json` | The listed runs, one per line, in the form the record's `runs_fields` gives |
+| `<version>.listed.json` | Where each listed run is in the served files |
+| `<version>.counted.json` | Where each counted run is, for `lc28_counts.py count` |
+
+`lc28_counts.record()` reads the record with its runs, and stops when the runs file is not the one the
+record names. The tree test checks that too. Each file stays under the tree test's 200,000 bytes. `lc29_record.py` works out from those
 places, the version folder and the source archives where each run starts in its copy's source, and writes
 the record again; `check` says whether the record is what it gives:
 

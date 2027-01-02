@@ -81,6 +81,17 @@ test('a broken download does not stay, and a wrong file is fetched again', () =>
     assert.equal(fs.readFileSync(temp + '/file', 'utf8'), 'right');
   } finally { fs.rmSync(temp, {recursive: true}); }
 });
+test('the NVIDIA text record names its runs file by size and SHA-256', () => {
+  const records = files.filter(name => /^release\/nvidia-text\/[^/]+\.json$/.test(name) && !/\.(runs|listed|counted)\.json$/.test(name));
+  assert.ok(records.length > 0);
+  for (const name of records) {
+    const {runs_file: pin} = JSON.parse(fs.readFileSync(at(name)));
+    const data = fs.readFileSync(at('release/nvidia-text/' + pin.file));
+    assert.equal(data.length, pin.size, name);
+    assert.equal(createHash('sha256').update(data).digest('hex'), pin.sha256, name);
+    assert.equal(JSON.parse(data).record, name.split('/').pop(), name);
+  }
+});
 test('every licence text belongs to a component', () => {
   assert.equal(fs.readFileSync(at('licences/linux/MIT.txt'), 'utf8'), fs.readFileSync(at('LICENSE'), 'utf8'));
   assert.equal(fs.readFileSync(at('licences/linux/MIT-0.txt'), 'utf8'), fs.readFileSync(at('runtime/recipes/gpgpu-sim-linux/programs/MIT-0.txt'), 'utf8'));

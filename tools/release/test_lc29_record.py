@@ -4,6 +4,7 @@
 All text here is made up. No test holds or prints words of NVIDIA's documentation. The real record's
 starts need the built files and the source archives; `lc29_record.py check` is that check."""
 import collections
+import contextlib
 import hashlib
 import io
 import json
@@ -142,6 +143,32 @@ class Starts(unittest.TestCase):
         self.assertEqual(rec['served_ids'], {'S1': 'page.js'})
         self.assertEqual(rec['start_marks']['by_numbers'], [1])
 
+    def test_write_then_check_and_a_changed_line_fails(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        served = f'a {PHRASE} b\nc {PHRASE} d\n'
+        rec, where, folder, sources, root = tiny(tmp.name, served, f'top\nc {PHRASE} d\na {PHRASE} b\n', [(1, 1), (2, first_of(served, nth=1))])
+        v = rec['version']
+        lr.path(v, 'record', root).parent.mkdir(parents=True)
+        main, runs = lr.dump(rec)
+        lr.path(v, 'record', root).write_text(main)
+        lr.path(v, 'runs', root).write_text(runs)
+        lr.path(v, 'listed', root).write_text(lr.dump_where(where))
+        args = [str(folder), str(sources)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(SystemExit, 'differs'):
+                lr.main(['check'] + args, root)
+            lr.main(['write'] + args, root)
+            lr.main(['check'] + args, root)
+        self.assertEqual([r[3] for r in lc28_counts.record(v, root)['runs']], [3, 2])
+        rec = lc28_counts.record(v, root)
+        rec['runs'][0][3] = 1
+        main, runs = lr.dump(rec)
+        lr.path(v, 'record', root).write_text(main)
+        lr.path(v, 'runs', root).write_text(runs)
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, r'runs \[1\]'):
+            lr.main(['check'] + args, root)
+
     def test_other_words_at_a_place_stop_it(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -215,8 +242,10 @@ class Starts(unittest.TestCase):
 class TheRecord(unittest.TestCase):
     def test_the_record_and_listed_json_are_in_the_form_the_tool_writes(self):
         v = lc28_counts.version()
-        text = lr.path(v, 'record', lr.ROOT).read_text()
-        self.assertEqual(lr.dump(json.loads(text)), text)
+        texts = (lr.path(v, 'record', lr.ROOT).read_text(), lr.path(v, 'runs', lr.ROOT).read_text())
+        self.assertEqual(lr.dump(lc28_counts.record()), texts)
+        for text in texts:
+            self.assertLess(len(text.encode()), 200000)
         text = lr.path(v, 'listed', lr.ROOT).read_text()
         self.assertEqual(lr.dump_where(json.loads(text)), text)
 
@@ -257,6 +286,19 @@ class TheRecord(unittest.TestCase):
             o = runs[r['copy_of']]
             self.assertEqual((r['words'], r['line'], r['word'], r['place']), (o['words'], o['line'], o['word'], o['place']), r['n'])
             self.assertEqual(r['answer'], o['answer'] if o['answer'] in ('C', 'L') else 'P', r['n'])
+
+    def test_the_record_names_its_runs_file_by_sha256(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            v = lc28_counts.version()
+            folder = Path(tmp)/'release'/'nvidia-text'
+            folder.mkdir(parents=True)
+            main, runs = lr.dump(lc28_counts.record())
+            (folder/f'{v}.json').write_text(main)
+            (folder/f'{v}.runs.json').write_text(runs)
+            self.assertEqual(len(lc28_counts.record(v, tmp)['runs']), len(json.loads(runs)['runs']))
+            (folder/f'{v}.runs.json').write_text(runs.replace('"C"', '"L"', 1))
+            with self.assertRaisesRegex(SystemExit, 'is not the runs file that the record names'):
+                lc28_counts.record(v, tmp)
 
     def test_the_usage_is_in_the_help(self):
         self.assertIn('lc29_record.py check FOLDER SOURCES', lr.usage())
