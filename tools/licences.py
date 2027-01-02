@@ -153,9 +153,10 @@ TEXTS = {
                     "those of Numba's own licence, at the top of this file.\n"
                     'Our copy of Numba is compiled, and compiling takes out comments. So the copyright lines at the top of a '
                     'file are here too when that comment names no licence. The licence of such a file is in the list above.')]),
-    'numba-docstrings.txt': ('NVIDIA notices for words in Numba 0.68.1\n\n'
-                         'Some docstrings of Numba 0.68.1 hold runs of six or more words that match NVIDIA\'s documentation. Each run '
-                         'named here is also in a documentation file of an NVIDIA repository, under an open licence. So our copy of Numba '
+    'numba-docstrings.txt': ('NVIDIA notices for words in Numba 0.68.1 and other parts of this runtime\n\n'
+                         'Some docstrings of Numba 0.68.1, and some strings in this runtime\'s copies of NumPy, CPython, LLVM, Pyodide, '
+                         'llvmlite and Emscripten, hold runs of six or more words that match NVIDIA\'s documentation. Each run '
+                         'is also in a file of an NVIDIA repository, under an open licence. So this runtime '
                          "carries that file's copyright lines and licence, below, with the reason for each. This runtime holds no file of "
                          "these repositories. Numba's own notices are in numba.txt. runtime/notice-files.json, in the source of this "
                          'runtime, pins each file by repository, commit, path and SHA-256.', from_pins('numba-docstrings.txt')),

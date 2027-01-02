@@ -1,11 +1,11 @@
-NVIDIA notices for words in Numba 0.68.1
+NVIDIA notices for words in Numba 0.68.1 and other parts of this runtime
 
-Some docstrings of Numba 0.68.1 hold runs of six or more words that match NVIDIA's documentation. Each run named here is also in a documentation file of an NVIDIA repository, under an open licence. So our copy of Numba carries that file's copyright lines and licence, below, with the reason for each. This runtime holds no file of these repositories. Numba's own notices are in numba.txt. runtime/notice-files.json, in the source of this runtime, pins each file by repository, commit, path and SHA-256.
+Some docstrings of Numba 0.68.1, and some strings in this runtime's copies of NumPy, CPython, LLVM, Pyodide, llvmlite and Emscripten, hold runs of six or more words that match NVIDIA's documentation. Each run is also in a file of an NVIDIA repository, under an open licence. So this runtime carries that file's copyright lines and licence, below, with the reason for each. This runtime holds no file of these repositories. Numba's own notices are in numba.txt. runtime/notice-files.json, in the source of this runtime, pins each file by repository, commit, path and SHA-256.
 
 ==============================================================================
 NVIDIA/cutlass, LICENSE.txt
 From NVIDIA/cutlass at commit c01754ffdfe8dfb16b5e26b73ffea8028f687a55, LICENSE.txt: 2,217 bytes, SHA-256 4487183416eb822a8c564d45fa2b20c78cb338687eeb8b5b896224efe19df68d
-Why it is here: 3 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/cpython/setobj.py lines 945, 973 and 996) are also in media/docs/cutlass_compiler/cute_dialect.rst of this commit (SHA-256 1bbf91198d645a20ffb62db71a97b1dcf7a2717b2e3dda7084f43fe8a64666f3). That page has no header of its own, so this file is its licence.
+Why it is here: 3 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/cpython/setobj.py lines 945, 973 and 996) are also in media/docs/cutlass_compiler/cute_dialect.rst of this commit (SHA-256 1bbf91198d645a20ffb62db71a97b1dcf7a2717b2e3dda7084f43fe8a64666f3). That page has no header of its own, so this file is its licence. 47 runs in the other copies of this runtime are also in documentation files of this commit that have no header of their own; release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them.
 ==============================================================================
 
 Copyright (c) 2017 - 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
@@ -51,7 +51,7 @@ Certain files within this repository are subject to separate licensing terms:
 ==============================================================================
 NVIDIA/warp, LICENSE.md
 From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, LICENSE.md: 11,431 bytes, SHA-256 47107323a174bfffeaffdc5b778152c3f9bdf66b2ecec4229542480d5937bcf9
-Why it is here: 2 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/np/ufunc/parallel.py line 636; numba/testing/main.py line 38) are also in docs/user_guide/differentiability.rst (SHA-256 fced6a996d85a8985d13517be3b3eff5484868df5fc8109fd95fc8eebc421d59) and docs/user_guide/interoperability/jax.rst (SHA-256 ff05be316a957ff486538905e89175695ec03dc3e9a491d7340d3de03b499f78) of this commit. Those pages have no header of their own, so this file is their licence.
+Why it is here: 2 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/np/ufunc/parallel.py line 636; numba/testing/main.py line 38) are also in docs/user_guide/differentiability.rst (SHA-256 fced6a996d85a8985d13517be3b3eff5484868df5fc8109fd95fc8eebc421d59) and docs/user_guide/interoperability/jax.rst (SHA-256 ff05be316a957ff486538905e89175695ec03dc3e9a491d7340d3de03b499f78) of this commit. Those pages have no header of their own, so this file is their licence. 419 runs in the other copies of this runtime are also in documentation files of this commit that have no header of their own; release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. It is also the licence that the SPDX lines of the 5 warp files below name.
 ==============================================================================
 
 Copyright (c) 2022 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
@@ -261,7 +261,7 @@ Copyright (c) 2022 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 ==============================================================================
 NVIDIA/numba-cuda, LICENSE
 From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, LICENSE: 1,327 bytes, SHA-256 a9e4bc20eb44a09978a8787d4bd2c83cf266efb19094995dd9173744d321824f
-Why it is here: The licence that the SPDX lines of the 8 numba-cuda files below name. Numba's own list of parts, in numba.txt, has the same terms.
+Why it is here: The licence that the SPDX lines of the 11 numba-cuda files below name. Numba's own list of parts, in numba.txt, has the same terms.
 ==============================================================================
 
 Copyright (c) 2012, Anaconda, Inc.
@@ -363,3 +363,75 @@ Why it is here: 1 run of words in Numba 0.68.1 that matches NVIDIA's documentati
 
 SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/numba/cuda/cloudpickle/cloudpickle.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/numba/cuda/cloudpickle/cloudpickle.py: 59,591 bytes, SHA-256 a39ea8676cc643b2ee9672e456c67a3b05e812889d5a5bc25062b312f15d5a8c
+Why it is here: 15 runs of words in CPython 3.12.7, NumPy 2.0.2, llvmlite 0.50.0 and runtime-gpu v0.1.0-rc.9 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, docs/source/conf.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, docs/source/conf.py: 1,595 bytes, SHA-256 9add8d7f2f2d567e79806ed0581f9498d4811f5d9a80ca41abea265ff279840c
+Why it is here: 15 runs of words in runtime-gpu v0.1.0-rc.9 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/__init__.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/__init__.py: 211 bytes, SHA-256 e0febf48c04880f7f713b3b6af13d74b3fcc6d200736ac7446783e9ec8321906
+Why it is here: 2 runs of words in runtime-gpu v0.1.0-rc.9 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/warp, warp/_src/types.py, the copyright and SPDX lines at its top
+From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, warp/_src/types.py: 413,407 bytes, SHA-256 ccb78456a0027f281cdd89d5455efb15981de5423a959622d9dcacb204d5c20a
+Why it is here: 5 runs of words in CPython 3.12.7 and NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2022 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+
+==============================================================================
+NVIDIA/warp, warp/_src/builtins.py, the copyright and SPDX lines at its top
+From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, warp/_src/builtins.py: 786,485 bytes, SHA-256 95e8d7a4c065241a6b0cc9c3df4d467ceb495fa6f6ed8d7c402ee7a0734ee9f7
+Why it is here: 2 runs of words in LLVM 23.1.0 and NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2022 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+
+==============================================================================
+NVIDIA/warp, warp/tests/test_grad_customs.py, the copyright and SPDX lines at its top
+From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, warp/tests/test_grad_customs.py: 27,941 bytes, SHA-256 92ef6e9c945a7af1de0001f1c5a612762bf5a7538a92af6446c620c6613f8e0c
+Why it is here: 7 runs of words in NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2022 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+
+==============================================================================
+NVIDIA/warp, warp/tests/test_sgd.py, the copyright and SPDX lines at its top
+From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, warp/tests/test_sgd.py: 10,200 bytes, SHA-256 ff7dbb174de47481d3d077013f03aaf72f372f7030b2683b28ed2fe93d4cb176
+Why it is here: 13 runs of words in NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+
+==============================================================================
+NVIDIA/warp, warp/tests/test_jet_ops.py, the copyright and SPDX lines at its top
+From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, warp/tests/test_jet_ops.py: 98,462 bytes, SHA-256 298e06b7af1ee648f6164fcffc55b9a260cd9872149aacf6ab1f4b53fdd6b222
+Why it is here: 2 runs of words in NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0

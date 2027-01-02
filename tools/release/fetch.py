@@ -41,9 +41,9 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def trusted(url):
+def trusted(url, hosts=HOSTS):
     parts = urllib.parse.urlsplit(url)
-    return (parts.scheme == 'https' and parts.hostname in HOSTS and parts.port is None
+    return (parts.scheme == 'https' and parts.hostname in hosts and parts.port is None
             and parts.username is None and parts.password is None and parts.netloc == parts.hostname)
 
 
@@ -89,9 +89,9 @@ def download(open_url, url, size, pin, part):
     require(sha.hexdigest() == pin, 'Public bytes differ: ' + url)
 
 
-def fetch(url, size, pin, path, open_url=None, wait=WAIT):
-    """Download url to path, or check the file already there."""
-    require(trusted(url), 'Untrusted URL ' + url)
+def fetch(url, size, pin, path, open_url=None, wait=WAIT, hosts=HOSTS):
+    """Download url to path, or check the file already there. hosts: where url may be."""
+    require(trusted(url, hosts), 'Untrusted URL ' + url)
     require(isinstance(size, int) and size > 0 and PIN.fullmatch(pin), 'Bad pin for ' + url)
     path = Path(path)
     if path.exists() or path.is_symlink():

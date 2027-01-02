@@ -17,6 +17,16 @@ FOLDER is the version folder that make.py writes. TOOL is a copy of the tool; wi
 tool is fetched from raw.githubusercontent.com at the pinned commit. Either way its SHA-256 is
 checked before it is loaded. The command fails when a served file differs from the record, when a
 run's words are not the measured ones, or when a count differs. It prints counts only.
+
+The record gives the SHA-256 of each served file it measured, or null for a file that names the
+release commit or the source archive. This checks every SHA-256 that is not null:
+
+  python3 -B tools/release/lc28_counts.py served FOLDER SOURCES [--built]
+
+SOURCES is the folder of source files that make.py read. The offline archive's OFFLINE.md,
+preview.py and start.html are made here as archive.py makes them. The built files, and the source
+files that the build writes, are checked only with --built: their bytes are the released ones only
+when release/manifest.json names a release.
 """
 import collections
 import hashlib
@@ -33,7 +43,10 @@ import types
 import unicodedata
 import zipfile
 
+import archive
+import common
 import fetch
+import offline_files
 
 ROOT = Path(__file__).resolve().parents[2]
 PIN = dict(repository='snowch-labs/course-and-lab-shared', commit='84583401bf6b4d07e5831bc17030843264e19784',
@@ -43,6 +56,10 @@ URL = f"https://raw.githubusercontent.com/{PIN['repository']}/{PIN['commit']}/{P
 WORD = re.compile(r'[a-z0-9]+')
 STRING = re.compile(rb'[\x20-\x7e\t\n]{4,}')
 NOTICES = {'N1': 'licences/numba.txt', 'N2': 'licences/numba-docstrings.txt'}
+HOSTS = frozenset({'raw.githubusercontent.com'})
+OFFLINE = 'offline archive: '
+# Source files the build writes: collect-source.sh makes them from the built tree.
+FROM_BUILD = ('linked-objects.txt', 'gpgpu-sim-files-removed.txt', 'numba-files-removed.txt', 'BUILD.md')
 
 
 def require(condition, message):
@@ -62,14 +79,26 @@ def counted(v=None, root=ROOT):
     return json.loads((Path(root)/'release'/'nvidia-text'/f'{v or version()}.counted.json').read_text())
 
 
+def spans(items):
+    """The run numbers of a start_marks list: single numbers and [first, last]."""
+    return {n for x in items for n in (range(x[0], x[1] + 1) if isinstance(x, list) else [x])}
+
+
 def runs(rec):
-    """The record's runs as dicts: n, words, file, line, place, answer, covered_by, notice and the extras."""
+    """The record's runs as dicts: n, words, file, line, word, place, answer, covered_by, notice, the extras,
+    and the start marks same_place, alike and by_numbers. A served file's id becomes its name."""
+    marks = rec.get('start_marks', {})
+    same, numbers = spans(marks.get('same_place', [])), spans(marks.get('by_numbers', []))
+    alike = {n: int(k) for k, v in marks.get('alike', {}).items() for n in spans(v)}
     out = []
     for row in rec['runs']:
         r = dict(zip(('n', 'words', 'file', 'line', 'place', 'answer', 'covered_by', 'notice'), row + [None] * (8 - len(row))))
         r['notice'] = NOTICES.get(r.get('notice'))
+        r['file'] = rec.get('served_ids', {}).get(r['file'], r['file'])
+        r['line'], r['word'] = r['line'] if isinstance(r['line'], list) else (r['line'], None)
         if len(row) > 8:
             r.update(row[8])
+        r['same_place'], r['alike'], r['by_numbers'] = r['n'] in same, alike.get(r['n'], 1), r['n'] in numbers
         out.append(r)
     return out
 
@@ -86,10 +115,10 @@ def load(path, pin=PIN):
 
 
 def fetched(folder):
-    """The tool at the pinned commit, downloaded into folder and checked."""
-    part = Path(folder)/'nvidia_text_shape.py.part'
-    fetch.download(fetch.opener(), URL, PIN['size'], PIN['sha256'], part)
-    return load(part.rename(Path(folder)/'nvidia_text_shape.py'))
+    """The tool at the pinned commit, downloaded into folder and checked. fetch.fetch refuses any host but raw.githubusercontent.com."""
+    path = Path(folder)/'nvidia_text_shape.py'
+    fetch.fetch(URL, PIN['size'], PIN['sha256'], path, hosts=HOSTS)
+    return load(path)
 
 
 def strings_of_pyc(data):
@@ -123,7 +152,8 @@ def units(data, name):
 
 
 def count(folder, rec, where, tool):
-    """Sort every counted run again. Return {(copy, served file): Counter of classes}."""
+    """Sort again the counted runs that where (the record's counted.json) lists, and only those.
+    Return {(copy, served file): Counter of classes}. It finds no run itself: the measurement did that."""
     folder = Path(folder)
     shas = {e['served_file']: e['sha256'] for e in rec['per_file']['files']}
     seen, out = set(), collections.defaultdict(collections.Counter)
@@ -161,8 +191,37 @@ def compare(rec, found):
     return problems
 
 
+def served(folder, sources, rec, built=False, s=None):
+    """The served files whose bytes differ from the record's SHA-256 that is not null: a list of problems."""
+    folder, sources = Path(folder), Path(sources)
+    payload = archive.payload(s or common.site(), {'version': rec['version'], 'files': []})
+    problems, checked = [], 0
+    for e in rec['served_files']:
+        name = e['file']
+        if e['sha256'] is None:
+            continue
+        inner = name[len(OFFLINE):] if name.startswith(OFFLINE) else None
+        if inner == 'OFFLINE.md':
+            problems.append("offline archive: OFFLINE.md lists the source archive's SHA-256, so the record cannot give its own")
+            continue
+        if not built and (name in offline_files.BUILT or inner in FROM_BUILD):
+            continue
+        data = payload[inner] if inner in payload else (sources/inner).read_bytes() if inner else (folder/name).read_bytes()
+        checked += 1
+        if (hashlib.sha256(data).hexdigest(), len(data)) != (e['sha256'], e['size']):
+            problems.append(f"{name}: {len(data):,} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}; "
+                            f"the record gives {e['size']:,} bytes, {e['sha256']}")
+    return checked, problems
+
+
 def main(argv):
-    require(len(argv) in (2, 3) and argv[0] == 'count', __doc__.split('\n\n')[-2])
+    if argv[:1] == ['served']:
+        require(len(argv) in (3, 4) and argv[3:] in ([], ['--built']), __doc__.split('\n\n')[-2])
+        checked, problems = served(argv[1], argv[2], record(), built=argv[3:] == ['--built'])
+        require(not problems, '\n'.join(problems))
+        print(f'{checked} served files have the SHA-256 that the record gives.')
+        return
+    require(len(argv) in (2, 3) and argv[0] == 'count', __doc__.split('\n\n')[-5])
     rec, where = record(), counted()
     require(rec['sorting']['commit'] == PIN['commit'] and rec['sorting']['sha256'] == PIN['sha256'],
             'The record names another tool than the pinned one')
@@ -172,8 +231,8 @@ def main(argv):
     print(f"{PIN['path']} {tool.VERSION} at {PIN['commit']}, Python {platform.python_version()}, "
           f"unicodedata {unicodedata.unidata_version}; the record was sorted with Python {rec['sorting']['python']}, "
           f"unicodedata {rec['sorting']['unicodedata']}")
-    for (copy, served), c in sorted(found.items()):
-        print(f"{copy}, {served}: {c['list']} list, {c['unbroken']} unbroken")
+    for (copy, name), c in sorted(found.items()):
+        print(f"{copy}, {name}: {c['list']} list, {c['unbroken']} unbroken")
     problems = compare(rec, found)
     require(not problems, '\n'.join(problems))
     print('The counts are the ones in the record.')

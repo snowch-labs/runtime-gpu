@@ -76,9 +76,67 @@ class Record(unittest.TestCase):
             if e['file'] in built and e['file'] not in offline_files.DIRECTED:
                 self.assertEqual(e['sha256'], built[e['file']], e['file'])
 
+    def test_the_offline_files_made_here_have_their_sha256(self):
+        # archive.payload makes start.html and preview.py from this commit alone. OFFLINE.md lists the source
+        # archive, which holds this record, so the record cannot give its SHA-256.
+        served = {e['file']: e for e in REC['served_files']}
+        made = archive.payload(archive.common.site(), {'version': REC['version'], 'files': []})
+        for name, data in made.items():
+            e = served[nt.OFFLINE + name]
+            if name == 'OFFLINE.md':
+                self.assertIsNone(e['sha256'])
+                self.assertIn('source archive', e['sha256_note'])
+            else:
+                self.assertEqual((e['sha256'], e['size']), (hashlib.sha256(data).hexdigest(), len(data)), name)
+        for name in ('index.html', 'frame.html', 'SHA256SUMS', offline_files.MANIFEST):
+            self.assertIsNone(served[name]['sha256'], name)
+
+    def test_two_listed_runs_share_a_start_only_when_they_start_at_one_place(self):
+        # A run's place is its file, line, word in the line (or offset), length and page. Two listed runs
+        # may have the same place only when the measurement found them at one place of the source,
+        # which start_marks.same_place says. A run marked so shares its start with another run.
+        at = collections.defaultdict(list)
+        for r in RUNS:
+            start = (r['file'], r['line'], r['word'], r.get('offset'))
+            at[start].append(r)
+            self.assertFalse(r['line'] is None and r.get('offset') is None, r['n'])
+        for runs in at.values():
+            places = collections.Counter((r['words'], REC['places'][r['place']][0]) for r in runs)
+            for r in runs:
+                if places[(r['words'], REC['places'][r['place']][0])] > 1:
+                    self.assertTrue(r['same_place'], r['n'])
+                if r['same_place']:
+                    self.assertGreater(len(runs), 1, r['n'])
+        self.assertTrue(all(isinstance(r['line'], int) for r in RUNS if r['line'] is not None))
+
+    def test_served_finds_a_sha256_that_is_not_the_made_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder, sources = Path(tmp)/'v', Path(tmp)/'s'
+            folder.mkdir(), sources.mkdir()
+            (folder/'a.mjs').write_bytes(b'a')
+            (folder/'worker.mjs').write_bytes(b'built')
+            (sources/'BUILD.md').write_bytes(b'b')
+            made = archive.payload(archive.common.site(), {'version': REC['version'], 'files': []})
+            entry = lambda name, data: dict(file=name, sha256=hashlib.sha256(data).hexdigest(), size=len(data))
+            rec = dict(version=REC['version'], served_files=[
+                entry('a.mjs', b'a'), entry('worker.mjs', b'other'), dict(file='index.html', sha256=None, size=None),
+                entry(nt.OFFLINE + 'start.html', made['start.html']), entry(nt.OFFLINE + 'BUILD.md', b'b')])
+            self.assertEqual(nt.served(folder, sources, rec), (2, []))
+            checked, problems = nt.served(folder, sources, rec, built=True)
+            self.assertEqual(checked, 4)
+            self.assertEqual(len(problems), 1)
+            self.assertTrue(problems[0].startswith('worker.mjs: 5 bytes'))
+            rec['served_files'][3] = entry(nt.OFFLINE + 'start.html', b'rc.8')
+            rec['served_files'].append(entry(nt.OFFLINE + 'OFFLINE.md', b'x'))
+            checked, problems = nt.served(folder, sources, rec)
+            self.assertEqual(len(problems), 2)
+            self.assertTrue(problems[0].startswith('offline archive: start.html: 3,414 bytes'))
+            self.assertTrue(problems[1].startswith('offline archive: OFFLINE.md lists the source archive'))
+
     def test_every_id_resolves(self):
         files = {row[0]: (c['project'] + ' ' + c['version'], row) for c in REC['copies'] for row in c['files']}
         served = {e['file'] for e in REC['served_files']}
+        self.assertLessEqual(set(REC['served_ids'].values()), served)
         for r in RUNS:
             self.assertTrue(r['file'] in files or r['file'] in served, r['n'])
             page, _ = REC['places'][r['place']]
@@ -153,6 +211,10 @@ class Pinned(unittest.TestCase):
     def test_the_url_is_the_pinned_commit_on_raw_githubusercontent(self):
         self.assertEqual(nt.URL, 'https://raw.githubusercontent.com/snowch-labs/course-and-lab-shared/'
                                  '84583401bf6b4d07e5831bc17030843264e19784/conformance/nvidia_text_shape.py')
+        # fetched() goes through fetch.fetch, which allows this host only when asked.
+        self.assertTrue(nt.fetch.trusted(nt.URL, nt.HOSTS))
+        self.assertFalse(nt.fetch.trusted(nt.URL))
+        self.assertFalse(nt.fetch.trusted(nt.URL.replace('https:', 'http:'), nt.HOSTS))
 
     def folder(self, tmp):
         """A text file, a zip holding a .pyc and a binary, with one run in each."""

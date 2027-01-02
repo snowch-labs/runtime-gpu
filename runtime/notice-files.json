@@ -11,7 +11,7 @@
       "licence": "BSD-3-Clause",
       "take": "whole",
       "notice": "numba-docstrings.txt",
-      "why": "3 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/cpython/setobj.py lines 945, 973 and 996) are also in media/docs/cutlass_compiler/cute_dialect.rst of this commit (SHA-256 1bbf91198d645a20ffb62db71a97b1dcf7a2717b2e3dda7084f43fe8a64666f3). That page has no header of its own, so this file is its licence."
+      "why": "3 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/cpython/setobj.py lines 945, 973 and 996) are also in media/docs/cutlass_compiler/cute_dialect.rst of this commit (SHA-256 1bbf91198d645a20ffb62db71a97b1dcf7a2717b2e3dda7084f43fe8a64666f3). That page has no header of its own, so this file is its licence. 47 runs in the other copies of this runtime are also in documentation files of this commit that have no header of their own; release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them."
     },
     {
       "repository": "NVIDIA/warp",
@@ -23,7 +23,7 @@
       "licence": "Apache-2.0",
       "take": "whole",
       "notice": "numba-docstrings.txt",
-      "why": "2 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/np/ufunc/parallel.py line 636; numba/testing/main.py line 38) are also in docs/user_guide/differentiability.rst (SHA-256 fced6a996d85a8985d13517be3b3eff5484868df5fc8109fd95fc8eebc421d59) and docs/user_guide/interoperability/jax.rst (SHA-256 ff05be316a957ff486538905e89175695ec03dc3e9a491d7340d3de03b499f78) of this commit. Those pages have no header of their own, so this file is their licence."
+      "why": "2 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/np/ufunc/parallel.py line 636; numba/testing/main.py line 38) are also in docs/user_guide/differentiability.rst (SHA-256 fced6a996d85a8985d13517be3b3eff5484868df5fc8109fd95fc8eebc421d59) and docs/user_guide/interoperability/jax.rst (SHA-256 ff05be316a957ff486538905e89175695ec03dc3e9a491d7340d3de03b499f78) of this commit. Those pages have no header of their own, so this file is their licence. 419 runs in the other copies of this runtime are also in documentation files of this commit that have no header of their own; release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. It is also the licence that the SPDX lines of the 5 warp files below name."
     },
     {
       "repository": "NVIDIA/numba-cuda",
@@ -35,7 +35,7 @@
       "licence": "BSD-2-Clause",
       "take": "whole",
       "notice": "numba-docstrings.txt",
-      "why": "The licence that the SPDX lines of the 8 numba-cuda files below name. Numba's own list of parts, in numba.txt, has the same terms."
+      "why": "The licence that the SPDX lines of the 11 numba-cuda files below name. Numba's own list of parts, in numba.txt, has the same terms."
     },
     {
       "repository": "NVIDIA/numba-cuda",
@@ -132,6 +132,102 @@
       "take": "copyright and SPDX lines",
       "notice": "numba-docstrings.txt",
       "why": "1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/core/typing/npydecl.py line 32) is also in this file. Only the copyright and SPDX lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "numba_cuda/numba/cuda/cloudpickle/cloudpickle.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/numba_cuda/numba/cuda/cloudpickle/cloudpickle.py",
+      "size": 59591,
+      "sha256": "a39ea8676cc643b2ee9672e456c67a3b05e812889d5a5bc25062b312f15d5a8c",
+      "licence": "BSD-2-Clause",
+      "take": "copyright and SPDX lines",
+      "notice": "numba-docstrings.txt",
+      "why": "15 runs of words in CPython 3.12.7, NumPy 2.0.2, llvmlite 0.50.0 and runtime-gpu v0.1.0-rc.9 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "docs/source/conf.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/docs/source/conf.py",
+      "size": 1595,
+      "sha256": "9add8d7f2f2d567e79806ed0581f9498d4811f5d9a80ca41abea265ff279840c",
+      "licence": "BSD-2-Clause",
+      "take": "copyright and SPDX lines",
+      "notice": "numba-docstrings.txt",
+      "why": "15 runs of words in runtime-gpu v0.1.0-rc.9 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "numba_cuda/__init__.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/numba_cuda/__init__.py",
+      "size": 211,
+      "sha256": "e0febf48c04880f7f713b3b6af13d74b3fcc6d200736ac7446783e9ec8321906",
+      "licence": "BSD-2-Clause",
+      "take": "copyright and SPDX lines",
+      "notice": "numba-docstrings.txt",
+      "why": "2 runs of words in runtime-gpu v0.1.0-rc.9 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/warp",
+      "commit": "b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e",
+      "path": "warp/_src/types.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/warp/b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e/warp/_src/types.py",
+      "size": 413407,
+      "sha256": "ccb78456a0027f281cdd89d5455efb15981de5423a959622d9dcacb204d5c20a",
+      "licence": "Apache-2.0",
+      "take": "copyright and SPDX lines",
+      "notice": "numba-docstrings.txt",
+      "why": "5 runs of words in CPython 3.12.7 and NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/warp",
+      "commit": "b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e",
+      "path": "warp/_src/builtins.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/warp/b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e/warp/_src/builtins.py",
+      "size": 786485,
+      "sha256": "95e8d7a4c065241a6b0cc9c3df4d467ceb495fa6f6ed8d7c402ee7a0734ee9f7",
+      "licence": "Apache-2.0",
+      "take": "copyright and SPDX lines",
+      "notice": "numba-docstrings.txt",
+      "why": "2 runs of words in LLVM 23.1.0 and NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/warp",
+      "commit": "b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e",
+      "path": "warp/tests/test_grad_customs.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/warp/b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e/warp/tests/test_grad_customs.py",
+      "size": 27941,
+      "sha256": "92ef6e9c945a7af1de0001f1c5a612762bf5a7538a92af6446c620c6613f8e0c",
+      "licence": "Apache-2.0",
+      "take": "copyright and SPDX lines",
+      "notice": "numba-docstrings.txt",
+      "why": "7 runs of words in NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/warp",
+      "commit": "b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e",
+      "path": "warp/tests/test_sgd.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/warp/b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e/warp/tests/test_sgd.py",
+      "size": 10200,
+      "sha256": "ff7dbb174de47481d3d077013f03aaf72f372f7030b2683b28ed2fe93d4cb176",
+      "licence": "Apache-2.0",
+      "take": "copyright and SPDX lines",
+      "notice": "numba-docstrings.txt",
+      "why": "13 runs of words in NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/warp",
+      "commit": "b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e",
+      "path": "warp/tests/test_jet_ops.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/warp/b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e/warp/tests/test_jet_ops.py",
+      "size": 98462,
+      "sha256": "298e06b7af1ee648f6164fcffc55b9a260cd9872149aacf6ab1f4b53fdd6b222",
+      "licence": "Apache-2.0",
+      "take": "copyright and SPDX lines",
+      "notice": "numba-docstrings.txt",
+      "why": "2 runs of words in NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken."
     }
   ]
 }

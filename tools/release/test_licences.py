@@ -99,7 +99,7 @@ class PinnedNotices(unittest.TestCase):
         """The release's NVIDIA text record (LC-29) names, for each covered run, the notice file that carries its
         covering file's notice. Each run that points to a pinned notice file needs a pin of that repository and
         commit for that file. When the covering file's own header is its licence, that header needs its own pin,
-        or the record names the pins whose sections carry the same copyright statement and the whole licence text.
+        and that repository's licence text needs a whole pin too.
         So a pin taken out with its section fails here, though the notice file then still matches the pins."""
         import lc28_counts
         record = lc28_counts.record()
@@ -113,15 +113,12 @@ class PinnedNotices(unittest.TestCase):
             pins = [r for r in licences.NOTICE_PINS if 'licences/' + r['notice'] == run['notice']
                     and (r['repository'], r['commit']) == (cov['repository'], cov['commit'])]
             self.assertTrue(pins, f"run {run['n']}: no pin of {cov['repository']} at {cov['commit']} in {run['notice']}")
-            if cov['licence'].startswith('own header') and cov['path'] not in [r['path'] for r in pins]:
-                self.assertIn('carried_by', cov, f"run {run['n']}: {cov['path']} is not pinned")
-                text = (licences.ROOT/run['notice']).read_text()
-                statement = cov['header'][0].replace('SPDX-FileCopyrightText: ', '')
-                self.assertIn(statement, text)
-                carriers = [r for r in licences.NOTICE_PINS if 'licences/' + r['notice'] == run['notice']
-                            and f"{r['repository']} {r['path']}" in cov['carried_by']]
-                self.assertEqual(len(carriers), len(cov['carried_by']), f"run {run['n']}: a pin it names is gone")
-                self.assertTrue(any(r['take'] == 'whole' and r['repository'] == cov['repository'] for r in carriers))
+            self.assertNotIn('carried_by', cov)
+            if cov['licence'].startswith('own header'):
+                own = [r for r in pins if r['path'] == cov['path']]
+                self.assertEqual([(r['sha256'], r['take']) for r in own], [(cov['sha256'], 'copyright and SPDX lines')],
+                                 f"run {run['n']}: {cov['path']} is not pinned")
+                self.assertTrue(any(r['take'] == 'whole' for r in pins), f"run {run['n']}: no licence text of {cov['repository']}")
             checked += 1
         self.assertEqual(checked, record['totals']['notice_in_numba-docstrings.txt'])
 

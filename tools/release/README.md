@@ -153,7 +153,7 @@ then no longer runs, and nothing here can notice. To start it again, open
 | `watch.py` | What the hosting check does with its result |
 | `fetch.py` | Downloads without signing in, only from GitHub's hosts |
 | `release_state.py` | The form of the state files in `release/` |
-| `lc28_counts.py` | The shared sorting tool of LC-28, pinned by commit and SHA-256, and the check that the NVIDIA text record's counts are what it gives |
+| `lc28_counts.py` | The shared sorting tool of LC-28, pinned by commit and SHA-256, the check that the NVIDIA text record's counts are what it gives, and the check of the SHA-256s it gives for served files |
 | `upstream.py` | The upstream check: a Pyodide with a fixed Python |
 
 ```sh

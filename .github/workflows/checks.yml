@@ -96,6 +96,14 @@ jobs:
         # A newer Ubuntu compiler gives other bytes. That is not a fault, so this step only tells.
         # When release/manifest.json names a release, it fails: the bytes tested above must be the released ones.
         run: node runtime/tools/assets.mjs --compare || [ "$(tr -d '[:space:]' <release/manifest.json)" = null ]
+      - name: Check the SHA-256s that the NVIDIA text record gives for served files
+        # LC-29: each SHA-256 in the record that is not null must be that of the file made here.
+        # The built files, and the source files the build writes, only when release/manifest.json names a release.
+        run: |
+          set -euo pipefail
+          if [ "$(tr -d '[:space:]' <release/manifest.json)" = null ]; then built=; else built=--built; fi
+          python3 -B tools/release/lc28_counts.py served \
+            "$RUNNER_TEMP/made/site/runtime-gpu/$(node -p "require('./release/site.json').version")" out/source $built
       - name: Sort the counted NVIDIA text runs again with the pinned shared tool
         # LC-28 and LC-29: the record's counts of lists and unbroken strings must be what the tool gives.
         # Only when release/manifest.json names a release: then the bytes are the released ones.
