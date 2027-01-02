@@ -316,7 +316,6 @@ def tidy(text):
 
 
 def make(folder, fetch=fetched):
-    check_pins()
     needed = sorted({pin(p['archive']) for _, parts in TEXTS.values() for p in parts if p['kind'] != 'pinned'})
     files = {archive: read(folder, archive) for archive in needed}
     out = {}
@@ -338,6 +337,8 @@ def bison(generated):
 
 def main(args):
     target = ROOT/'licences'
+    # Here, and not in make(): the recipe for Linux makes a few texts of its own with make().
+    check_pins()
     if args[:1] == ['write'] and len(args) in (2, 3):
         texts = make(args[1])
         if len(args) == 3:
