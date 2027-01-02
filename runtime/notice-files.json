@@ -1,0 +1,137 @@
+{
+  "comment": "Single files of other projects whose notices licences/ carries. This runtime ships no part of these projects and offers none of these files as source. Each is here because a part that we ship holds runs of six or more words that match NVIDIA's documentation and that are also in a documentation file of that repository (shared's LC-28), so the copy carries that file's copyright lines and licence. tools/licences.py fetches each file from its address, checks its size and SHA-256 and writes the notice file that it names. take: whole, or only the copyright lines at the file's top.",
+  "files": [
+    {
+      "repository": "NVIDIA/cutlass",
+      "commit": "c01754ffdfe8dfb16b5e26b73ffea8028f687a55",
+      "path": "LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/NVIDIA/cutlass/c01754ffdfe8dfb16b5e26b73ffea8028f687a55/LICENSE.txt",
+      "size": 2217,
+      "sha256": "4487183416eb822a8c564d45fa2b20c78cb338687eeb8b5b896224efe19df68d",
+      "licence": "BSD-3-Clause",
+      "take": "whole",
+      "notice": "numba-docstrings.txt",
+      "why": "3 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/cpython/setobj.py lines 945, 973 and 996) are also in media/docs/cutlass_compiler/cute_dialect.rst of this commit (SHA-256 1bbf91198d645a20ffb62db71a97b1dcf7a2717b2e3dda7084f43fe8a64666f3). That page has no header of its own, so this file is its licence."
+    },
+    {
+      "repository": "NVIDIA/warp",
+      "commit": "b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e",
+      "path": "LICENSE.md",
+      "url": "https://raw.githubusercontent.com/NVIDIA/warp/b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e/LICENSE.md",
+      "size": 11431,
+      "sha256": "47107323a174bfffeaffdc5b778152c3f9bdf66b2ecec4229542480d5937bcf9",
+      "licence": "Apache-2.0",
+      "take": "whole",
+      "notice": "numba-docstrings.txt",
+      "why": "2 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/np/ufunc/parallel.py line 636; numba/testing/main.py line 38) are also in docs/user_guide/differentiability.rst (SHA-256 fced6a996d85a8985d13517be3b3eff5484868df5fc8109fd95fc8eebc421d59) and docs/user_guide/interoperability/jax.rst (SHA-256 ff05be316a957ff486538905e89175695ec03dc3e9a491d7340d3de03b499f78) of this commit. Those pages have no header of their own, so this file is their licence."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/LICENSE",
+      "size": 1327,
+      "sha256": "a9e4bc20eb44a09978a8787d4bd2c83cf266efb19094995dd9173744d321824f",
+      "licence": "BSD-2-Clause",
+      "take": "whole",
+      "notice": "numba-docstrings.txt",
+      "why": "The licence that the SPDX lines of the 8 numba-cuda files below name. Numba's own list of parts, in numba.txt, has the same terms."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "numba_cuda/numba/cuda/core/analysis.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/numba_cuda/numba/cuda/core/analysis.py",
+      "size": 29017,
+      "sha256": "26d7ea86d586473db0a9d29543b5ad86318b573e7e1bcfc7dfea250e1891a1bb",
+      "licence": "BSD-2-Clause",
+      "take": "copyright lines",
+      "notice": "numba-docstrings.txt",
+      "why": "1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/core/analysis.py line 199) is also in this file. Only the copyright lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "numba_cuda/numba/cuda/core/base.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/numba_cuda/numba/cuda/core/base.py",
+      "size": 46252,
+      "sha256": "a0a1bc7c6425a90cfbe2c7f34325dbf34490a5b9ceda4df2a8b11833caaf0e89",
+      "licence": "BSD-2-Clause",
+      "take": "copyright lines",
+      "notice": "numba-docstrings.txt",
+      "why": "1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/core/base.py line 954) is also in this file. Only the copyright lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "numba_cuda/numba/cuda/core/ir_utils.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/numba_cuda/numba/cuda/core/ir_utils.py",
+      "size": 97741,
+      "sha256": "b14d3ff91757119909529af5c97ee93c2f31c986d2b1c1ce58c78e17c6a2d189",
+      "licence": "BSD-2-Clause",
+      "take": "copyright lines",
+      "notice": "numba-docstrings.txt",
+      "why": "1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/core/ir_utils.py line 668) is also in this file. Only the copyright lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "numba_cuda/numba/cuda/core/unsafe/refcount.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/numba_cuda/numba/cuda/core/unsafe/refcount.py",
+      "size": 3060,
+      "sha256": "57e11fea2bb16f4d24991438aa6a8eb671b1efd3dc5cb416605a4503b7fe70ce",
+      "licence": "BSD-2-Clause",
+      "take": "copyright lines",
+      "notice": "numba-docstrings.txt",
+      "why": "2 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/core/unsafe/refcount.py line 16; numba/parfors/parfor_lowering.py line 547) are also in this file. Only the copyright lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "numba_cuda/numba/cuda/cpython/numbers.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/numba_cuda/numba/cuda/cpython/numbers.py",
+      "size": 50423,
+      "sha256": "89b0099658f631b7fe4475b2f9e7fb8318b61d5a185029488f7f8b926ecf26f1",
+      "licence": "BSD-2-Clause",
+      "take": "copyright lines",
+      "notice": "numba-docstrings.txt",
+      "why": "1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/cpython/numbers.py line 67) is also in this file. Only the copyright lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "numba_cuda/numba/cuda/memory_management/nrt_context.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/numba_cuda/numba/cuda/memory_management/nrt_context.py",
+      "size": 15594,
+      "sha256": "4c5196834967d69740b4a3f7b2ff4370e0c0100413167a226225934e95fd369d",
+      "licence": "BSD-2-Clause",
+      "take": "copyright lines",
+      "notice": "numba-docstrings.txt",
+      "why": "8 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/core/runtime/context.py lines 57, 94, 124, 158, 196, 228, 263 and 290) are also in this file. Only the copyright lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "numba_cuda/numba/cuda/np/ufunc/decorators.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/numba_cuda/numba/cuda/np/ufunc/decorators.py",
+      "size": 5728,
+      "sha256": "bb823ac22e324b2c1c9ff65b9c1ee93a834b6bd83cc44471271c1b1b73a943f5",
+      "licence": "BSD-2-Clause",
+      "take": "copyright lines",
+      "notice": "numba-docstrings.txt",
+      "why": "1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/np/ufunc/decorators.py line 183) is also in this file. Only the copyright lines at its top are taken."
+    },
+    {
+      "repository": "NVIDIA/numba-cuda",
+      "commit": "152868224df441cf7250c63b6e0545bb99f16c5d",
+      "path": "numba_cuda/numba/cuda/typing/npydecl.py",
+      "url": "https://raw.githubusercontent.com/NVIDIA/numba-cuda/152868224df441cf7250c63b6e0545bb99f16c5d/numba_cuda/numba/cuda/typing/npydecl.py",
+      "size": 22959,
+      "sha256": "1e73a2f63db3fce1197ea84935d923ed106879338e22a74618952f89eaf262c8",
+      "licence": "BSD-2-Clause",
+      "take": "copyright lines",
+      "notice": "numba-docstrings.txt",
+      "why": "1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/core/typing/npydecl.py line 32) is also in this file. Only the copyright lines at its top are taken."
+    }
+  ]
+}

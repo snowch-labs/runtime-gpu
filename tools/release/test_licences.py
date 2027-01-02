@@ -47,5 +47,52 @@ class Headers(unittest.TestCase):
         self.assertIn('From numba/misc/appdirs.py, the copyright lines at its top', text)
 
 
+
+class PinnedNotices(unittest.TestCase):
+    ROW = dict(repository='Some/project', commit='a' * 40, path='LICENSE', url='https://raw.githubusercontent.com/Some/project/' + 'a' * 40 + '/LICENSE',
+               size=12, sha256='b' * 64, licence='MIT', take='whole', notice='some.txt', why='Words in a part are also in a file of it.')
+
+    def texts(self, *rows):
+        return {'some.txt': ('Some notices', [licences.pinned(r) for r in rows])}
+
+    def test_a_carried_pin_passes(self):
+        licences.check_pins([self.ROW], self.texts(self.ROW))
+
+    def test_a_pin_that_no_notice_carries_fails(self):
+        with self.assertRaisesRegex(SystemExit, 'does not carry it'):
+            licences.check_pins([self.ROW], self.texts())
+        with self.assertRaisesRegex(SystemExit, 'does not carry it'):
+            licences.check_pins([{**self.ROW, 'notice': 'other.txt'}], self.texts(self.ROW))
+
+    def test_a_notice_of_a_file_that_is_not_pinned_fails(self):
+        with self.assertRaisesRegex(SystemExit, 'does not pin'):
+            licences.check_pins([], self.texts(self.ROW))
+
+    def test_a_pin_must_name_a_full_commit_and_its_own_address(self):
+        with self.assertRaisesRegex(SystemExit, 'full commit'):
+            licences.check_pins([{**self.ROW, 'commit': 'main'}], {})
+        with self.assertRaisesRegex(SystemExit, 'address'):
+            licences.check_pins([{**self.ROW, 'url': self.ROW['url'].replace('LICENSE', 'COPYING')}], {})
+        with self.assertRaisesRegex(SystemExit, 'fields'):
+            licences.check_pins([{**self.ROW, 'take': 'some'}], {})
+
+    def test_a_section_names_the_pin_and_takes_only_the_top_lines(self):
+        row = {**self.ROW, 'take': 'copyright lines'}
+        text = '# SPDX-FileCopyrightText: Copyright (c) 2025 Someone\n# SPDX-License-Identifier: MIT\n\n"""Doc words."""\n'
+        out = licences.section(licences.pinned(row), text)
+        self.assertIn(f"From Some/project at commit {'a' * 40}, LICENSE: 12 bytes, SHA-256 {'b' * 64}\nWhy it is here: ", out)
+        self.assertIn('SPDX-FileCopyrightText: Copyright (c) 2025 Someone\nSPDX-License-Identifier: MIT\n', out)
+        self.assertNotIn('Doc words', out)
+        with self.assertRaisesRegex(SystemExit, 'No copyright line'):
+            licences.section(licences.pinned(row), '"""Doc."""\n')
+
+    def test_the_real_pins_are_each_in_their_notice_file(self):
+        licences.check_pins()
+        for row in licences.NOTICE_PINS:
+            text = (licences.ROOT/'licences'/row['notice']).read_text()
+            self.assertIn(f"From {row['repository']} at commit {row['commit']}, {row['path']}: {row['size']:,} bytes, SHA-256 {row['sha256']}\n",
+                          text)
+
+
 if __name__ == '__main__':
     unittest.main()

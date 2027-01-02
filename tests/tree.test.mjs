@@ -42,6 +42,21 @@ test('every source file belongs to a component, with its licence texts', () => {
     for (const text of s.licences) assert.ok(notices.includes('licences/' + text), `${s.file}: ${text}`);
   }
 });
+test('every pinned notice file is carried in a notice file of a component', () => {
+  const {files: pins} = JSON.parse(fs.readFileSync(at('runtime/notice-files.json')));
+  assert.ok(pins.length > 0);
+  const notices = components.flatMap(c => c.notices);
+  for (const p of pins) {
+    const what = `${p.repository} ${p.path}`;
+    assert.match(p.commit, /^[0-9a-f]{40}$/, what); assert.match(p.sha256, /^[0-9a-f]{64}$/, what); assert.ok(p.size > 0 && p.why, what);
+    assert.equal(p.url, `https://raw.githubusercontent.com/${p.repository}/${p.commit}/${p.path}`, what);
+    assert.ok(files.includes('licences/' + p.notice), `${what}: licences/${p.notice} is not in git`);
+    assert.ok(notices.includes('licences/' + p.notice), `${what}: no component lists licences/${p.notice}`);
+    const text = fs.readFileSync(at('licences/' + p.notice), 'utf8');
+    assert.ok(text.includes(`From ${p.repository} at commit ${p.commit}, ${p.path}: ${p.size.toLocaleString('en')} bytes, SHA-256 ${p.sha256}\n`),
+      `${what}: licences/${p.notice} does not carry it`);
+  }
+});
 test('the file modes in the source do not depend on who builds it', () => {
   const [command] = fs.readFileSync(at('runtime/tools/collect-source.sh'), 'utf8').match(/git [^|)]*archive --prefix=runtime-gpu\/ HEAD \./);
   const list = execFileSync('bash', ['-o', 'pipefail', '-c', command + ' | tar tvf -'], {cwd: root, maxBuffer: 1 << 24}).toString().trim().split('\n');
