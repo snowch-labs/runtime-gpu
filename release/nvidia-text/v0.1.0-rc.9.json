@@ -9,7 +9,7 @@
  "covers": "The files that a learner's browser receives or that the offline archive holds, apart from the source archives that the release offers as the source of what it ships.",
  "measured": {
   "on": "runtime-gpu v0.1.0-rc.8, on 2027-01-02, against 67 NVIDIA documentation pages fetched that day",
-  "why_it_holds_for_this_version": "v0.1.0-rc.9 changes no built file of v0.1.0-rc.8: release/assets.json is the same, and the CI build's compare step checks the bytes. So Numba's package and numba-runtime.py, where every run is, have rc.8's bytes. rc.9 adds only notice files and the pages that name the version, which hold no run.",
+  "why_it_holds_for_this_version": "v0.1.0-rc.9 changes no built file of v0.1.0-rc.8: release/assets.json is the same, and the CI build's compare step checks the bytes. So Numba's package and numba-runtime.py, where every run is, have rc.8's bytes. Besides the notices, rc.9 changes only the pages and modules that name the version.",
   "what": "Every maximal run of 6 or more words in the strings of the compiled Numba files, in the two licence files of Numba's package, in the 12 .so files and in numba-runtime.py. None is in the .so files."
  },
  "totals": {

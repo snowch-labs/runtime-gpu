@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PINS = json.loads((ROOT/'runtime'/'sources.json').read_text())['sources']
 NOTICE_PINS = json.loads((ROOT/'runtime'/'notice-files.json').read_text())['files']
 PIN_KEYS = {'repository', 'commit', 'path', 'url', 'size', 'sha256', 'licence', 'take', 'notice', 'why'}
-TAKES = ('whole', 'copyright lines')
+TAKES = ('whole', 'copyright and SPDX lines')
 LINE = '=' * 78
 GRANT = re.compile(r'Redistribution and use|Permission to use|Permission is|freely granted|public domain', re.I)
 COPYRIGHT = re.compile(r'copyright', re.I)
@@ -63,7 +63,7 @@ def part(heading, archive, path, start, end=None, note=''):
 
 def pinned(row):
     """One file of runtime/notice-files.json: whole, or only the copyright and SPDX lines at its top."""
-    return dict(heading=f"{row['repository']}, {row['path']}" + (', the lines at its top' if row['take'] != 'whole' else ''),
+    return dict(heading=f"{row['repository']}, {row['path']}" + (', the copyright and SPDX lines at its top' if row['take'] != 'whole' else ''),
                 pin=row, kind='pinned')
 
 
