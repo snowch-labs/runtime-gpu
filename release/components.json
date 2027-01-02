@@ -43,7 +43,9 @@
         "offline-manifest.json"
       ],
       "notices": [
-        "licences/MIT.txt"
+        "licences/MIT.txt",
+        "licences/numba.txt",
+        "licences/numba-docstrings.txt"
       ],
       "source": [
         "runtime-gpu-source.tar.gz",
@@ -102,7 +104,9 @@
       ],
       "notices": [
         "licences/gpgpu-sim.txt",
-        "licences/MIT.txt"
+        "licences/MIT.txt",
+        "licences/numba.txt",
+        "licences/numba-docstrings.txt"
       ],
       "source": [
         "gpgpu-sim-c3eeb6d-files-removed.tar.gz",
@@ -191,7 +195,9 @@
         "worker.mjs"
       ],
       "notices": [
-        "licences/emscripten-4.0.20.txt"
+        "licences/emscripten-4.0.20.txt",
+        "licences/numba.txt",
+        "licences/numba-docstrings.txt"
       ],
       "source": [
         "emscripten-4.0.20.tar.gz",
@@ -215,7 +221,9 @@
         "nvptx.wasm"
       ],
       "notices": [
-        "licences/llvm.txt"
+        "licences/llvm.txt",
+        "licences/numba.txt",
+        "licences/numba-docstrings.txt"
       ],
       "source": [
         "llvm-project-23.1.0.src.tar.xz",
@@ -238,7 +246,9 @@
       ],
       "notices": [
         "licences/libm.txt",
-        "licences/MIT.txt"
+        "licences/MIT.txt",
+        "licences/numba.txt",
+        "licences/numba-docstrings.txt"
       ],
       "source": [
         "llvm-project-23.1.0.src.tar.xz",
@@ -265,7 +275,9 @@
       ],
       "notices": [
         "licences/MPL-2.0.txt",
-        "licences/pyodide-javascript.txt"
+        "licences/pyodide-javascript.txt",
+        "licences/numba.txt",
+        "licences/numba-docstrings.txt"
       ],
       "source": [
         "pyodide-0.27.7-source.tar.gz",
@@ -306,7 +318,9 @@
         "python_stdlib.zip"
       ],
       "notices": [
-        "licences/cpython.txt"
+        "licences/cpython.txt",
+        "licences/numba.txt",
+        "licences/numba-docstrings.txt"
       ],
       "source": [
         "cpython-3.12.7.tar.gz",
@@ -376,7 +390,9 @@
         "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl"
       ],
       "notices": [
-        "licences/numpy.txt"
+        "licences/numpy.txt",
+        "licences/numba.txt",
+        "licences/numba-docstrings.txt"
       ],
       "source": [
         "numpy-2.0.2.tar.gz",
@@ -387,7 +403,7 @@
     {
       "name": "numba",
       "title": "Numba 0.68.1",
-      "statement": "Built by us. Files taken out of the source: the list beside the source archive names both with the reason. In the package we left out Numba's tests (numba/tests and numba/cuda/tests), its compiler for extension modules, C and C++ files, CUDA C++ files and type stubs. The source archive keeps all of these. We set MACHINE_BITS in numba/core/config.py to 64, because the simulated GPU has 64-bit addresses, and compiled the Python files ahead of time. Compiling takes out comments: licences/numba.txt holds the notices and copyright lines from the comments of the files. At run time a course may put its own words before the docstrings of some objects, for help(); no file changes (docs in INTERFACE.md).",
+      "statement": "Built by us. Files taken out of the source: the list beside the source archive names both with the reason. In the package we left out Numba's tests (numba/tests and numba/cuda/tests), its compiler for extension modules, C and C++ files, CUDA C++ files and type stubs. The source archive keeps all of these. We set MACHINE_BITS in numba/core/config.py to 64, because the simulated GPU has 64-bit addresses, and compiled the Python files ahead of time. Compiling takes out comments: licences/numba.txt holds the notices and copyright lines from the comments of the files. Some of Numba's docstrings hold words that are also in documentation files of NVIDIA repositories: licences/numba-docstrings.txt holds those files' copyright lines and licences, with the reason for each. These notices are carried under our rule for text that matches NVIDIA's documentation; Numba's licence is unchanged. At run time a course may put its own words before the docstrings of some objects, for help(); no file changes (docs in INTERFACE.md).",
       "licences": [
         "BSD-2-Clause"
       ],
@@ -395,7 +411,8 @@
         "numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl"
       ],
       "notices": [
-        "licences/numba.txt"
+        "licences/numba.txt",
+        "licences/numba-docstrings.txt"
       ],
       "source": [
         "numba-0.68.1-files-removed.tar.gz",
@@ -415,7 +432,9 @@
         "llvmlite.zip"
       ],
       "notices": [
-        "licences/llvmlite.txt"
+        "licences/llvmlite.txt",
+        "licences/numba.txt",
+        "licences/numba-docstrings.txt"
       ],
       "source": [
         "llvmlite-0.50.0.tar.gz",
@@ -478,7 +497,9 @@
       ],
       "notices": [
         "licences/linux/gpgpu-sim.txt",
-        "licences/linux/MIT.txt"
+        "licences/linux/MIT.txt",
+        "licences/linux/numba.txt",
+        "licences/linux/numba-docstrings.txt"
       ],
       "source": [
         "gpgpu-sim-c3eeb6d-files-removed.tar.gz",

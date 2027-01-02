@@ -1,0 +1,437 @@
+NVIDIA notices for words in Numba 0.68.1 and other parts of this runtime
+
+Some docstrings of Numba 0.68.1, and some strings in this runtime's copies of NumPy, CPython, LLVM, Pyodide, llvmlite and Emscripten, hold runs of six or more words that match NVIDIA's documentation. Each run is also in a file of an NVIDIA repository, under an open licence. So this runtime carries that file's copyright lines and licence, below, with the reason for each. This runtime holds no file of these repositories. Numba's own notices are in numba.txt. runtime/notice-files.json, in the source of this runtime, pins each file by repository, commit, path and SHA-256.
+
+==============================================================================
+NVIDIA/cutlass, LICENSE.txt
+From NVIDIA/cutlass at commit c01754ffdfe8dfb16b5e26b73ffea8028f687a55, LICENSE.txt: 2,217 bytes, SHA-256 4487183416eb822a8c564d45fa2b20c78cb338687eeb8b5b896224efe19df68d
+Why it is here: 3 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/cpython/setobj.py lines 945, 973 and 996) are also in media/docs/cutlass_compiler/cute_dialect.rst of this commit (SHA-256 1bbf91198d645a20ffb62db71a97b1dcf7a2717b2e3dda7084f43fe8a64666f3). That page has no header of its own, so this file is its licence. 47 runs in the other copies of this runtime are also in documentation files of this commit that have no header of their own; release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them.
+==============================================================================
+
+Copyright (c) 2017 - 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-3-Clause
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+this list of conditions and the following disclaimer in the documentation
+and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Certain files within this repository are subject to separate licensing terms:
+
+- The files located in the `python/CuTeDSL` directory are licensed under the
+  NVIDIA End User License Agreement (EULA). Please refer to
+  https://docs.nvidia.com/cutlass/latest/media/docs/pythonDSL/license.html
+  for the full terms.
+- The files located in the `skills/cute-dsl-deprecation-migration` directory
+  are dual-licensed under CC-BY-4.0 AND Apache-2.0. Please refer to
+  `skills/cute-dsl-deprecation-migration/LICENSE` for the full terms. This dual
+  license applies to that directory only; the rest of the repository remains
+  licensed under BSD-3-Clause, except as noted above.
+
+==============================================================================
+NVIDIA/warp, LICENSE.md
+From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, LICENSE.md: 11,431 bytes, SHA-256 47107323a174bfffeaffdc5b778152c3f9bdf66b2ecec4229542480d5937bcf9
+Why it is here: 2 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/np/ufunc/parallel.py line 636; numba/testing/main.py line 38) are also in docs/user_guide/differentiability.rst (SHA-256 fced6a996d85a8985d13517be3b3eff5484868df5fc8109fd95fc8eebc421d59) and docs/user_guide/interoperability/jax.rst (SHA-256 ff05be316a957ff486538905e89175695ec03dc3e9a491d7340d3de03b499f78) of this commit. Those pages have no header of their own, so this file is their licence. 419 runs in the other copies of this runtime are also in documentation files of this commit that have no header of their own; release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. It is also the licence that the SPDX lines of the 5 warp files below name.
+==============================================================================
+
+Copyright (c) 2022 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+==============================================================================
+NVIDIA/numba-cuda, LICENSE
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, LICENSE: 1,327 bytes, SHA-256 a9e4bc20eb44a09978a8787d4bd2c83cf266efb19094995dd9173744d321824f
+Why it is here: The licence that the SPDX lines of the 11 numba-cuda files below name. Numba's own list of parts, in numba.txt, has the same terms.
+==============================================================================
+
+Copyright (c) 2012, Anaconda, Inc.
+Copyright (c) 2024, NVIDIA CORPORATION.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+Redistributions of source code must retain the above copyright notice,
+this list of conditions and the following disclaimer.
+
+Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/numba/cuda/core/analysis.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/numba/cuda/core/analysis.py: 29,017 bytes, SHA-256 26d7ea86d586473db0a9d29543b5ad86318b573e7e1bcfc7dfea250e1891a1bb
+Why it is here: 1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/core/analysis.py line 199) is also in this file. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/numba/cuda/core/base.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/numba/cuda/core/base.py: 46,252 bytes, SHA-256 a0a1bc7c6425a90cfbe2c7f34325dbf34490a5b9ceda4df2a8b11833caaf0e89
+Why it is here: 1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/core/base.py line 954) is also in this file. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/numba/cuda/core/ir_utils.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/numba/cuda/core/ir_utils.py: 97,741 bytes, SHA-256 b14d3ff91757119909529af5c97ee93c2f31c986d2b1c1ce58c78e17c6a2d189
+Why it is here: 1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/core/ir_utils.py line 668) is also in this file. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2017 Intel Corporation
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/numba/cuda/core/unsafe/refcount.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/numba/cuda/core/unsafe/refcount.py: 3,060 bytes, SHA-256 57e11fea2bb16f4d24991438aa6a8eb671b1efd3dc5cb416605a4503b7fe70ce
+Why it is here: 2 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/core/unsafe/refcount.py line 16; numba/parfors/parfor_lowering.py line 547) are also in this file. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/numba/cuda/cpython/numbers.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/numba/cuda/cpython/numbers.py: 50,423 bytes, SHA-256 89b0099658f631b7fe4475b2f9e7fb8318b61d5a185029488f7f8b926ecf26f1
+Why it is here: 1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/cpython/numbers.py line 67) is also in this file. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/numba/cuda/memory_management/nrt_context.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/numba/cuda/memory_management/nrt_context.py: 15,594 bytes, SHA-256 4c5196834967d69740b4a3f7b2ff4370e0c0100413167a226225934e95fd369d
+Why it is here: 8 runs of words in Numba 0.68.1 that match NVIDIA's documentation (numba/core/runtime/context.py lines 57, 94, 124, 158, 196, 228, 263 and 290) are also in this file. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/numba/cuda/np/ufunc/decorators.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/numba/cuda/np/ufunc/decorators.py: 5,728 bytes, SHA-256 bb823ac22e324b2c1c9ff65b9c1ee93a834b6bd83cc44471271c1b1b73a943f5
+Why it is here: 1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/np/ufunc/decorators.py line 183) is also in this file. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/numba/cuda/typing/npydecl.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/numba/cuda/typing/npydecl.py: 22,959 bytes, SHA-256 1e73a2f63db3fce1197ea84935d923ed106879338e22a74618952f89eaf262c8
+Why it is here: 1 run of words in Numba 0.68.1 that matches NVIDIA's documentation (numba/core/typing/npydecl.py line 32) is also in this file. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/numba/cuda/cloudpickle/cloudpickle.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/numba/cuda/cloudpickle/cloudpickle.py: 59,591 bytes, SHA-256 a39ea8676cc643b2ee9672e456c67a3b05e812889d5a5bc25062b312f15d5a8c
+Why it is here: 15 runs of words in CPython 3.12.7, NumPy 2.0.2, llvmlite 0.50.0 and runtime-gpu v0.1.0-rc.9 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, docs/source/conf.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, docs/source/conf.py: 1,595 bytes, SHA-256 9add8d7f2f2d567e79806ed0581f9498d4811f5d9a80ca41abea265ff279840c
+Why it is here: 15 runs of words in runtime-gpu v0.1.0-rc.9 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/numba-cuda, numba_cuda/__init__.py, the copyright and SPDX lines at its top
+From NVIDIA/numba-cuda at commit 152868224df441cf7250c63b6e0545bb99f16c5d, numba_cuda/__init__.py: 211 bytes, SHA-256 e0febf48c04880f7f713b3b6af13d74b3fcc6d200736ac7446783e9ec8321906
+Why it is here: 2 runs of words in runtime-gpu v0.1.0-rc.9 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: BSD-2-Clause
+
+==============================================================================
+NVIDIA/warp, warp/_src/types.py, the copyright and SPDX lines at its top
+From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, warp/_src/types.py: 413,407 bytes, SHA-256 ccb78456a0027f281cdd89d5455efb15981de5423a959622d9dcacb204d5c20a
+Why it is here: 5 runs of words in CPython 3.12.7 and NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2022 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+
+==============================================================================
+NVIDIA/warp, warp/_src/builtins.py, the copyright and SPDX lines at its top
+From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, warp/_src/builtins.py: 786,485 bytes, SHA-256 95e8d7a4c065241a6b0cc9c3df4d467ceb495fa6f6ed8d7c402ee7a0734ee9f7
+Why it is here: 2 runs of words in LLVM 23.1.0 and NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2022 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+
+==============================================================================
+NVIDIA/warp, warp/tests/test_grad_customs.py, the copyright and SPDX lines at its top
+From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, warp/tests/test_grad_customs.py: 27,941 bytes, SHA-256 92ef6e9c945a7af1de0001f1c5a612762bf5a7538a92af6446c620c6613f8e0c
+Why it is here: 7 runs of words in NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2022 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+
+==============================================================================
+NVIDIA/warp, warp/tests/test_sgd.py, the copyright and SPDX lines at its top
+From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, warp/tests/test_sgd.py: 10,200 bytes, SHA-256 ff7dbb174de47481d3d077013f03aaf72f372f7030b2683b28ed2fe93d4cb176
+Why it is here: 13 runs of words in NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+
+==============================================================================
+NVIDIA/warp, warp/tests/test_jet_ops.py, the copyright and SPDX lines at its top
+From NVIDIA/warp at commit b0ad7bf054e49dca0e4e4c21b4bf29f6fab8e02e, warp/tests/test_jet_ops.py: 98,462 bytes, SHA-256 298e06b7af1ee648f6164fcffc55b9a260cd9872149aacf6ab1f4b53fdd6b222
+Why it is here: 2 runs of words in NumPy 2.0.2 that match NVIDIA's documentation are also in this file. release/nvidia-text/v0.1.0-rc.9.json, in the source of this runtime, lists them. Only the copyright and SPDX lines at its top are taken.
+==============================================================================
+
+SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0

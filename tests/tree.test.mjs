@@ -42,6 +42,21 @@ test('every source file belongs to a component, with its licence texts', () => {
     for (const text of s.licences) assert.ok(notices.includes('licences/' + text), `${s.file}: ${text}`);
   }
 });
+test('every pinned notice file is carried in a notice file of a component', () => {
+  const {files: pins} = JSON.parse(fs.readFileSync(at('runtime/notice-files.json')));
+  assert.ok(pins.length > 0);
+  const notices = components.flatMap(c => c.notices);
+  for (const p of pins) {
+    const what = `${p.repository} ${p.path}`;
+    assert.match(p.commit, /^[0-9a-f]{40}$/, what); assert.match(p.sha256, /^[0-9a-f]{64}$/, what); assert.ok(p.size > 0 && p.why, what);
+    assert.equal(p.url, `https://raw.githubusercontent.com/${p.repository}/${p.commit}/${p.path}`, what);
+    assert.ok(files.includes('licences/' + p.notice), `${what}: licences/${p.notice} is not in git`);
+    assert.ok(notices.includes('licences/' + p.notice), `${what}: no component lists licences/${p.notice}`);
+    const text = fs.readFileSync(at('licences/' + p.notice), 'utf8');
+    assert.ok(text.includes(`From ${p.repository} at commit ${p.commit}, ${p.path}: ${p.size.toLocaleString('en')} bytes, SHA-256 ${p.sha256}\n`),
+      `${what}: licences/${p.notice} does not carry it`);
+  }
+});
 test('the file modes in the source do not depend on who builds it', () => {
   const [command] = fs.readFileSync(at('runtime/tools/collect-source.sh'), 'utf8').match(/git [^|)]*archive --prefix=runtime-gpu\/ HEAD \./);
   const list = execFileSync('bash', ['-o', 'pipefail', '-c', command + ' | tar tvf -'], {cwd: root, maxBuffer: 1 << 24}).toString().trim().split('\n');
@@ -66,9 +81,23 @@ test('a broken download does not stay, and a wrong file is fetched again', () =>
     assert.equal(fs.readFileSync(temp + '/file', 'utf8'), 'right');
   } finally { fs.rmSync(temp, {recursive: true}); }
 });
+test('the NVIDIA text record names its runs file by size and SHA-256', () => {
+  const records = files.filter(name => /^release\/nvidia-text\/[^/]+\.json$/.test(name) && !/\.(runs|listed|counted)\.json$/.test(name));
+  assert.ok(records.length > 0);
+  for (const name of records) {
+    const {runs_file: pin} = JSON.parse(fs.readFileSync(at(name)));
+    const data = fs.readFileSync(at('release/nvidia-text/' + pin.file));
+    assert.equal(data.length, pin.size, name);
+    assert.equal(createHash('sha256').update(data).digest('hex'), pin.sha256, name);
+    assert.equal(JSON.parse(data).record, name.split('/').pop(), name);
+  }
+});
 test('every licence text belongs to a component', () => {
   assert.equal(fs.readFileSync(at('licences/linux/MIT.txt'), 'utf8'), fs.readFileSync(at('LICENSE'), 'utf8'));
   assert.equal(fs.readFileSync(at('licences/linux/MIT-0.txt'), 'utf8'), fs.readFileSync(at('runtime/recipes/gpgpu-sim-linux/programs/MIT-0.txt'), 'utf8'));
+  for (const name of ['numba.txt', 'numba-docstrings.txt']) {
+    assert.ok(fs.readFileSync(at('licences/linux/' + name)).equals(fs.readFileSync(at('licences/' + name))), 'licences/linux/' + name);
+  }
   assert.deepEqual([...new Set(components.flatMap(c => c.notices))].map(name => place(name.slice('licences/'.length))).sort(),
     files.filter(name => name.startsWith('licences/') || name === 'LICENSE').sort());
 });

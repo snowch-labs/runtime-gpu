@@ -12,17 +12,28 @@ that the part comes from. The words are the original's.
 
 GENERATED holds the parsers that Bison wrote (build/gpgpu-sim/out/record/parsers).
 Their notice comes from no archive, so only write reads them.
+
+Some notices come from single files of projects that we do not ship, which
+runtime/notice-files.json pins. write and check fetch each one into
+downloads/notice-files/ (or $DOWNLOADS/notice-files/) and stop when its size or
+SHA-256 is not the pinned one. Each pin must end up in the notice file it names.
 """
 import fnmatch
+import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tarfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PINS = json.loads((ROOT/'runtime'/'sources.json').read_text())['sources']
+NOTICE_PINS = json.loads((ROOT/'runtime'/'notice-files.json').read_text())['files']
+PIN_KEYS = {'repository', 'commit', 'path', 'url', 'size', 'sha256', 'licence', 'take', 'notice', 'why'}
+TAKES = ('whole', 'copyright and SPDX lines')
 LINE = '=' * 78
 GRANT = re.compile(r'Redistribution and use|Permission to use|Permission is|freely granted|public domain', re.I)
 COPYRIGHT = re.compile(r'copyright', re.I)
@@ -48,6 +59,16 @@ def blocks(heading, archive, *patterns, note='', copyrights=False, tags=False, h
 
 def part(heading, archive, path, start, end=None, note=''):
     return dict(heading=heading, archive=archive, path=path, start=start, end=end, note=note, kind='part')
+
+
+def pinned(row):
+    """One file of runtime/notice-files.json: whole, or only the copyright and SPDX lines at its top."""
+    return dict(heading=f"{row['repository']}, {row['path']}" + (', the copyright and SPDX lines at its top' if row['take'] != 'whole' else ''),
+                pin=row, kind='pinned')
+
+
+def from_pins(name):
+    return [pinned(row) for row in NOTICE_PINS if row['notice'] == name]
 
 
 def emscripten(archive):
@@ -132,6 +153,13 @@ TEXTS = {
                     "those of Numba's own licence, at the top of this file.\n"
                     'Our copy of Numba is compiled, and compiling takes out comments. So the copyright lines at the top of a '
                     'file are here too when that comment names no licence. The licence of such a file is in the list above.')]),
+    'numba-docstrings.txt': ('NVIDIA notices for words in Numba 0.68.1 and other parts of this runtime\n\n'
+                         'Some docstrings of Numba 0.68.1, and some strings in this runtime\'s copies of NumPy, CPython, LLVM, Pyodide, '
+                         'llvmlite and Emscripten, hold runs of six or more words that match NVIDIA\'s documentation. Each run '
+                         'is also in a file of an NVIDIA repository, under an open licence. So this runtime '
+                         "carries that file's copyright lines and licence, below, with the reason for each. This runtime holds no file of "
+                         "these repositories. Numba's own notices are in numba.txt. runtime/notice-files.json, in the source of this "
+                         'runtime, pins each file by repository, commit, path and SHA-256.', from_pins('numba-docstrings.txt')),
     'llvmlite.txt': ('llvmlite 0.50.0, llvmlite.zip', [
         whole('llvmlite', 'llvmlite-', 'LICENSE'),
         whole("llvmlite's list of parts with a licence of their own", 'llvmlite-', 'LICENSE.thirdparty')]),
@@ -145,12 +173,52 @@ def pin(prefix):
     return rows[0]['file']
 
 
+def check_pins(rows=None, texts=None):
+    """Each pin of runtime/notice-files.json is well formed and is a part of the notice file it names."""
+    rows, texts = NOTICE_PINS if rows is None else rows, TEXTS if texts is None else texts
+    for row in rows:
+        what = f"notice-files.json: {row.get('repository')} {row.get('path')}"
+        if set(row) != PIN_KEYS or row['take'] not in TAKES or type(row['size']) is not int or row['size'] <= 0:
+            raise SystemExit(what + ': unexpected fields')
+        if not re.fullmatch('[0-9a-f]{40}', row['commit']) or not re.fullmatch('[0-9a-f]{64}', row['sha256']):
+            raise SystemExit(what + ': not pinned to a full commit and a SHA-256')
+        if row['url'] != f"https://raw.githubusercontent.com/{row['repository']}/{row['commit']}/{row['path']}":
+            raise SystemExit(what + ': the address is not the pinned commit and path')
+        if not any(p['kind'] == 'pinned' and p['pin'] == row for p in texts.get(row['notice'], ('', []))[1]):
+            raise SystemExit(what + f": {row['notice']} does not carry it")
+    for name, (_, parts) in texts.items():
+        if any(p['kind'] == 'pinned' and p['pin'] not in rows for p in parts):
+            raise SystemExit(f'{name} carries a file that notice-files.json does not pin')
+
+
+def fetched(row):
+    """The text of a pinned file, fetched once and checked against its pin."""
+    folder = Path(os.environ.get('DOWNLOADS') or ROOT/'downloads')/'notice-files'
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder/row['sha256']
+    subprocess.run(['bash', str(ROOT/'runtime'/'tools'/'fetch.sh'), str(path), row['sha256'], row['url']], check=True)
+    data = path.read_bytes()
+    if len(data) != row['size'] or hashlib.sha256(data).hexdigest() != row['sha256']:
+        raise SystemExit(f"{row['url']} is not the pinned file")
+    return data.decode('utf-8').replace('\r\n', '\n')
+
+
+def top_lines(text):
+    """The copyright and SPDX lines of the first comment of a file."""
+    first = COMMENT.search(text)
+    lines = [' '.join(line.split()) for line in bare(first[0]).splitlines()] if first and not text[:first.start()].strip() else []
+    lines = [line for line in lines if COPYRIGHT.search(line) or TAG in line]
+    if not any(COPYRIGHT.search(line) for line in lines):
+        raise SystemExit('No copyright line at the top of the file')
+    return '\n'.join(lines)
+
+
 def wanted(archive):
     """Which paths of this archive a text needs."""
     exact, patterns = set(), []
     for _, parts in TEXTS.values():
         for p in parts:
-            if pin(p['archive']) == archive:
+            if p['kind'] != 'pinned' and pin(p['archive']) == archive:
                 if p['kind'] == 'blocks':
                     patterns += p['patterns']
                 else:
@@ -210,6 +278,11 @@ def split(notice):
 
 def section(p, files):
     top = f"{LINE}\n{p['heading']}\n"
+    if p['kind'] == 'pinned':
+        row = p['pin']
+        text = files if row['take'] == 'whole' else top_lines(files)
+        return (f"{top}From {row['repository']} at commit {row['commit']}, {row['path']}: {row['size']:,} bytes, "
+                f"SHA-256 {row['sha256']}\nWhy it is here: {row['why']}\n{LINE}\n\n{tidy(text)}\n")
     if p['kind'] == 'blocks':
         found = {}
         for path in sorted(files):
@@ -243,13 +316,14 @@ def tidy(text):
     return '\n'.join(line.rstrip() for line in text.expandtabs(8).split('\n')).strip('\n')
 
 
-def make(folder):
-    needed = sorted({pin(p['archive']) for _, parts in TEXTS.values() for p in parts})
+def make(folder, fetch=fetched):
+    needed = sorted({pin(p['archive']) for _, parts in TEXTS.values() for p in parts if p['kind'] != 'pinned'})
     files = {archive: read(folder, archive) for archive in needed}
     out = {}
     for name, (title, parts) in TEXTS.items():
         if parts:
-            out[name] = title + '\n\n' + '\n'.join(section(p, files[pin(p['archive'])]) for p in parts)
+            out[name] = title + '\n\n' + '\n'.join(
+                section(p, fetch(p['pin']) if p['kind'] == 'pinned' else files[pin(p['archive'])]) for p in parts)
     return out
 
 
@@ -264,6 +338,8 @@ def bison(generated):
 
 def main(args):
     target = ROOT/'licences'
+    # Here, and not in make(): the recipe for Linux makes a few texts of its own with make().
+    check_pins()
     if args[:1] == ['write'] and len(args) in (2, 3):
         texts = make(args[1])
         if len(args) == 3:

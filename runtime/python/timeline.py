@@ -498,8 +498,8 @@ def missing_wait_text(ops, pair, filename):
     j, i, _ = pair
     a, b, names = ops[j], ops[i], stream_names(ops)
     return (f"{filename}, lines {a['line']} and {b['line']}: {describe_op(a, names)} and {describe_op(b, names)} use the same array, "
-            "and nothing makes the second wait for the first. On a real GPU the two can run at the same time, so the "
-            "second may see old values, new ones, or a mix, and only on some runs. The simulated GPU ran them one after "
+            "and nothing makes the second wait for the first. On a real GPU they may overlap, so the second can find "
+            "old values in the array, new ones, or a mix, and differently from one run to the next. The simulated GPU ran them one after "
             "the other, so the output looks right, but the program is wrong. " + (
                 "A read from the disk is in no stream: synchronize the stream before the read." if "read" in (a["kind"], b["kind"])
                 else "Record an event after the first and make the stream of the second wait for it, or put both in the same stream."))

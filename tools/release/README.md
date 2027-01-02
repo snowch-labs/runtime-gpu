@@ -153,6 +153,8 @@ then no longer runs, and nothing here can notice. To start it again, open
 | `watch.py` | What the hosting check does with its result |
 | `fetch.py` | Downloads without signing in, only from GitHub's hosts |
 | `release_state.py` | The form of the state files in `release/` |
+| `lc28_counts.py` | The shared sorting tool of LC-28, pinned by commit and SHA-256, the check that the NVIDIA text record's counts are what it gives, and the check of the SHA-256s it gives for served files |
+| `lc29_record.py` | The NVIDIA text record made again from where its runs are: each run's start, the served files' SHA-256s, the counts and the totals |
 | `upstream.py` | The upstream check: a Pyodide with a fixed Python |
 
 ```sh
@@ -160,6 +162,36 @@ python3 -B -m unittest discover -s tools/release
 ```
 
 The tests use a stand-in for GitHub. They cannot prove a real release, attestation or deploy.
+
+## The NVIDIA text record
+
+The record of runs of six or more words in the served files that match NVIDIA's documentation
+(shared's LC-28 and LC-29) is four files in `release/nvidia-text/`, none of which holds a word:
+
+| File | What |
+|---|---|
+| `<version>.json` | The record: what was measured, the copies and their files, the covering files, the decisions, the answers, the counts per served file and the totals. `runs_file` names the runs file by size and SHA-256 |
+| `<version>.runs.json` | The listed runs, one per line, in the form the record's `runs_fields` gives |
+| `<version>.listed.json` | Where each listed run is in the served files |
+| `<version>.counted.json` | Where each counted run is, for `lc28_counts.py count` |
+
+`lc28_counts.record()` reads the record with its runs, and stops when the runs file is not the one the
+record names. The tree test checks that too. Each file stays under the tree test's 200,000 bytes. `lc29_record.py` works out from those
+places, the version folder and the source archives where each run starts in its copy's source, and writes
+the record again; `check` says whether the record is what it gives:
+
+```sh
+python3.12 -B tools/release/lc29_record.py write FOLDER SOURCES [--copy NEW=ORIGINAL]... [--measured FILE]
+python3.12 -B tools/release/lc29_record.py check FOLDER SOURCES
+python3 -B tools/release/lc28_counts.py count FOLDER
+python3 -B tools/release/lc28_counts.py served FOLDER SOURCES --built
+```
+
+A new release measures its changed files first, and that is not done here: the measurement needs the
+NVIDIA pages, which are NVIDIA's documentation and are not stored in this repository, and its working
+files hold the matched words. It gives `--measured` places and hashes only. Finding the open NVIDIA file
+that covers a run is also done outside: it needs NVIDIA's repositories. Runs that neither covers are
+answered P, pending, until the owner decides them. `lc29_record.py --help` says the rest.
 
 ## Upstream check
 

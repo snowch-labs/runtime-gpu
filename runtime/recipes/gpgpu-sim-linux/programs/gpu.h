@@ -51,10 +51,10 @@ GPU_ATOMIC(atomicMin, unsigned long long)
 GPU_ATOMIC(atomicMax, int) GPU_ATOMIC(atomicMax, unsigned int) GPU_ATOMIC(atomicMax, long long)
 GPU_ATOMIC(atomicMax, unsigned long long)
 #undef GPU_ATOMIC
-// Writes value if *address is compare.
-__device__ int atomicCAS(int *address, int compare, int value);
-__device__ unsigned int atomicCAS(unsigned int *address, unsigned int compare, unsigned int value);
-__device__ unsigned long long atomicCAS(unsigned long long *address, unsigned long long compare, unsigned long long value);
+// Writes desired if *p is expected. Gives the old value of *p.
+__device__ int atomicCAS(int *p, int expected, int desired);
+__device__ unsigned int atomicCAS(unsigned int *p, unsigned int expected, unsigned int desired);
+__device__ unsigned long long atomicCAS(unsigned long long *p, unsigned long long expected, unsigned long long desired);
 
 #ifdef __CUDA_ARCH__
 #define GPU_XYZ(T, name) { return T{(unsigned)__nvvm_read_ptx_sreg_##name##_x(), (unsigned)__nvvm_read_ptx_sreg_##name##_y(), (unsigned)__nvvm_read_ptx_sreg_##name##_z()}; }
@@ -87,12 +87,12 @@ __device__ inline float atomicExch(float *address, float value) {
   in.number = value; out.bits = __nvvm_atom_xchg_gen_i((int *)address, in.bits);
   return out.number;
 }
-__device__ inline int atomicCAS(int *address, int compare, int value) { return __nvvm_atom_cas_gen_i(address, compare, value); }
-__device__ inline unsigned int atomicCAS(unsigned int *address, unsigned int compare, unsigned int value) {
-  return (unsigned int)__nvvm_atom_cas_gen_i((int *)address, (int)compare, (int)value);
+__device__ inline int atomicCAS(int *p, int expected, int desired) { return __nvvm_atom_cas_gen_i(p, expected, desired); }
+__device__ inline unsigned int atomicCAS(unsigned int *p, unsigned int expected, unsigned int desired) {
+  return (unsigned int)__nvvm_atom_cas_gen_i((int *)p, (int)expected, (int)desired);
 }
-__device__ inline unsigned long long atomicCAS(unsigned long long *address, unsigned long long compare, unsigned long long value) {
-  return (unsigned long long)__nvvm_atom_cas_gen_ll((long long *)address, (long long)compare, (long long)value);
+__device__ inline unsigned long long atomicCAS(unsigned long long *p, unsigned long long expected, unsigned long long desired) {
+  return (unsigned long long)__nvvm_atom_cas_gen_ll((long long *)p, (long long)expected, (long long)desired);
 }
 #endif
 
@@ -114,7 +114,7 @@ cudaError_t cudaMemcpy(void *to, const void *from, size_t bytes, enum cudaMemcpy
 cudaError_t cudaMemset(void *place, int value, size_t bytes);
 cudaError_t cudaDeviceSynchronize(void);
 cudaError_t cudaGetLastError(void);
-const char *cudaGetErrorString(cudaError_t error);
+const char *cudaGetErrorString(cudaError_t code);
 // What Clang 14 calls for kernel<<<grid, block, shared, stream>>>(...). The guide's section "Execution
 // Configuration" gives these four, their types and defaults. The code that Clang makes shows the rest.
 cudaError_t cudaConfigureCall(dim3 grid, dim3 block, size_t shared = 0, cudaStream_t stream = 0);
