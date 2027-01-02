@@ -96,6 +96,15 @@ jobs:
         # A newer Ubuntu compiler gives other bytes. That is not a fault, so this step only tells.
         # When release/manifest.json names a release, it fails: the bytes tested above must be the released ones.
         run: node runtime/tools/assets.mjs --compare || [ "$(tr -d '[:space:]' <release/manifest.json)" = null ]
+      - name: Sort the counted NVIDIA text runs again with the pinned shared tool
+        # LC-28 and LC-29: the record's counts of lists and unbroken strings must be what the tool gives.
+        # Only when release/manifest.json names a release: then the bytes are the released ones.
+        run: |
+          set -euo pipefail
+          if [ "$(tr -d '[:space:]' <release/manifest.json)" != null ]; then
+            python3 -B tools/release/lc28_counts.py count \
+              "$RUNNER_TEMP/made/site/runtime-gpu/$(node -p "require('./release/site.json').version")"
+          fi
 
   # The simulator as a library for x86-64 Linux. It fails when a licence text, the origin of a file or a test is
   # not right. A release starts only after all jobs here pass. No step uploads a built file.
