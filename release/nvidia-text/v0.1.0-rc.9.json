@@ -1,5 +1,10 @@
 {
- "about": "The record of text matching NVIDIA's documentation in runtime-gpu v0.1.0-rc.9, in the form of the DRAFT rule LC-29 of course-and-lab-shared. LC-29 is not approved: this file is kept or dropped by the owner's decision on it. It is technical evidence, not a legal opinion. It never quotes a run.",
+ "about": "The record of text matching NVIDIA's documentation in runtime-gpu v0.1.0-rc.9, under rule LC-29 of course-and-lab-shared (conformance/rules.json and docs/licensing-checklist.md at 0899beb1ba1f6ed4fdc587e397eb4fce8c5d7071). LC-29 binds each runtime release tagged on or after 2027-01-02 (UTC); this is the first runtime-gpu release it binds, so no entry is copied from an earlier record. It is technical evidence, not a legal opinion. It never quotes a run.",
+ "rule": {
+  "id": "LC-29",
+  "repository": "snowch-labs/course-and-lab-shared",
+  "commit": "0899beb1ba1f6ed4fdc587e397eb4fce8c5d7071"
+ },
  "version": "v0.1.0-rc.9",
  "covers": "The files that a learner's browser receives or that the offline archive holds, apart from the source archives that the release offers as the source of what it ships.",
  "measured": {
@@ -425,202 +430,241 @@
     "sha256": "4bcba2ca04cac3215be4fa1369858a6697b5e4623be5c80bd3b6b1c713c76239"
    },
    "shipped_in": "numba-0.68.1-cp312-cp312-pyodide_2024_0_wasm32.whl",
-   "build_changes": "Each .py file is compiled to .pyc, which takes out comments and keeps docstrings and other strings. LICENSE and LICENSES.third-party are copied into the package's numba-0.68.1.dist-info/licenses/ unchanged. The build sets MACHINE_BITS in numba/core/config.py, which holds no run, and leaves out tests and other files that the notices page names.",
+   "build_changes": "For each file, build_change below. In all: each .py file is compiled to .pyc, which takes out comments and keeps docstrings and other strings. LICENSE and LICENSES.third-party are copied into the package's numba-0.68.1.dist-info/licenses/ unchanged. The build sets MACHINE_BITS in numba/core/config.py, which holds no run, and leaves out tests and other files that the notices page names.",
    "files": [
     {
      "path": "LICENSE",
      "sha256": "3a70e0a21cad03147246f6363d07bf76fae216c72779707f4ae5db06bcacf067",
-     "shipped_as": "numba-0.68.1.dist-info/licenses/LICENSE"
+     "shipped_as": "numba-0.68.1.dist-info/licenses/LICENSE",
+     "build_change": "none: copied into the package unchanged"
     },
     {
      "path": "LICENSES.third-party",
      "sha256": "fdc60ca21d827beb3835ffc6b7a99bda14a5cfcb379d0c82c05e3c1ff4a482f2",
-     "shipped_as": "numba-0.68.1.dist-info/licenses/LICENSES.third-party"
+     "shipped_as": "numba-0.68.1.dist-info/licenses/LICENSES.third-party",
+     "build_change": "none: copied into the package unchanged"
     },
     {
      "path": "numba/cloudpickle/cloudpickle.py",
      "sha256": "015e0c11a7025522f37d0bb595d73130ce5e81f4b705841e21466e15ec340a36",
-     "shipped_as": "numba/cloudpickle/cloudpickle.pyc"
+     "shipped_as": "numba/cloudpickle/cloudpickle.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/core/analysis.py",
      "sha256": "04b7eefad8abb7c90411c7253dcc032f1d8eb2add9c31fa391cb77a91228cee1",
-     "shipped_as": "numba/core/analysis.pyc"
+     "shipped_as": "numba/core/analysis.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/core/base.py",
      "sha256": "e888ff1a663dc27cce868b8bfa248caefaa836718b7aa57409663cbc7170bc6e",
-     "shipped_as": "numba/core/base.pyc"
+     "shipped_as": "numba/core/base.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/core/callconv.py",
      "sha256": "df329882bb35bfeb71a64ae6f3f463ea39e9f66708c52df3abbcd806de3caaaa",
-     "shipped_as": "numba/core/callconv.pyc"
+     "shipped_as": "numba/core/callconv.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/core/ir_utils.py",
      "sha256": "6deaf6b1d9401cc40b20a779f126f7c5e82d73b618c52c7c912ab396496d2ae5",
-     "shipped_as": "numba/core/ir_utils.pyc"
+     "shipped_as": "numba/core/ir_utils.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/core/runtime/context.py",
      "sha256": "24ff340ee3ca593f4fd2ab176b2eae78762eaadbf80a1c9ec834416cc26ea8b0",
-     "shipped_as": "numba/core/runtime/context.pyc"
+     "shipped_as": "numba/core/runtime/context.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/core/types/misc.py",
      "sha256": "35c9631557ab1f6b6f57ea369f4b96334779dd3a7dd56a770565e604f1a02129",
-     "shipped_as": "numba/core/types/misc.pyc"
+     "shipped_as": "numba/core/types/misc.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/core/typing/npydecl.py",
      "sha256": "b72dd1364cc181f53791cd8e9c14a90bdd4c1b5559780680819f2c0894f99deb",
-     "shipped_as": "numba/core/typing/npydecl.pyc"
+     "shipped_as": "numba/core/typing/npydecl.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/core/typing/templates.py",
      "sha256": "e6a536e6f7f367eaf8a445206332e2a254ed9a0cf1c59fef1143f71e28a5dfad",
-     "shipped_as": "numba/core/typing/templates.pyc"
+     "shipped_as": "numba/core/typing/templates.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/core/unsafe/refcount.py",
      "sha256": "858551b77030da26975ffaef0756b5b58316fbd62d162dc6e43bf1dd23769f7b",
-     "shipped_as": "numba/core/unsafe/refcount.pyc"
+     "shipped_as": "numba/core/unsafe/refcount.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/core/withcontexts.py",
      "sha256": "6350053b3e42a8f5d284539d37689158d1fd4205db0691d190a8bca02f6b31db",
-     "shipped_as": "numba/core/withcontexts.pyc"
+     "shipped_as": "numba/core/withcontexts.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cpython/numbers.py",
      "sha256": "6399c3356d016278378273bf6392ad079141de097f4c2f247fdd8d4608ebd711",
-     "shipped_as": "numba/cpython/numbers.pyc"
+     "shipped_as": "numba/cpython/numbers.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cpython/setobj.py",
      "sha256": "5a8e139a439fc9a57635f05830cc610062b72f86564cc32360a11ffd79a8d411",
-     "shipped_as": "numba/cpython/setobj.pyc"
+     "shipped_as": "numba/cpython/setobj.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/api.py",
      "sha256": "7bd63b4505a1f26125dc489edf1ce09e24a08c70bf9e52eb8c10a2631e6936cf",
-     "shipped_as": "numba/cuda/api.pyc"
+     "shipped_as": "numba/cuda/api.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/cudadrv/devicearray.py",
      "sha256": "94253ccc83a9657291a67adeba8e11965be795a45920765c1fb240596d4c39d3",
-     "shipped_as": "numba/cuda/cudadrv/devicearray.pyc"
+     "shipped_as": "numba/cuda/cudadrv/devicearray.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/cudadrv/driver.py",
      "sha256": "bd7ddac94b46d221e064945d2167d8e46bcf1a7b2444154c26f0f2a38b351e08",
-     "shipped_as": "numba/cuda/cudadrv/driver.pyc"
+     "shipped_as": "numba/cuda/cudadrv/driver.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/cudadrv/enums.py",
      "sha256": "134967875ee33b812f67f85222add9b5fb04e5b39b98836d29bfe56caeeb98c8",
-     "shipped_as": "numba/cuda/cudadrv/enums.pyc"
+     "shipped_as": "numba/cuda/cudadrv/enums.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/cudadrv/nvvm.py",
      "sha256": "bf68492530107919a81b9f7e867860304a79052540ef7407b44a32eb7e9529aa",
-     "shipped_as": "numba/cuda/cudadrv/nvvm.pyc"
+     "shipped_as": "numba/cuda/cudadrv/nvvm.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/decorators.py",
      "sha256": "de237d7b7f10b78bfb3ff4df37f1bd011e26f98056a281ec757fd3709cf54e86",
-     "shipped_as": "numba/cuda/decorators.pyc"
+     "shipped_as": "numba/cuda/decorators.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/dispatcher.py",
      "sha256": "986cccf75ae3f1cbc6dfd3566f37a75e9ef029dc461e16eceb281fee2d099c6e",
-     "shipped_as": "numba/cuda/dispatcher.pyc"
+     "shipped_as": "numba/cuda/dispatcher.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/intrinsics.py",
      "sha256": "ce4eca0b2cd1c97941a71c0424b83fde81915ce03b6ce0d7e113c4b0c2a7b3d0",
-     "shipped_as": "numba/cuda/intrinsics.pyc"
+     "shipped_as": "numba/cuda/intrinsics.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/kernels/reduction.py",
      "sha256": "7d09da5ada0d076ca9d78dcc35b1350ee8ea148632d0a57fda6a1056f6da44e5",
-     "shipped_as": "numba/cuda/kernels/reduction.pyc"
+     "shipped_as": "numba/cuda/kernels/reduction.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/libdevice.py",
      "sha256": "e3be8b78811a02d878d3d9bed0e3b548c326639007ccdd80a2d5c8fff93fc981",
-     "shipped_as": "numba/cuda/libdevice.pyc"
+     "shipped_as": "numba/cuda/libdevice.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/libdevicefuncs.py",
      "sha256": "73cd251a91a814862401d82be1fcdbc7374d0b2258acb76cb3ae1bc1ad0c73ac",
-     "shipped_as": "numba/cuda/libdevicefuncs.pyc"
+     "shipped_as": "numba/cuda/libdevicefuncs.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/nvvmutils.py",
      "sha256": "5b5cebd53a679858d3907174a9ebb9c27047b9bea0ceb9e9cecbe09aed8e2dc5",
-     "shipped_as": "numba/cuda/nvvmutils.pyc"
+     "shipped_as": "numba/cuda/nvvmutils.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/random.py",
      "sha256": "9215fc88375d7bf45350f5a102aaf165a707450028ac5afb06890fbb1456ceb8",
-     "shipped_as": "numba/cuda/random.pyc"
+     "shipped_as": "numba/cuda/random.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/simulator/cudadrv/devices.py",
      "sha256": "458bcb1daacc35e1cdac2605a24c57b60d670480d132edd9a2143cda12d05cdd",
-     "shipped_as": "numba/cuda/simulator/cudadrv/devices.pyc"
+     "shipped_as": "numba/cuda/simulator/cudadrv/devices.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/cuda/stubs.py",
      "sha256": "6bdb26b03c1b8a64cacb462757cf0e91c6d8aa574c824c7e5a257c2c1e3e306b",
-     "shipped_as": "numba/cuda/stubs.pyc"
+     "shipped_as": "numba/cuda/stubs.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/misc/llvm_pass_timings.py",
      "sha256": "21102b7f6c46788606e90d5f7c8b8bf3844821e376da84c5c009aea0f895db99",
-     "shipped_as": "numba/misc/llvm_pass_timings.pyc"
+     "shipped_as": "numba/misc/llvm_pass_timings.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/np/arraymath.py",
      "sha256": "75058d5f6d601b9c493ebec1004d43ba89adcaf37d7c94f7fd6330f4b3d60781",
-     "shipped_as": "numba/np/arraymath.pyc"
+     "shipped_as": "numba/np/arraymath.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/np/arrayobj.py",
      "sha256": "0e30c1aade5f1ec184f26f3c3411282dc88cf089f9fe5abaaf5be54e68869d8b",
-     "shipped_as": "numba/np/arrayobj.pyc"
+     "shipped_as": "numba/np/arrayobj.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/np/ufunc/decorators.py",
      "sha256": "fc9edbff4e4a0c13c19f216f11c2fecace561929143df9a5d2821d0809c2f880",
-     "shipped_as": "numba/np/ufunc/decorators.pyc"
+     "shipped_as": "numba/np/ufunc/decorators.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/np/ufunc/parallel.py",
      "sha256": "80166bc1b91b8eb39be147a2216a12ea19130412d784175b9a7cb078e0b29d43",
-     "shipped_as": "numba/np/ufunc/parallel.pyc"
+     "shipped_as": "numba/np/ufunc/parallel.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/np/ufunc/wrappers.py",
      "sha256": "09d593953d544aa6feb70ff7b408ff0910b4556bf8b48c9e0c9af79f60aae834",
-     "shipped_as": "numba/np/ufunc/wrappers.pyc"
+     "shipped_as": "numba/np/ufunc/wrappers.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/parfors/array_analysis.py",
      "sha256": "e24e8af9f0cc545121a84c3447bd606c7a0d841b06d3427a4517948c29b92488",
-     "shipped_as": "numba/parfors/array_analysis.pyc"
+     "shipped_as": "numba/parfors/array_analysis.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/parfors/parfor_lowering.py",
      "sha256": "d119859b1979b8decbc7beb0ac5349d90cade35b2e593dc7a9e7f4eb7b22c681",
-     "shipped_as": "numba/parfors/parfor_lowering.pyc"
+     "shipped_as": "numba/parfors/parfor_lowering.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     },
     {
      "path": "numba/testing/main.py",
      "sha256": "10f5b217e042b2b29de7d022e544606c5df045f31c8033a5c9005956b4330855",
-     "shipped_as": "numba/testing/main.pyc"
+     "shipped_as": "numba/testing/main.pyc",
+     "build_change": "compiled to .pyc, which takes out comments and keeps docstrings and other strings"
     }
    ]
   },
@@ -637,7 +681,8 @@
     {
      "path": "runtime/python/numba-runtime.py",
      "sha256": "9a880e7a939f2be73734b20ea606ec41e58414ddc86db597f942bf2433bf908e",
-     "shipped_as": "numba-runtime.py"
+     "shipped_as": "numba-runtime.py",
+     "build_change": "none: served byte for byte"
     }
    ]
   }
